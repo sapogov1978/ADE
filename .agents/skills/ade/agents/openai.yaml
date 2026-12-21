@@ -1,0 +1,4 @@
+interface:
+  display_name: "Команда ADE"
+  short_description: "Подбор специалистов и координация работы в Codex"
+  default_prompt: "$ade Подберите команду для моей задачи. Начните с интервью."
