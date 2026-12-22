@@ -83,7 +83,9 @@ flowchart TB
 
 ## Модели и адаптеры
 
-**Выбирайте модель при найме.** Менеджер сохраняет способ выполнения заданий в [профиле сотрудника](.agents/skills/jebiga/references/employees.md). Допуск он проверяет для каждого задания. Выбирать модель заново не придётся. Доступны [Codex CLI, Ollama, Qwen, Grok, DeepSeek, Claude и Gemini](.agents/skills/jebiga/references/runtime.md). Для другой среды можно [добавить свой адаптер](.agents/skills/jebiga/references/adapters.md).
+**Начните в своём чате.** Если сотруднику нужен отдельный вызов модели, менеджер предложит подключить её при найме. Например, ведите проект в Claude Code. Поручите проверку тестировщику на DeepSeek, а инструкцию для кассира — техническому писателю на Grok. Менеджер сохранит подключение в [профиле сотрудника](.agents/skills/jebiga/references/employees.md).
+
+[Когда нужна модель и как её подключить](.agents/skills/jebiga/references/runtime.md) · [Codex CLI, Ollama, Qwen, Grok, DeepSeek, Claude и Gemini](.agents/skills/jebiga/references/runtime-reference.md#когда-нужен-ключ-api) · [Свой адаптер](.agents/skills/jebiga/references/adapters.md)
 
 ## Как скачать
 
@@ -101,7 +103,7 @@ git clone https://github.com/sapogov1978/JEBIGA.git ~/JEBIGA
 python3 ~/JEBIGA/install.py .
 ```
 
-Откройте новый чат Codex в проекте. Напишите `JEBIGA` или сразу опишите задачу после этого слова.
+В новом чате Codex напишите `JEBIGA` или сразу опишите задачу после этого слова. Для [запуска из Claude Code](.agents/skills/jebiga/references/runtime.md#если-основной-чат-работает-в-claude-или-codex) укажите путь к инструкциям проекта.
 
 При первом запуске JEBIGA спросит, на каком языке вести проект. Язык вопроса зависит от настроек интерфейса или среды. Если определить язык не удастся, JEBIGA спросит по-английски.
 
@@ -112,7 +114,7 @@ python3 ~/JEBIGA/install.py .
 По умолчанию JEBIGA подключает [модуль управления](docs/core.md#модуль-управления) и выбирает [команду разработки](CONCEPT.md#команда-разработки). Для первой задачи менеджер создаст карточку и предложит назначить аналитика. После вашего согласия и проверки квалификации аналитик начнёт интервью.
 
 <details>
-<summary><strong>Запуск без Codex</strong></summary>
+<summary><strong>Запуск в терминале без чата</strong></summary>
 
 В новом проекте выполните следующие команды вместо установки с чатом.
 

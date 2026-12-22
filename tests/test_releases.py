@@ -31,7 +31,7 @@ class TestReleases(unittest.TestCase):
         self.build = ROOT / "tools/build_release.py"
         self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.9.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.5.0.zip"
+        self.module = self.out / "jebiga-management-0.5.1.zip"
         self.team = self.out / "jebiga-team-development-0.12.0.zip"
         self.package = self.out / "jebiga-roles-0.9.0.json"
 

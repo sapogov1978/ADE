@@ -1,12 +1,14 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import tomllib
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = Path(".agents/skills/jebiga")
@@ -138,6 +140,39 @@ class TestJEBIGA(unittest.TestCase):
     def add_development_team(self):
         shutil.copytree(ROOT / "teams", self.repo / "teams", ignore=shutil.ignore_patterns("__pycache__"))
         self.commit()
+
+    def test_employee_examples_use_their_own_providers_from_claude_code(self):
+        shutil.copytree(ROOT / "adapters", self.repo / "adapters", ignore=shutil.ignore_patterns("__pycache__"))
+        self.add_development_team()
+        self.install()
+        self.jebiga("new")
+        guide = (self.runner.parent.parent / "references/model-setup.md").read_text()
+        examples = {
+            "Тестировщик на DeepSeek": ("alex", "jebiga_qa", "deepseek_qa", "deepseek"),
+            "Технический писатель на Grok": ("vera", "jebiga_technical_writer", "grok_docs", "grok"),
+        }
+        env = dict(PATH=os.environ["PATH"], HOME=str(self.project), CLAUDECODE="1",
+                   DEEPSEEK_API_KEY="offline-example", XAI_API_KEY="offline-example")
+        with patch.dict(os.environ, env, clear=True):
+            info = json.loads(self.jebiga("runtime", "discover"))
+            self.assertEqual(info["environment"]["host"], "claude")
+            for title, (agent, role, profile, adapter) in examples.items():
+                block = guide.split("## " + title, 1)[1].split("```sh", 1)[1].split("```", 1)[0]
+                lines = block.strip().splitlines()
+                actions = ["runtime add", "runtime check", "employee register", "employee show"]
+                for line, action in zip(lines, actions, strict=True):
+                    args = shlex.split(line)[2:]
+                    self.assertEqual(args[:2], action.split())
+                    result = json.loads(self.jebiga(*args))
+                    if action == "runtime check":
+                        self.assertFalse(result["access_verified"])
+                self.assertEqual((result["agent"], result["role"]), (agent, role))
+                self.assertEqual((result["runtime"]["name"], result["runtime"]["adapter"]), (profile, adapter))
+            proposals = [line for line in guide.splitlines() if line.startswith('python3 "$jebiga" staff ')]
+            self.assertEqual(len(proposals), 2)
+            for line in proposals:
+                self.assertIn("pending", self.jebiga(*shlex.split(line)[2:]))
+        self.assertFalse((self.first / "runs").exists())
 
     def test_git_team_is_selected_by_configuration_and_frozen_for_open_tasks(self):
         self.add_development_team()

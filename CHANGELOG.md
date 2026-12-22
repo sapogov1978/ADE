@@ -2,6 +2,8 @@
 
 ## 2026-12-23
 
+- В Core 0.16.1 разделили [выбор модели](.agents/skills/jebiga/references/runtime.md), [настройку подключений](.agents/skills/jebiga/references/model-setup.md) и [диагностику](.agents/skills/jebiga/references/runtime-reference.md). Примеры для management 0.5.1 показывают, как назначить тестировщика на DeepSeek и технического писателя на Grok.
+
 - В [README](README.md#свои-агенты-и-компетенции) добавили источники ролей и методик. В [руководстве](docs/usage.md#свои-агенты-и-компетенции) показали, как создать агента, назначить экспертизу и проверить компетенцию.
 
 - Убрали из [руководства](docs/usage.md) инструкции по переносу старых проектов и удалили ссылку из [README](README.md#подробнее).
