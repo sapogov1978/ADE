@@ -118,4 +118,4 @@ python3 .agents/skills/jebiga/scripts/jebiga.py new
 
 ## Подробнее
 
-[Переход с ADE](docs/usage.md#переход-с-ade) · [Задачи](docs/usage.md) · [Память и граф](.agents/skills/jebiga/references/workspace.md) · [Модели и ключи](.agents/skills/jebiga/references/runtime.md) · [Агенты и экспертизы](.agents/skills/jebiga/references/extensions.md) · [Разработка](docs/development.md)
+[Задачи](docs/usage.md) · [Память и граф](.agents/skills/jebiga/references/workspace.md) · [Модели и ключи](.agents/skills/jebiga/references/runtime.md) · [Агенты и экспертизы](.agents/skills/jebiga/references/extensions.md) · [Разработка](docs/development.md)
