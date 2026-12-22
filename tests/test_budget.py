@@ -25,7 +25,7 @@ class TestBudget(unittest.TestCase):
         self.state = self.project / ".ade"
         self.env = dict(os.environ, PATH="", ADE_HOME="")
         self.file = self.project / "cost.toml"
-        self.command("--core", ".", script=ROOT / "install.py")
+        self.command("--core", "--module", "management", ".", script=ROOT / "install.py")
         (self.state / "extensions/ade_pilot.agent").write_text(
             'name="ade_pilot"\ndescription="Испытатель"\ndeveloper_instructions="Составьте протокол"')
         self.start(TASK)

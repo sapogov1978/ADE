@@ -3,7 +3,11 @@
 from datetime import datetime, timezone
 import json
 
-from teams import checked, MODES, PERMISSIONS, ROLE
+from teams import checked, ROLE
+
+
+PERMISSIONS = ("recruitment", "training", "qualification_update")
+MODES = ("fixed", "approval", "automatic")
 
 
 def same_method(left, right):

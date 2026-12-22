@@ -15,12 +15,13 @@
 
 ## Как устроена платформа
 
-ADE Core хранит состояние задач. Команда задаёт начальный состав и выбирает сценарий работы. [Разрешения](docs/usage.md#кто-подбирает-команду) определяют, когда ADE может менять состав, обучать агентов и обновлять их методики.
+ADE Core хранит задачи, [решения, связи и сообщения](.agents/skills/ade/references/workspace.md). Команда выбирает участников и сценарий. [Модуль управления](docs/core.md#модуль-управления) добавляет подбор, допуски и бюджет. [Разрешения](docs/usage.md#кто-подбирает-команду) определяют, когда ADE может менять состав, обучать агентов и обновлять их методики.
 
 ```mermaid
 flowchart TB
     core(["ADE Core"]) --- team("Команда<br/>.team")
     team -->|Состав команды| agent("Агенты<br/>.agent")
+    core -.->|По выбору проекта| rules("Модуль управления")
     team -.->|По запросу| service("Кадровая служба")
     service -.->|Подбор и обучение| agent
     team -->|Порядок работы| workflow("Сценарий<br/>.workflow")
@@ -30,7 +31,7 @@ flowchart TB
     classDef component fill:#E6FBF5,stroke:#21AC90,color:#103C39
     classDef process fill:#F0ECFF,stroke:#9981E7,color:#31245B
     class core platform
-    class agent,expertise,service component
+    class agent,expertise,service,rules component
     class workflow,team process
 ```
 

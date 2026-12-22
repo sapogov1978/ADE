@@ -1,5 +1,5 @@
 name = "development"
-version = "0.5.0"
+version = "0.6.0"
 description = "Разработка продукта от интервью до приёмки."
 entry = "ade_project_manager"
 members = ["ade_business_analyst"]

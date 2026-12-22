@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import tomllib
 
-from qualification import IDENT, digest, text
+from .qualification import IDENT, digest, text
 from teams import NAME, checked
 
 

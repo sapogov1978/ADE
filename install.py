@@ -1,17 +1,57 @@
 """Установка автономного ADE Core или комплекта со ссылкой на репозиторий."""
 
 import argparse
+import json
 from pathlib import Path
-import shutil
+import re
 import sys
+from zipfile import BadZipFile, ZipFile
 
 SOURCE = Path(__file__).resolve().parent
 SKILL = Path(".agents/skills/ade")
 FILES = (
     "SKILL.md", "agents/openai.yaml", "scripts/ade.py", "scripts/teams.py",
-    "scripts/staffing.py", "scripts/qualification.py", "scripts/budget.py", "assets/task.md",
-    "references/extensions.md", "references/staffing.md", "references/qualification.md", "references/budget.md",
+    "scripts/workspace.py", "assets/task.md", "references/extensions.md", "references/workspace.md",
 )
+MANIFEST = "scripts/policy/module.json"
+
+
+def module_payload(module):
+    """Модуль содержит исполняемый код. Устанавливайте только доверенные выпуски."""
+    if module is None:
+        return None, {}
+    folder = SOURCE / SKILL
+    if Path(module).suffix == ".zip":
+        with ZipFile(module) as bundle:
+            names = bundle.namelist()
+            if MANIFEST not in names or len(set(names)) != len(names):
+                raise ValueError("Проверьте состав архива модуля.")
+            files = {name: bundle.read(name) for name in names}
+        marker = files[MANIFEST]
+    else:
+        if not (folder / MANIFEST).is_file():
+            raise ValueError("Укажите путь к архиву модуля.")
+        marker = (folder / MANIFEST).read_bytes()
+        files = None
+    data = json.loads(marker)
+    if (not isinstance(data, dict) or type(data.get("api")) is not int or data["api"] != 1
+            or not isinstance(data.get("name"), str) or not isinstance(data.get("version"), str)
+            or not re.fullmatch(r"[a-z][a-z0-9_]*", data["name"])
+            or not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", data["version"])):
+        raise ValueError("Проверьте имя модуля, версию и версию интерфейса.")
+    paths = data.get("files")
+    if (not isinstance(paths, list) or "scripts/policy/__init__.py" not in paths
+            or any(not isinstance(k, str) or k in FILES or not re.fullmatch(
+                r"(scripts/policy/[a-z_][a-z0-9_]*[.]py|references/[a-z_][a-z0-9_]*[.]md)", k) for k in paths)
+            or len(set(paths)) != len(paths)):
+        raise ValueError("Проверьте пути модуля.")
+    if files is None:
+        if data["name"] != module:
+            raise ValueError("Нет такого модуля в этом комплекте.")
+        files = {MANIFEST: marker, **{k: (folder / k).read_bytes() for k in paths}}
+    if set(files) != {MANIFEST, *paths}:
+        raise ValueError("Файлы архива расходятся с описанием модуля.")
+    return data, files
 
 
 def payload():
@@ -22,7 +62,7 @@ def payload():
     return files
 
 
-def install(project, core=False):
+def install(project, core=False, module=None):
     target = project / SKILL
     state = project / ".ade"
     if not project.is_dir():
@@ -31,11 +71,25 @@ def install(project, core=False):
         print("Базовый комплект уже входит в репозиторий ADE.")
         return
     core = core or (SOURCE / "CORE").is_file()
-    files = payload()
+    files = {k: path.read_bytes() for k, path in payload().items()}
+    if not core and not module and (SOURCE / SKILL / MANIFEST).is_file():
+        module = json.loads((SOURCE / SKILL / MANIFEST).read_bytes())["name"]
+    metadata, extra = module_payload(module)
+    guard = state / "required-policy"
     extensions = state / "extensions"
-    for item in (target.parent.parent, target.parent, target, state, state / "source", state / "core", extensions):
+    for item in (target.parent.parent, target.parent, target, state, state / "source", state / "core", extensions,
+                 target / "scripts", target / "scripts/policy", target / "references", target / MANIFEST, guard):
         if item.is_symlink():
             raise ValueError(f"Установка через символьную ссылку запрещена — {item}")
+    if guard.exists():
+        if metadata and guard.read_text(encoding="utf-8").strip() != metadata["name"]:
+            raise ValueError("Для проекта уже выбран другой модуль правил.")
+        if not metadata and not (target / MANIFEST).is_file():
+            raise ValueError("Проекту нужен прежний модуль правил.")
+    elif state.exists() and not target.exists() and (not metadata or metadata["name"] != "management") and (
+            (state / "budget.json").exists() or any((state / "tasks").glob("*/qualifications.json"))
+            or any((state / "tasks").glob("*/staffing.json"))):
+        raise ValueError("Обнаружены журналы ADE 0.8.0. Подключите модуль management через --module.")
     if extensions.exists() and not extensions.is_dir():
         raise ValueError(f"Ожидался каталог — {extensions}")
     if target.exists():
@@ -45,8 +99,12 @@ def install(project, core=False):
             file = target / name
             if (any((target / p).is_symlink() for p in Path(name).parents)
                     or file.is_symlink() or not file.is_file()
-                    or file.read_bytes() != original.read_bytes()):
+                    or file.read_bytes() != original):
                 raise ValueError(f"Существующий навык отличается. Файлы сохранены — {target}")
+    for name, content in extra.items():
+        path = target / name
+        if path.is_symlink() or (path.exists() and (not path.is_file() or path.read_bytes() != content)):
+            raise ValueError(f"Файл модуля отличается. Файл сохранён — {name}")
     link = state / ("core" if core else "source")
     expected = "standalone" if core else str(SOURCE)
     if state.exists():
@@ -63,7 +121,15 @@ def install(project, core=False):
             (target / "core").write_text("standalone\n", encoding="utf-8")
         for name, original in files.items():
             (target / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(original, target / name)
+            (target / name).write_bytes(original)
+    if metadata:
+        guard.write_text(metadata["name"] + "\n", encoding="utf-8")
+        for name in sorted(extra, key=lambda k: k == MANIFEST):
+            dest = target / name
+            if not dest.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(extra[name])
+        print(f"Модуль правил — {metadata['name']} {metadata['version']}")
     print(f"Базовый комплект ADE — {target}")
     if core:
         print("ADE Core готов. Для подключения команды см. .agents/skills/ade/references/extensions.md.")
@@ -75,8 +141,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="Каталог целевого проекта")
     parser.add_argument("--core", action="store_true", help="Установить автономный ADE Core")
+    parser.add_argument("--module", help="Имя модуля из комплекта или путь к доверенному архиву")
+    args = parser.parse_args()
     try:
-        args = parser.parse_args()
-        install(args.project.resolve(), args.core)
-    except (ValueError, OSError) as error:
+        install(args.project.resolve(), args.core, args.module)
+    except (ValueError, OSError, BadZipFile) as error:
         sys.exit(f"Ошибка ADE. {error}")

@@ -25,7 +25,7 @@ class TestQualification(unittest.TestCase):
         self.catalog = self.project / "catalog.toml"
         self.profile = self.project / "work.toml"
         self.cli = self.project / ".agents/skills/ade/scripts/ade.py"
-        self.command("--core", ".", script=ROOT / "install.py")
+        self.command("--core", "--module", "management", ".", script=ROOT / "install.py")
         self.extensions = self.project / ".ade/extensions"
         for role in ("ade_author", "ade_observer", "ade_other"):
             (self.extensions / f"{role}.agent").write_text(

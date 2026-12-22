@@ -29,9 +29,10 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/ade.py"
         self.first = self.project / ".ade/tasks/ADE-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--roles", "0.6.0", "--team", "development",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.6.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "ade_project_manager", "--agent", "ade_staffing", "--output", self.out)
-        self.team = self.out / "ade-team-development-0.5.0.zip"
+        self.module = self.out / "ade-management-0.1.0.zip"
+        self.team = self.out / "ade-team-development-0.6.0.zip"
         self.package = self.out / "ade-roles-0.6.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None):
@@ -49,6 +50,9 @@ class TestReleases(unittest.TestCase):
         archive = next(self.out.glob("ade-core-*.zip"))
         with ZipFile(archive) as bundle:
             for path in bundle.namelist():
+                self.assertNotIn("/scripts/policy/", path)
+                self.assertNotIn(Path(path).name, {"staffing.py", "budget.py", "qualification.py",
+                                                   "management.md", "staffing.md", "budget.md", "qualification.md"})
                 self.assertNotIn(Path(path).suffix, {".toml", ".team", ".agent", ".workflow", ".expertise"})
                 for name in (ANALYST, "ade_project_manager", "ade_staffing", "interview.py", "interview.sqlite"):
                     self.assertNotIn(name, path)
@@ -102,6 +106,8 @@ class TestReleases(unittest.TestCase):
         self.assertEqual((self.first / "result.md").read_text().strip(), "Единицы указаны.")
         for agent in self.out.glob("*.agent"):
             shutil.copyfile(agent, local / agent.name)
+        self.run_cli(self.cli, "install-team", self.team, fail=True)
+        self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
         self.run_cli(self.cli, "install-team", self.team)
         self.run_cli(self.cli, "install-team", self.team)
         self.run_cli(self.cli, "use", "development")
@@ -192,7 +198,7 @@ class TestReleases(unittest.TestCase):
                           "--goal", "Проверить остаток", **kwargs)
 
     def staffed_project(self):
-        self.run_cli(ROOT / "install.py", "--core", ".")
+        self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
         package = self.build_expertise()
         self.run_cli(self.cli, "install-roles", self.package)
         self.run_cli(self.cli, "install-expertise", package)
@@ -293,7 +299,7 @@ class TestReleases(unittest.TestCase):
     def test_budget_guide_runs_from_offline_core_zip(self):
         with ZipFile(next(self.out.glob("ade-core-*.zip"))) as archive:
             archive.extractall(self.home / "core")
-        self.run_cli(next((self.home / "core").glob("*/install.py")), ".")
+        self.run_cli(next((self.home / "core").glob("*/install.py")), "--module", self.module, ".")
         self.editing()
         refs = self.project / SKILL / "references"
         qualification = (refs / "qualification.md").read_text()
@@ -360,7 +366,7 @@ class TestReleases(unittest.TestCase):
         self.run_cli(*grant, fail=True)
 
     def test_qualification_guide_works_offline(self):
-        self.run_cli(ROOT / "install.py", "--core", ".")
+        self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
         self.editing()
         self.run_cli(self.cli, "new", "--team", "editing")
         guide = (self.project / SKILL / "references/qualification.md").read_text()
@@ -399,6 +405,19 @@ class TestReleases(unittest.TestCase):
         self.run_cli(*brief, fail=True)
         self.run_cli(*grant)
         self.assertIn("observer", self.run_cli(*brief))
+
+    def test_message_addresses_follow_staffing_and_do_not_grant_access(self):
+        self.staffed_project()
+        send = (self.cli, "message", "ADE-001", "send", "--from", ANALYST, "--to", "ade_qa", "--key", "review")
+        self.propose("recruitment", "ade_qa")
+        self.run_cli(*send, stdin="Проверка", fail=True)
+        self.staff("approve", "1", "--decision", "Включить в состав")
+        self.run_cli(*send, stdin="Проверка")
+        self.run_cli(self.cli, "brief", "ADE-001", "ade_qa", "--work", "review", fail=True)
+        self.propose("release", "ade_qa")
+        self.staff("approve", "2", "--decision", "Работа закончена")
+        self.run_cli(*send, stdin="Проверка", fail=True)
+        self.run_cli(self.cli, "message", "ADE-001", "inbox", "ade_qa", fail=True)
 
     def test_staffing_approval_release_and_separate_permissions(self):
         self.staffed_project()
@@ -477,7 +496,7 @@ class TestReleases(unittest.TestCase):
         self.assertIn("pending", self.propose("recruitment", "ade_qa"))
 
     def test_staffing_custom_team_limits_and_fixed_rule(self):
-        self.run_cli(ROOT / "install.py", "--core", ".")
+        self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
         folder = self.editing()
         self.run_cli(self.cli, "install-roles", self.package)
         config = folder / "editing.team"

@@ -35,6 +35,11 @@ def build_core(output):
     archive(output / (name + ".zip"), contents)
 
 
+def build_module(output, name):
+    metadata, files = install.module_payload(name)
+    archive(output / f"ade-{metadata['name']}-{metadata['version']}.zip", files)
+
+
 def build_team(output, name):
     if not ade.TOPIC.fullmatch(name):
         raise ValueError("Проверьте имя команды.")
@@ -88,14 +93,15 @@ def build_catalog(output, version, kind):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core", action="store_true", help="Собрать архив Core")
+    parser.add_argument("--module", help="Собрать отдельный модуль правил")
     parser.add_argument("--team", action="append", default=[], help="Собрать команду и её сценарий")
     parser.add_argument("--agent", action="append", default=[], help="Сохранить роль как файл .agent")
     parser.add_argument("--roles", metavar="X.Y.Z", help="Собрать каталог указанной версии")
     parser.add_argument("--expertise", metavar="X.Y.Z", help="Собрать каталог экспертиз")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
-    if not any((args.core, args.roles, args.expertise, args.team, args.agent)):
-        parser.error("Укажите --core, --roles, --expertise, --agent или --team.")
+    if not any((args.core, args.module, args.roles, args.expertise, args.team, args.agent)):
+        parser.error("Укажите --core, --module, --roles, --expertise, --agent или --team.")
     try:
         args.output.mkdir(parents=True, exist_ok=True)
         for kind in ade.PACKS:
@@ -105,6 +111,8 @@ if __name__ == "__main__":
             build_agent(args.output, name)
         for name in args.team:
             build_team(args.output, name)
+        if args.module:
+            build_module(args.output, args.module)
         if args.core:
             build_core(args.output)
     except (OSError, ValueError) as exc:
