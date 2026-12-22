@@ -29,7 +29,7 @@ def commands(parser):
         if action in ("candidate", "trial", "record", "admit"):
             sub.add_argument("agent")
         if action == "candidate":
-            sub.add_argument("role")
+            sub.add_argument("role", nargs="?", help="Для сотрудника берётся из его профиля")
             sub.add_argument("--runtime", help="Проверяемый профиль среды и модели")
             sub.add_argument("--basis", required=True, help="Основание выбора и границы ответственности")
             sub.add_argument("--access", action="append", default=[])
@@ -236,7 +236,9 @@ def read_log(task):
 class Registry:
     """Журнал одной задачи. Для каждого задания действует последний профиль."""
 
-    def __init__(self, task, identity, ledger):
+    def __init__(self, task, identity, ledger, directory, employee_required):
+        self.employee_required = employee_required
+        self.directory = directory
         self.task = task
         self.identity = identity
         self.ledger = ledger
@@ -286,18 +288,36 @@ class Registry:
 
     def candidate(self, args):
         agent = text(args.agent, "agent", IDENT)
-        role = text(args.role, "role", ROLE)
-        self.identity(role)
-        if any(row.get("agent") == agent and row.get("role") != role for row in self.log):
-            raise ValueError("В этой задаче идентификатор агента уже связан с другой ролью.")
-        access = strings({"access": args.access}, "access", NAME)
-        config = runtime.profile(self.task.parents[1], args.runtime) if args.runtime else None
-        return self.event("candidate", self.work, revision=self.rev, agent=agent, role=role,
-                          basis=text(args.basis, "basis"), access=access, runtime=config,
+        person = self.directory.current.get(agent)
+        if person:
+            self.directory.check(agent)
+            if args.role and args.role != person["role"]:
+                raise ValueError("Сотруднику назначена другая роль.")
+            if args.runtime or args.access or args.availability is not None or args.cost is not None:
+                raise ValueError("Используйте конфигурацию сотрудника. Для её изменения предусмотрена employee revise.")
+            fields = {key: person[key] for key in ("role", "runtime", "access", "availability", "cost")}
+            fields.update(employee=person["digest"], employee_version=person["version"])
+        else:
+            if self.employee_required or not args.role:
+                raise ValueError("Сначала зарегистрируйте сотрудника через employee register.")
+            fields = dict(role=text(args.role, "role", ROLE),
+                          access=strings({"access": args.access}, "access", NAME),
+                          runtime=runtime.profile(self.task.parents[1], args.runtime) if args.runtime else None,
                           availability=args.availability, cost=args.cost)
+        self.identity(fields["role"], agent)
+        if any(row.get("agent") == agent and row.get("role") != fields["role"] for row in self.log):
+            raise ValueError("В этой задаче идентификатор агента уже связан с другой ролью.")
+        return self.event("candidate", self.work, revision=self.rev, agent=agent,
+                          basis=text(args.basis, "basis"), **fields)
 
     def check_runtime(self, actor):
         config = actor.get("runtime")
+        if actor.get("employee"):
+            person = self.directory.check(actor["agent"], actor["employee"])
+            if any(person[key] != actor[key] for key in ("role", "runtime", "access")):
+                raise ValueError("Конфигурация кандидата отличается от профиля сотрудника.")
+        elif actor["agent"] in self.directory.current:
+            raise ValueError("У кандидата появился профиль сотрудника. Повторите подбор.")
         rule = self.req.profile.get("runtime")
         if config is None:
             if rule is not None:
@@ -313,8 +333,9 @@ class Registry:
                 raise ValueError("В среде отсутствуют инструменты — " + ", ".join(sorted(missing)))
 
     def binding(self, actor):
-        identity = self.identity(actor["role"])
-        return dict(purpose="trial", work=self.work, revision=self.rev, agent=actor["agent"],
+        identity = self.identity(actor["role"], actor["agent"])
+        signature = {"employee": actor["employee"], "term": identity["term"]} if actor.get("employee") else {}
+        return dict(purpose="trial", work=self.work, revision=self.rev, agent=actor["agent"], **signature,
                     candidate=actor["id"], role=actor["role"], role_version=identity["version"],
                     methods=identity["methods"])
 
@@ -363,10 +384,10 @@ class Registry:
         _, _, definitions = self.req.expand(skill, args.level)
         signatures = {str(n): digest(self.req.expand(skill, n)[2]) for n in range(1, args.level + 1)}
         role = actor["role"]
-        identity = self.identity(role)
+        identity = self.identity(role, actor["agent"])
         methods = self.methods(identity, skill, args.method)
         return self.event("record", self.work, revision=self.rev, agent=args.agent, role=role,
-                          runtime=config, run=run,
+                          runtime=config, run=run, employee=actor.get("employee"),
                           role_version=identity["version"], skill=skill, level=args.level,
                           conditions=definitions[skill]["conditions"], criteria=definitions[skill]["criteria"],
                           signatures=signatures, method=args.method, methods=methods,
@@ -378,7 +399,7 @@ class Registry:
         check = self.records.get((actor["agent"], name))
         if not check:
             return "нет доказательства"
-        if actor.get("runtime") != check.get("runtime"):
+        if actor.get("runtime") != check.get("runtime") or actor.get("employee") != check.get("employee"):
             return "испытание относится к другой конфигурации исполнителя"
         if check["outcome"] != "pass":
             return "последняя проверка не пройдена"
@@ -407,7 +428,7 @@ class Registry:
 
     def assess(self, actor):
         agent, role = actor["agent"], actor["role"]
-        identity = self.identity(role)
+        identity = self.identity(role, actor["agent"])
         profile = self.req.profile
         gaps = {key: error for key, error in self.req.errors.items() if key.startswith("required.")}
         try:
@@ -434,6 +455,7 @@ class Registry:
                                run=row.get("run"))
                     for name in sorted(self.req.skills()) if (row := self.records.get((agent, name)))}
         return dict(agent=agent, role=role, candidate=actor["id"], member=identity["member"],
+                    employee_version=actor.get("employee_version"),
                     runtime=actor.get("runtime"),
                     term=identity["term"], basis=actor["basis"], availability=actor["availability"],
                     cost=actor["cost"], gaps=gaps, evidence=evidence, eligible=not gaps,
@@ -466,7 +488,7 @@ class Registry:
         if args.agent not in report["recommended"]:
             raise ValueError("Проверьте рекомендации по квалификации и смете.")
         return self.event("admit", self.work, revision=self.rev, agent=args.agent, role=chosen["role"],
-                          runtime=chosen["runtime"],
+                          runtime=chosen["runtime"], employee_version=chosen["employee_version"],
                           estimate=chosen["budget"]["estimate"],
                           candidate=chosen["candidate"], term=chosen["term"], reason=text(args.reason, "reason"),
                           evidence={k: chosen["evidence"][k]["id"] for k in self.req.required}, report=report)
@@ -496,7 +518,7 @@ class Registry:
                 else:
                     grant = self.authorized()
                     row.update(status="admitted", agent=grant["agent"], role=grant["role"],
-                               runtime=grant.get("runtime"))
+                               runtime=grant.get("runtime"), employee_version=grant.get("employee_version"))
                     if self.ledger.limits:
                         try:
                             row["reservation"] = self.ledger.require_funding(self.task.name, name, grant)

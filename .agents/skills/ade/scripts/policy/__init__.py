@@ -6,7 +6,7 @@ import tomllib
 
 import teams
 from teams import field, ROLE
-from . import budget, qualification, staffing
+from . import budget, employees, qualification, staffing
 from .staffing import MODES, PERMISSIONS
 
 
@@ -18,26 +18,45 @@ API = 1
 
 def connect(core):
     global api
+    if core.version_key(core.CORE_VERSION) < (0, 13, 0):
+        raise ValueError("Для management 0.3.0 установите ADE Core 0.13.0 или новее.")
     api = core
 
 
 def commands(parser, brief):
+    employees.commands(parser)
     staffing.commands(parser)
     qualification.commands(parser)
     budget.commands(parser)
     brief.add_argument("--work", help="Выдать задание только при действующем допуске")
-    return {"staff", "qualify", "budget"}
+    return {"staff", "qualify", "budget", "employee"}
 
 
 def run(repo, args):
+    if args.command == "employee":
+        api.STATE.mkdir(exist_ok=True)
+        with api.assignment_lock(api.STATE, "project.lock"):
+            directory = employees.Directory(api.STATE)
+            result = directory.run(args)
+            if args.action == "register" and result["role"] not in api.current_catalog(repo, api.revision(repo))[0]:
+                raise ValueError("Роль отсутствует в каталоге проекта. Проверьте команду list.")
+            if args.action == "show" and args.task:
+                task, rev = api.open_task(args.task)
+                with api.assignment_lock(task):
+                    state = registry(repo, task, rev)
+                    assignment = state.identity(result["role"], result["agent"])
+                    work = [row for row in state.status() if row.get("agent") == result["agent"]]
+                    result = dict(result, task=task.name, assignment=assignment, admitted=work)
+            if args.action in ("register", "revise"):
+                api.write_atomic(directory.path, json.dumps(directory.log, ensure_ascii=False, indent=2) + "\n")
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.command == "budget":
         return manage_budget(repo, args)
     task, rev = api.open_task(args.task)
     if args.command == "staff":
-        if args.action == "trial":
-            with api.assignment_lock(api.STATE, "project.lock"):
-                return manage_staff(repo, task, rev, args)
-        return manage_staff(repo, task, rev, args)
+        with api.assignment_lock(api.STATE, "project.lock"):
+            return manage_staff(repo, task, rev, args)
     with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
         return qualify(repo, task, rev, args)
 
@@ -47,13 +66,15 @@ def validate_team(config, entry, members):
         raise ValueError("Поле qualification_required принимает true или false.")
     if "staffing" in config:
         policy = config["staffing"]
-        if not isinstance(policy, dict) or policy.keys() - {"service", "max_members", *PERMISSIONS}:
+        if not isinstance(policy, dict) or policy.keys() - {"service", "max_members", "employee_required", *PERMISSIONS}:
             raise ValueError("Проверьте поля раздела staffing.")
         if field(policy, "service", ROLE) in {entry, *members}:
             raise ValueError("Укажите отдельную роль кадровой службы.")
         for key in PERMISSIONS:
             if policy.setdefault(key, "approval") not in MODES:
                 raise ValueError(f"Проверьте режим {key}.")
+        if type(policy.get("employee_required", False)) is not bool:
+            raise ValueError("Поле employee_required принимает true или false.")
         if "max_members" in policy:
             limit = policy["max_members"]
             if type(limit) is not int or limit < len(members) + 1:
@@ -70,7 +91,8 @@ def roster(task, team):
 
 def requires_work(task, team):
     return (api.check_path(task / "qualifications.json").exists() or budget.Ledger(api.STATE).limits
-            or team and team.config.get("qualification_required"))
+            or team and (team.config.get("qualification_required") or
+                         team.config.get("staffing", {}).get("employee_required")))
 
 
 def context(repo, task, rev, team):
@@ -80,7 +102,7 @@ def context(repo, task, rev, team):
         print("Проверьте лимиты, заявки и резервы через budget status.")
     if api.check_path(task / "qualifications.json").exists():
         print("Допуски — " + json.dumps(registry(repo, task, rev, ledger).status(), ensure_ascii=False))
-    elif team and team.config.get("qualification_required"):
+    elif requires_work(task, team):
         print("Команда требует проверки квалификации. Создайте профиль через qualify define.")
     if team and "staffing" in team.config:
         show_staff(repo, task, rev, team)
@@ -95,7 +117,7 @@ def before_result(repo, task, rev):
             raise ValueError("Запишите расходы и закройте резервы задачи.")
         if not status or any(r["status"] != "finished" for r in status):
             raise ValueError("Для итога нужны принятые задания. Выполните qualify finish.")
-    if not status and team and team.config.get("qualification_required"):
+    if not status and requires_work(task, team):
         raise ValueError("Для результата нужен профиль задания и допуск.")
     for row in status:
         if row["status"] == "blocked":
@@ -106,30 +128,38 @@ def registry(repo, task, rev, ledger=None):
     team = teams.snapshot(task)
     roster = staffing.Roster(task, team) if team and "staffing" in team.config else None
 
+    directory = employees.Directory(api.STATE)
+
     @lru_cache(maxsize=1)
     def topics():
         return api.current_catalog(repo, rev, task)[1]
 
     @lru_cache(maxsize=None)
-    def identity(role):
+    def identity(role, agent):
         raw = api.profiles(repo, task, rev, [role])[role]
         path = api.check_path(task / "roles" / f"{role}.toml")
         member = role in roster.members if roster else path.is_file()
         if member and (not path.is_file() or path.read_text(encoding="utf-8") != raw):
             raise ValueError(f"Профиль {role} расходится со снимком задачи.")
         term = 0
+        active = api.active_methods(task, role, roster)
         if roster:
-            for number, row in enumerate(roster.log, 1):
-                if row.get("role") == role and row["change"] == "recruitment" and row["status"] == "applied":
-                    term = number
+            person = directory.current.get(agent)
+            if person or role in roster.named_roles or roster.rules.get("employee_required"):
+                member = bool(member and person and person["role"] == role and roster.people.get(agent) == person)
+                active = roster.methods(role, agent) if member else {}
+                term = roster.terms.get((role, agent), 0)
+            else:
+                term = roster.terms.get((role, None), 0)
         methods = {}
-        for name, item in api.active_methods(task, role, roster).items():
+        for name, item in active.items():
             item = item or api.method_for(topics(), role, name)
             methods[name] = dict(version=item["version"], digest=qualification.digest(item),
                                  develops=item.get("develops", []))
         return dict(member=member, version=qualification.digest(raw), methods=methods, term=term)
 
-    return qualification.Registry(task, identity, ledger or budget.Ledger(api.STATE))
+    return qualification.Registry(task, identity, ledger or budget.Ledger(api.STATE), directory,
+                                  bool(roster and roster.rules.get("employee_required")))
 
 
 def manage_budget(repo, args):
@@ -159,8 +189,8 @@ def trial(repo, task, rev, state, agent):
     state.ledger.require_overhead(task.name, f"trial.{state.candidates[agent]['id']}")
     print("Только для контрольного задания. Рабочего допуска нет.")
     print(json.dumps(criteria, ensure_ascii=False, indent=2))
-    if state.identity(role)["member"]:
-        api.agent_brief(repo, task, rev, role)
+    if state.identity(role, agent)["member"]:
+        api.agent_brief(repo, task, rev, role, subject=agent if state.candidates[agent].get("employee") else None)
     else:
         raw = api.profiles(repo, task, rev, [role])[role]
         print(tomllib.loads(raw)["developer_instructions"].strip())
@@ -183,6 +213,25 @@ def run_options(parser):
     parser.add_argument("--trial", help="Испытать кандидата без рабочего допуска")
 
 
+def resolve_run(repo, task, rev, args):
+    """Восстановить назначение внутри блокировки до выбора адаптера."""
+    if not args.work:
+        return
+    state = registry(repo, task, rev)
+    state.select(args.work)
+    if args.trial is not None:
+        actor = state.candidates.get(args.trial)
+        if not actor:
+            raise ValueError("Укажите кандидата текущего задания.")
+    else:
+        actor = state.authorized()
+    config = actor.get("runtime")
+    if not config:
+        raise ValueError("Для этого исполнителя предусмотрена ручная передача.")
+    args.role = args.role or actor["role"]
+    args.runtime = args.runtime or config["name"]
+
+
 def prepare_run(repo, task, rev, args, config):
     if args.trial is not None:
         state = registry(repo, task, rev)
@@ -195,7 +244,7 @@ def prepare_run(repo, task, rev, args, config):
     if not args.work and requires_work(task, teams.snapshot(task)):
         raise ValueError("Для запуска нужен допуск. Укажите --work.")
     binding = before_brief(repo, task, rev, args, config)
-    api.agent_brief(repo, task, rev, args.role)
+    api.agent_brief(repo, task, rev, args.role, subject=getattr(args, "subject", None))
     return binding or {}
 
 
@@ -206,17 +255,24 @@ def before_brief(repo, task, rev, args, config=None):
         if state.profiles or state.ledger.limits:
             raise ValueError("Укажите задание через --work. Сначала проверьте допуск через qualify.")
         team = teams.snapshot(task)
-        if team and team.config.get("qualification_required"):
+        if team and "staffing" in team.config and role in staffing.Roster(task, team).named_roles and config:
+            raise ValueError("Укажите задание с допуском сотрудника через --work.")
+        if team and (team.config.get("qualification_required") or team.config.get("staffing", {}).get("employee_required")):
             print("Только просмотр профиля. Для рабочего задания нужны qualify и brief --work.")
     else:
         state.select(work)
         if state.finished:
             raise ValueError("Задание уже завершено.")
         grant = state.authorized()
+        if role is None:
+            args.role = role = grant["role"]
         if grant["role"] != role:
             raise ValueError("Для задания выбран другой исполнитель.")
         if grant.get("runtime") != config:
             raise ValueError("Для запуска нужна среда из допуска. Проверьте run --runtime и qualify status.")
+        if grant.get("employee_version"):
+            args.subject = grant["agent"]
+            args.recipient = "@" + args.subject
         reservation = state.ledger.require_funding(task.name, work, grant)
         if reservation:
             print(f"Резерв #{reservation}")
@@ -226,6 +282,7 @@ def before_brief(repo, task, rev, args, config=None):
         if state.req.profile.get("conditions"):
             print("Условия — " + json.dumps(state.req.profile["conditions"], ensure_ascii=False))
         return dict(purpose="work", work=work, revision=state.rev, agent=grant["agent"],
+                    employee_version=grant.get("employee_version"),
                     admission=grant["id"], candidate=grant["candidate"], reservation=reservation)
 
 
@@ -248,7 +305,7 @@ def latest_methods(repo, rev, task, team):
 
 
 def method_updates(roster, topics, latest, bundled):
-    for role, methods in roster.members.items():
+    for role, agent, methods in roster.subjects():
         for name, active in methods.items():
             if name in bundled:
                 continue
@@ -258,7 +315,7 @@ def method_updates(roster, topics, latest, bundled):
                 continue
             current = api.method_for(latest, role, name)
             if not staffing.same_method(current, old):
-                yield role, name, current
+                yield role, agent, name, current
 
 
 def check_team_methods(repo, rev, team):
@@ -279,10 +336,17 @@ def show_staff(repo, task, rev, team, history=False):
     roster = staffing.Roster(task, team)
     _, topics = api.current_catalog(repo, rev, task)
     roster.status(topics, history)
+    if roster.people:
+        directory = employees.Directory(api.STATE)
+        for agent, profile in roster.people.items():
+            try:
+                directory.check(agent, profile["digest"])
+            except (ValueError, OSError) as error:
+                print(f"Сотрудник {agent} · требуется проверка. {error}")
     try:
         latest = latest_methods(repo, rev, task, team)
-        for role, name, method in method_updates(roster, topics, latest, api.team_methods(team)["expertise"]):
-            print(f"Проверьте обновление {name} для {role} — {method['version']}.")
+        for role, agent, name, method in method_updates(roster, topics, latest, api.team_methods(team)["expertise"]):
+            print(f"Проверьте обновление {name} для {agent or role} — {method['version']}.")
         if history:
             check_team_methods(repo, rev, team)
     except (ValueError, OSError) as error:
@@ -301,13 +365,16 @@ def manage_staff(repo, task, rev, args):
         return show_staff(repo, task, rev, team, history=True)
 
     with api.assignment_lock(task):
+        if api.check_path(task / "result.md").exists():
+            raise ValueError("Задача уже завершена.")
         roster = staffing.Roster(task, team)
+        directory = employees.Directory(api.STATE)
         roles, topics = api.current_catalog(repo, rev, task)
 
         bundled = api.team_methods(team)["expertise"]
         current = None
 
-        def candidate(role, name, change):
+        def candidate(role, name, change, agent):
             nonlocal current
             original = api.method_for(topics, role, name)
             if name in bundled:
@@ -317,7 +384,7 @@ def manage_staff(repo, task, rev, args):
             if current is None:
                 current = latest_methods(repo, rev, task, team)
             latest = api.method_for(current, role, name)
-            active = roster.members[role].get(name) or original
+            active = roster.methods(role, agent).get(name) or original
             if change == "qualification_update" and staffing.same_method(active, latest):
                 raise ValueError("Инструкции этой роли не изменились.")
             return latest
@@ -337,18 +404,36 @@ def manage_staff(repo, task, rev, args):
             message = f"{args.permission}={args.mode}"
         else:
             if args.action == "propose":
+                agent = args.employee
+                if agent is not None:
+                    agent = qualification.text(agent, "employee", qualification.IDENT)
+                profile = None
+                if args.change == "recruitment" and agent:
+                    profile = directory.check(agent)
+                elif args.change != "recruitment":
+                    people = roster.for_role(args.role)
+                    if not agent and len(people) == 1:
+                        agent = people[0]
+                    if agent and args.change != "release":
+                        roster.methods(args.role, agent)
+                        directory.check(agent, roster.people[agent]["digest"])
                 number, item = roster.propose(
                     roles, candidate, change=args.change, role=args.role, expertise=args.expertise,
-                    stage=args.stage, reason=args.reason, goal=args.goal, test=args.test)
+                    stage=args.stage, reason=args.reason, goal=args.goal, test=args.test,
+                    employee=agent, profile=profile)
             else:
                 number = args.number
                 item = roster.decide(args, roles, candidate)
+                if item.get("employee") and item["change"] != "release" and args.action != "reject":
+                    agent = item["employee"]
+                    source = item.get("profile") or roster.people[agent]
+                    directory.check(agent, source["digest"])
             if item["status"] == "applied" and item["change"] == "recruitment":
                 api.add_roles(repo, task, rev, [item["role"]], quiet=True)
             if args.action == "trial":
                 budget.Ledger(api.STATE).require_overhead(task.name, f"staff.{number}")
                 print("Только для контрольного задания — " + item["test"])
-                api.agent_brief(repo, task, rev, item["role"], trial=item)
+                api.agent_brief(repo, task, rev, item["role"], trial=item, subject=item.get("employee"))
             message = f"#{number} {item['status']}"
         api.write_atomic(roster.path, json.dumps(roster.log, ensure_ascii=False, indent=2) + "\n")
         print(message)

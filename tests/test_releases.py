@@ -29,11 +29,11 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/ade.py"
         self.first = self.project / ".ade/tasks/ADE-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.7.0", "--team", "development",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.8.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "ade_project_manager", "--agent", "ade_staffing", "--output", self.out)
-        self.module = self.out / "ade-management-0.2.0.zip"
-        self.team = self.out / "ade-team-development-0.8.0.zip"
-        self.package = self.out / "ade-roles-0.7.0.json"
+        self.module = self.out / "ade-management-0.3.0.zip"
+        self.team = self.out / "ade-team-development-0.9.0.zip"
+        self.package = self.out / "ade-roles-0.8.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), ADE_HOME=str(self.home / "absent"))
@@ -52,7 +52,7 @@ class TestReleases(unittest.TestCase):
             for path in bundle.namelist():
                 self.assertNotIn("/scripts/policy/", path)
                 self.assertNotIn(Path(path).name, {"SKILL.md", "openai.yaml", "codex.py", "ollama.py"})
-                self.assertNotIn(Path(path).name, {"staffing.py", "budget.py", "qualification.py",
+                self.assertNotIn(Path(path).name, {"employees.py", "employees.md", "staffing.py", "budget.py", "qualification.py",
                                                    "management.md", "staffing.md", "budget.md", "qualification.md"})
                 self.assertNotIn(Path(path).suffix, {".toml", ".team", ".agent", ".workflow", ".expertise"})
                 for name in (ANALYST, "ade_project_manager", "ade_staffing", "interview.py", "interview.sqlite"):
@@ -198,6 +198,9 @@ class TestReleases(unittest.TestCase):
         return self.staff("propose", *args, "--stage", "Проверка", "--reason", "Два канала заказа",
                           "--goal", "Проверить остаток", **kwargs)
 
+    def employee(self, agent, role):
+        self.run_cli(self.cli, "employee", "register", agent, role, "--manual", "--basis", "Ручная выдача")
+
     def staffed_project(self):
         self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
         package = self.build_expertise()
@@ -206,14 +209,20 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.cli, "install-team", self.team)
         self.run_cli(self.cli, "use", "development")
         self.run_cli(self.cli, "new")
+        self.employee("observer", "ade_qa")
         return package
 
-    def train_analyst(self):
+    def train_analyst(self, named=False):
         package = self.staffed_project()
+        if named:
+            self.employee("ba", ANALYST)
+            self.propose("recruitment", ANALYST, "--employee", "ba")
+            self.staff("approve", "1", "--decision", "Согласовано")
         self.staff("policy", "training", "automatic", "--decision", "Обучать в этой задаче")
         self.propose("training", ANALYST, "stock_reservation", "--test", "Два заказа. Один резерв")
-        self.staff("trial", "2")
-        self.staff("check", "2", "pass", "--evidence", "Один резерв")
+        number = "3" if named else "2"
+        self.staff("trial", number)
+        self.staff("check", number, "pass", "--evidence", "Один резерв")
         return package
 
     def update_reservation(self, package, version, original, updated):
@@ -345,7 +354,7 @@ class TestReleases(unittest.TestCase):
         self.assertIn("Бюджет проекта", self.run_cli(self.cli, "context", "ADE-001"))
 
     def test_qualification_tracks_approved_changes_to_method_scope(self):
-        package = self.train_analyst()
+        package = self.train_analyst(named=True)
         q = (self.cli, "qualify", "ADE-001")
         folder = self.first / "team/methods/qualification"
         self.run_cli(*q, "define", folder / "discovery.toml", "--catalog", folder / "competencies.toml")
@@ -357,11 +366,11 @@ class TestReleases(unittest.TestCase):
                      "--proof", "check.md", "--observed", "Цель уточнена", "--method", "requirements_interview")
         self.run_cli(*grant)
         self.update_reservation(package, "0.2.0", "[instructions]", 'develops = ["discovery"]\n[instructions]')
-        self.assertIn("#3 pending", self.staff("review", "--stage", "Проверка"))
-        self.staff("approve", "3", "--decision", "Проверить новую область применения")
-        self.staff("trial", "3")
+        self.assertIn("#4 pending", self.staff("review", "--stage", "Проверка"))
+        self.staff("approve", "4", "--decision", "Проверить новую область применения")
+        self.staff("trial", "4")
         self.assertIn("admitted", self.run_cli(*q, "status"))
-        self.staff("check", "3", "pass", "--evidence", "Проверен метод")
+        self.staff("check", "4", "pass", "--evidence", "Проверен метод")
         self.assertIn("blocked", self.run_cli(*q, "status"))
         self.assertIn("методика изменилась", self.run_cli(*q, "compare", "DISCOVERY"))
         self.run_cli(*grant, fail=True)
@@ -409,7 +418,10 @@ print(json.dumps(reply))
                 body = shlex.split(line)[1]
             if line.strip().startswith('python3 "$ade" '):
                 args = shlex.split(line.replace("RUN_ID", trial))[2:]
-                report = json.loads(self.run_cli(self.cli, *args, stdin=body))
+                output = self.run_cli(self.cli, *args, stdin=body)
+                if args[0] == "staff":
+                    continue
+                report = json.loads(output)
                 body = None
                 if "--trial" in args:
                     trial = report["id"]
@@ -429,7 +441,7 @@ print(json.dumps(reply))
                          "--observed", "Выполнено", "--reviewer", "lead", "--proof", "trial.md")
         grant = (*q, "admit", "E1", "observer", "--reason", "Уровни подтверждены")
         brief = (self.cli, "brief", "ADE-001", "ade_qa", "--work", "E1")
-        self.propose("recruitment", "ade_qa")
+        self.propose("recruitment", "ade_qa", "--employee", "observer")
         self.run_cli(*grant, fail=True)
         self.staff("approve", "1", "--decision", "Подключить")
         self.run_cli(*brief, fail=True)
@@ -438,7 +450,7 @@ print(json.dumps(reply))
         self.staff("policy", "recruitment", "automatic", "--decision", "Разрешаю подбор")
         self.propose("release", "ade_qa")
         self.run_cli(*brief, fail=True)
-        self.propose("recruitment", "ade_qa")
+        self.propose("recruitment", "ade_qa", "--employee", "observer")
         self.run_cli(*brief, fail=True)
         self.run_cli(*grant)
         self.assertIn("observer", self.run_cli(*brief))
@@ -446,7 +458,7 @@ print(json.dumps(reply))
     def test_message_addresses_follow_staffing_and_do_not_grant_access(self):
         self.staffed_project()
         send = (self.cli, "message", "ADE-001", "send", "--from", ANALYST, "--to", "ade_qa", "--key", "review")
-        self.propose("recruitment", "ade_qa")
+        self.propose("recruitment", "ade_qa", "--employee", "observer")
         self.run_cli(*send, stdin="Проверка", fail=True)
         self.staff("approve", "1", "--decision", "Включить в состав")
         self.run_cli(*send, stdin="Проверка")
@@ -468,14 +480,15 @@ print(json.dumps(reply))
         self.propose("recruitment", "ade_staffing", fail=True)
         self.propose("release", ANALYST, fail=True)
         self.propose("recruitment", ANALYST, fail=True)
-        self.assertIn("#1 pending", self.propose("recruitment", "ade_qa"))
         self.propose("recruitment", "ade_qa", fail=True)
+        self.assertIn("#1 pending", self.propose("recruitment", "ade_qa", "--employee", "observer"))
+        self.propose("recruitment", "ade_qa", "--employee", "observer", fail=True)
         self.staff("approve", "1", "--decision", " ", fail=True)
         self.run_cli(self.cli, "brief", "ADE-001", "ade_qa", fail=True)
         self.staff("reject", "1", "--decision", "Пока достаточно требований")
         self.staff("approve", "1", "--decision", "Поздно", fail=True)
         self.assertFalse((self.first / "roles/ade_qa.toml").exists())
-        self.propose("recruitment", "ade_qa")
+        self.propose("recruitment", "ade_qa", "--employee", "observer")
         self.staff("approve", "2", "--decision", "Нужна независимая проверка")
         self.run_cli(self.cli, "brief", "ADE-001", "ade_qa")
         self.staff("policy", "training", "fixed", "--decision", "Без новых методов")
@@ -530,7 +543,7 @@ print(json.dumps(reply))
         self.assertNotIn("Проследите судьбу", current)
         self.assertNotIn("Проверьте обновление", self.staff("status"))
         self.assertEqual((self.first / "expertise-revision").read_text().strip(), "0.1.0")
-        self.assertIn("pending", self.propose("recruitment", "ade_qa"))
+        self.assertIn("pending", self.propose("recruitment", "ade_qa", "--employee", "observer"))
 
     def test_staffing_custom_team_limits_and_fixed_rule(self):
         self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
@@ -716,10 +729,10 @@ print(json.dumps(reply))
         roles = package["roles"]
         changed = dict(roles, ade_qa=roles["ade_qa"] + "\n# Изменение\n")
         for edits in (dict(format="ade-roles/2"), dict(version="../unsafe"), dict(version="0.0.1"),
-                      dict(roles=changed), dict(version="0.8.0", roles=dict(roles, ade_qa="invalid")),
-                      dict(version="0.8.0", roles={"ade_qa": roles["ade_qa"]}),
-                      dict(version="0.8.0", roles=dict(roles, ade_business_analyst="invalid"))):
+                      dict(roles=changed), dict(version="0.9.0", roles=dict(roles, ade_qa="invalid")),
+                      dict(version="0.9.0", roles={"ade_qa": roles["ade_qa"]}),
+                      dict(version="0.9.0", roles=dict(roles, ade_business_analyst="invalid"))):
             self.package.write_text(json.dumps({**package, **edits}))
             self.run_cli(self.cli, "install-roles", self.package, fail=True)
         self.assertEqual(self.run_cli(self.cli, "list"), expected)
-        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.7.0.json"])
+        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.8.0.json"])

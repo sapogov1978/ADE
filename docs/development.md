@@ -101,7 +101,7 @@ git config --local user.email "dev@example.org"
 Запускайте сборку из чистой копии проверенного коммита. Сценарий читает файлы рабочего каталога. Версию Core задаёт `CORE_VERSION` в `scripts/ade.py` навыка. Версию каталога задаёт параметр `--roles`. Артефакты помещаются в `dist/`.
 
 ```sh
-python3 tools/build_release.py --core --module management --roles 0.7.0 --expertise 0.1.0 --team development --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
+python3 tools/build_release.py --core --module management --roles 0.8.0 --expertise 0.1.0 --team development --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
 python3 tools/build_release.py --agent ade_project_manager --agent ade_business_analyst --agent ade_staffing
 ```
 

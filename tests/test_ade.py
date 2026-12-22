@@ -172,7 +172,12 @@ class TestADE(unittest.TestCase):
         self.assertIn("Только просмотр", self.ade(*brief))
         self.ade("result", "ADE-001", stdin="Без профиля", fail=True)
         self.ade(*q, "define", folder / "discovery.toml", "--catalog", folder / "competencies.toml")
-        self.ade(*q, "candidate", "DISCOVERY", "ba1", role, "--basis", "Ведёт интервью")
+        self.ade(*q, "candidate", "DISCOVERY", "ba1", role, "--basis", "Ведёт интервью", fail=True)
+        self.ade("employee", "register", "ba1", role, "--manual", "--basis", "Ведёт интервью")
+        self.ade("staff", "ADE-001", "propose", "recruitment", role, "--employee", "ba1",
+                 "--stage", "Интервью", "--reason", "Доступен", "--goal", "Требования")
+        self.ade("staff", "ADE-001", "approve", "1", "--decision", "Согласовано")
+        self.ade(*q, "candidate", "DISCOVERY", "ba1", "--basis", "Ведёт интервью")
         trial = self.ade(*q, "trial", "DISCOVERY", "ba1")
         self.assertIn("два разных ответа", trial)
         self.assertIn("requirements_interview", trial)

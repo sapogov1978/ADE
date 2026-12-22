@@ -24,7 +24,7 @@ RECEIPT = re.compile(r"[0-9a-f]{32}")
 FIELDS = {"adapter", "version", "engine", "model", "delivery", "tools"}
 
 
-def commands(parser):
+def commands(parser, resolve=False):
     cmd = parser.add_parser("runtime", help="Подключить или проверить среду исполнения")
     actions = cmd.add_subparsers(dest="action", required=True)
     adapter_catalog.commands(actions)
@@ -44,8 +44,8 @@ def commands(parser):
     add.add_argument("--timeout", type=int, default=300)
     run = parser.add_parser("run", help="Передать задание из стандартного ввода выбранному исполнителю")
     run.add_argument("task")
-    run.add_argument("role")
-    run.add_argument("--runtime", required=True)
+    run.add_argument("role", nargs="?" if resolve else None)
+    run.add_argument("--runtime", required=not resolve)
     return run
 
 

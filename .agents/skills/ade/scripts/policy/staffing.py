@@ -31,6 +31,7 @@ def commands(parser):
     propose = actions.add_parser("propose", help="Предложить одно изменение")
     propose.add_argument("change", choices=(*PERMISSIONS, "release", "retire", "rollback"))
     propose.add_argument("role")
+    propose.add_argument("--employee", help="Идентификатор сотрудника проекта")
     propose.add_argument("expertise", nargs="?")
     for key in ("stage", "reason", "goal"):
         propose.add_argument("--" + key, required=True)
@@ -69,6 +70,10 @@ class Roster:
         self.initial = team.participants
         self.required = team.config.get("expertise", {})
         self.members = {role: dict.fromkeys(self.required.get(role, [])) for role in self.initial}
+        self.people = {}
+        self.personal = {}
+        self.named_roles = set()
+        self.terms = {}
         self.verified = {}
         self.last_verified = {}
         self.modes = {key: self.rules[key] for key in PERMISSIONS}
@@ -81,29 +86,59 @@ class Roster:
             raise ValueError(f"Проверьте журнал назначений — {self.path}") from error
 
     def restore(self):
-        for item in self.log:
+        for number, item in enumerate(self.log, 1):
             if item["change"] == "policy":
                 self.modes[item["permission"]] = item["mode"]
             elif item["status"] == "applied":
                 role = item["role"]
+                agent = item.get("employee")
+                key = (role, agent)
                 if item["change"] == "release":
-                    del self.members[role]
-                    self.verified.pop(role, None)
+                    if agent:
+                        del self.people[agent]
+                        del self.personal[agent]
+                    if role not in self.initial and not self.for_role(role):
+                        del self.members[role]
+                    self.verified.pop(key, None)
                 elif item["change"] == "recruitment":
-                    self.members[role] = {}
+                    self.terms[key] = number
+                    self.members.setdefault(role, {})
+                    if agent:
+                        self.named_roles.add(role)
+                        self.people[agent] = item["profile"]
+                        self.personal.setdefault(agent, dict.fromkeys(self.required.get(role, [])))
                 elif item["change"] == "retire":
-                    del self.members[role][item["expertise"]]
-                    del self.verified[role][item["expertise"]]
+                    del self.methods(role, agent)[item["expertise"]]
+                    del self.verified[key][item["expertise"]]
                 else:
                     name = item["expertise"]
-                    versions = self.verified.setdefault(role, {}).setdefault(name, [])
+                    versions = self.verified.setdefault(key, {}).setdefault(name, [])
                     if item["change"] == "rollback":
                         versions.pop()
                         versions[-1] = item
                     else:
                         versions.append(item)
-                    self.members[role][name] = item["candidate"]
-                    self.last_verified[role, name] = item
+                    self.methods(role, agent)[name] = item["candidate"]
+                    self.last_verified[key, name] = item
+
+    @property
+    def addresses(self):
+        return {"@" + agent for agent in self.people}
+
+    def for_role(self, role):
+        return [agent for agent, row in self.people.items() if row["role"] == role]
+
+    def methods(self, role, agent):
+        if agent is None:
+            return self.members[role]
+        if agent not in self.people or self.people[agent]["role"] != role:
+            raise ValueError("Этот сотрудник не назначен на указанную роль.")
+        return self.personal[agent]
+
+    def subjects(self):
+        for role in self.members:
+            for agent in self.for_role(role) or [None]:
+                yield role, agent, self.methods(role, agent)
 
     def require_member(self, role, methods=()):
         if role not in self.members or set(methods) - self.members[role].keys():
@@ -114,7 +149,12 @@ class Roster:
         print("Режимы — " + ", ".join(f"{k}={v}" for k, v in self.modes.items()))
         if "max_members" in self.rules:
             print(f"Лимит участников — {self.rules['max_members']}")
-        for role, methods in self.members.items():
+        for role, agent, methods in self.subjects():
+            if agent:
+                profile = self.people[agent]
+                config = profile["runtime"]
+                engine = f"{config['name']} · {config['model']}" if config else "ручная передача"
+                print(f"Сотрудник {agent} · версия {profile['version']} · {engine}")
             names = [f"{name} ({info['version'] if info else topics[name][0]})"
                      for name, info in methods.items()]
             print(f"Участник {role} — " + (", ".join(names) or "базовая роль"))
@@ -143,32 +183,47 @@ class Roster:
         change, role = item["change"], item["role"]
         if not ROLE.fullmatch(role) or role == self.rules["service"] or role not in roles:
             raise ValueError(f"Нужна доступная роль исполнителя — {role}.")
+        agent = item.get("employee")
+        people = self.for_role(role)
         if change == "recruitment":
-            if role in self.members:
-                raise ValueError("Роль уже входит в команду.")
-            if "max_members" in self.rules and len(self.members) >= self.rules["max_members"]:
+            if agent:
+                profile = item["profile"]
+                if profile["agent"] != agent or profile["role"] != role:
+                    raise ValueError("Роль сотрудника расходится с заявкой.")
+                if self.people.get(agent) == profile:
+                    raise ValueError("Эта версия сотрудника уже входит в команду.")
+            elif self.rules.get("employee_required"):
+                raise ValueError("Для найма укажите зарегистрированного сотрудника через --employee.")
+            elif role in self.members or role in self.named_roles:
+                raise ValueError("Роль уже входит в команду или требует выбора сотрудника.")
+            count = len(self.people) + sum(not self.for_role(r) for r in self.members)
+            extra = role not in self.members or (bool(people) and agent not in people)
+            if "max_members" in self.rules and count + int(extra) > self.rules["max_members"]:
                 raise ValueError("Достигнут лимит участников команды.")
             return
         self.require_member(role)
+        if not agent and role in self.named_roles:
+            raise ValueError("Укажите действующего сотрудника через --employee.")
+        methods = self.methods(role, agent)
         if change == "release":
-            if role in self.initial:
+            if role in self.initial and not agent:
                 raise ValueError("Сохраните начальный состав команды.")
             return
         name = item["expertise"]
-        if (name in self.members[role]) != (change != "training"):
+        if (name in methods) != (change != "training"):
             raise ValueError("Для новой экспертизы выберите training. Для действующей выберите qualification_update.")
         if change == "retire":
             if name in self.required.get(role, []):
                 raise ValueError("Нельзя снять начальную экспертизу команды.")
-            item["version"] = self.members[role][name]["version"]
+            item["version"] = methods[name]["version"]
             return
         if change == "rollback":
-            versions = self.verified.get(role, {}).get(name, [])
+            versions = self.verified.get((role, agent), {}).get(name, [])
             if len(versions) < 2:
                 raise ValueError("У назначения нет предыдущей проверенной редакции.")
             method = versions[-2]["candidate"]
         else:
-            method = candidate(role, name, change)
+            method = candidate(role, name, change, agent)
         if "candidate" in item and item["candidate"] != method:
             raise ValueError("Редакция изменилась. Отклоните заявку и повторите проверку.")
         item.update(candidate=method, version=method["version"])
@@ -176,12 +231,16 @@ class Roster:
     def has_open_request(self, role):
         return any(r.get("role") == role and r["status"] in ("pending", "testing") for r in self.log)
 
-    def propose(self, roles, candidate, *, change, role, stage, goal, reason, expertise=None, test=None):
+    def propose(self, roles, candidate, *, change, role, stage, goal, reason, expertise=None, test=None, employee=None, profile=None):
         permissions = [permission(change)]
         if self.modes[permissions[0]] == "fixed":
             raise ValueError("Режим fixed запрещает это изменение.")
         item = dict(change=change, role=role, stage=required(stage), goal=required(goal),
                     reason=required(reason), at=now())
+        if employee:
+            item["employee"] = employee
+            if change == "recruitment":
+                item["profile"] = profile
         if change in ("training", "qualification_update", "rollback"):
             item.update(expertise=required(expertise), test=required(test))
         elif change == "retire" and test is None:
@@ -191,7 +250,7 @@ class Roster:
         if self.has_open_request(role):
             raise ValueError("Сначала завершите открытую заявку по этой роли.")
         self.validate(item, roles, candidate)
-        previous = self.last_verified.get((role, expertise))
+        previous = self.last_verified.get(((role, employee), expertise))
         if previous and "candidate" in item:
             item["previous_version"] = previous["version"]
             # Снятие и повторное назначение не должны обходить запрет на обновление.
@@ -209,29 +268,29 @@ class Roster:
     def review(self, roles, candidate, stage, updates):
         """Повторить проверку только при наличии контрольного задания и новой редакции."""
         stage = required(stage)
-        for role, name, latest in updates:
+        for role, agent, name, latest in updates:
             if self.modes["qualification_update"] == "fixed":
                 print(f"{role} · {name} — обновление запрещено.")
                 continue
             if self.has_open_request(role):
                 print(f"{role} · {name} — сначала завершите открытую заявку.")
                 continue
-            previous = self.last_verified.get((role, name))
+            previous = self.last_verified.get(((role, agent), name))
             if not previous:
                 print(f"{role} · {name} — служба должна предложить контрольное задание.")
                 continue
-            if self.reviewed(role, name, latest):
+            if self.reviewed(role, agent, name, latest):
                 print(f"{role} · {name} — редакция уже рассмотрена. Для повтора используйте propose.")
                 continue
             number, item = self.propose(
-                roles, candidate, change="qualification_update", role=role, expertise=name,
+                roles, candidate, change="qualification_update", role=role, expertise=name, employee=agent,
                 stage=stage, goal=previous["goal"], test=previous["test"],
                 reason=f"Изменились инструкции {name} для {role}.")
             print(f"#{number} {item['status']} · {role} · {name} · {item['version']}")
 
-    def reviewed(self, role, name, latest):
+    def reviewed(self, role, agent, name, latest):
         for entry in reversed(self.log):
-            if entry.get("role") != role or entry.get("expertise") != name:
+            if entry.get("role") != role or entry.get("employee") != agent or entry.get("expertise") != name:
                 continue
             if entry["status"] in ("failed", "rejected", "applied") and "candidate" in entry:
                 if same_method(entry["candidate"], latest):

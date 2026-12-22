@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- [ADR-0008](docs/adr/0008-employees.md) разделяет [профиль сотрудника](.agents/skills/ade/references/employees.md), назначение в команду и допуск к заданию. В Core 0.13.0 с management 0.3.0 менеджер выдаёт работу по номеру задания. Команда development 0.9.0 и каталог ролей 0.8.0 учитывают именные назначения, личные сообщения и обучение нескольких сотрудников одной роли.
+
 - В Core 0.12.0 можно [создать и установить свой адаптер](.agents/skills/ade/references/adapters.md) без изменения файлов ADE. Команды `runtime init`, `runtime install` и `runtime uninstall` управляют адаптерами проекта. Команда `runtime discover` показывает установленные адаптеры. [ADR-0007](docs/adr/0007-provider-connections.md#адаптеры-проекта) определяет правила доступа к ключам и замены кода.
 
 - [ADR-0007](docs/adr/0007-provider-connections.md) определяет поиск подключений и доступ к ключам. Core 0.11.0 показывает среду запуска, доступные адаптеры и требования к ключам через `runtime discover`. Добавлены отдельные [адаптеры Qwen, Grok, DeepSeek, Claude и Gemini](.agents/skills/ade/references/runtime.md) версии 0.1.0. Чат и команда development 0.8.0 учитывают выбранную модель и разрешения на передачу данных.

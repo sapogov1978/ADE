@@ -24,7 +24,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".ade"
 TASK = re.compile(r"ADE-[0-9]{3,}")
-CORE_VERSION = "0.12.0"
+CORE_VERSION = "0.13.0"
 PACKS = {"roles": ("ade-roles/1", "catalogs", ROLE),
          "expertise": ("ade-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -501,14 +501,14 @@ def participants(task):
     team = teams.snapshot(task)
     roster = policy.roster(task, team) if policy else None
     if roster:
-        return set(roster.members) | set(policy.services(team))
+        return set(roster.members) | set(policy.services(team)) | set(getattr(roster, "addresses", ()))
     return {p.stem for p in check_path(task / "roles").glob("*.toml")
             if ROLE.fullmatch(p.stem) and check_path(p).is_file()}
 
 
-def agent_brief(repo, task, rev, role, names=(), *, trial=None):
+def agent_brief(repo, task, rev, role, names=(), *, trial=None, subject=None):
     """Собрать инструкции для одного агента. Базовый профиль остаётся неизменным."""
-    if not ROLE.fullmatch(role):
+    if not role or not ROLE.fullmatch(role):
         raise ValueError("Недопустимое имя роли.")
     team = teams.snapshot(task)
     roster = policy.roster(task, team) if policy else None
@@ -519,7 +519,7 @@ def agent_brief(repo, task, rev, role, names=(), *, trial=None):
         raise ValueError(f"Сначала подключите роль {role} через add.")
     base = profile.read_text(encoding="utf-8")
     describe(role, base)
-    methods = active_methods(task, role, roster)
+    methods = (roster.methods(role, subject).copy() if roster and subject else active_methods(task, role, roster))
     if trial:
         methods[trial["expertise"]] = trial["candidate"]
     active = list(methods)
@@ -710,6 +710,10 @@ def execute(repo, args):
     with assignment_lock(STATE, "project.lock"), assignment_lock(task), redirect_stdout(instructions):
         if check_path(task / "result.md").exists():
             raise ValueError("Задача уже завершена.")
+        if policy and hasattr(policy, "resolve_run") and (not args.role or not args.runtime):
+            policy.resolve_run(repo, task, rev, args)
+        if not args.role or not args.runtime:
+            raise ValueError("Укажите роль и --runtime или задание с назначенным исполнителем.")
         config, source_code = runtime.read_profile(STATE, args.runtime)
         runtime.require_available(STATE, config)
         if policy and hasattr(policy, "prepare_run"):
@@ -752,14 +756,16 @@ def main():
                               ("add", "Подключить роли к задаче")):
         sub = commands.add_parser(action, help=help_text)
         sub.add_argument("task")
-        if action in ("equip", "brief"):
+        if action == "brief" and policy and hasattr(policy, "resolve_run"):
+            sub.add_argument("role", nargs="?")
+        elif action in ("equip", "brief"):
             sub.add_argument("role")
         if action in ("add", "equip"):
             sub.add_argument("names", nargs="+")
         if action == "brief":
             brief = sub
     workspace.commands(commands)
-    runner = runtime.commands(commands)
+    runner = runtime.commands(commands, resolve=hasattr(policy, "resolve_run"))
     extra = policy.commands(commands, brief) if policy else set()
     if policy and hasattr(policy, "run_options"):
         policy.run_options(runner)
@@ -810,8 +816,11 @@ def main():
                     if args.command == "brief":
                         if policy:
                             policy.before_brief(repo, task, rev, args)
-                        agent_brief(repo, task, rev, args.role)
-                        return workspace.delivery(STATE, task.name, args.role)
+                        agent_brief(repo, task, rev, args.role, subject=getattr(args, "subject", None))
+                        workspace.delivery(STATE, task.name, args.role)
+                        if getattr(args, "recipient", None):
+                            workspace.delivery(STATE, task.name, args.recipient)
+                        return
                     if args.command == "equip":
                         return agent_brief(repo, task, rev, args.role, args.names)
                     if args.command == "extend":
