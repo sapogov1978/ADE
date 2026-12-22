@@ -32,7 +32,7 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.7.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "ade_project_manager", "--agent", "ade_staffing", "--output", self.out)
         self.module = self.out / "ade-management-0.2.0.zip"
-        self.team = self.out / "ade-team-development-0.7.0.zip"
+        self.team = self.out / "ade-team-development-0.8.0.zip"
         self.package = self.out / "ade-roles-0.7.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None):

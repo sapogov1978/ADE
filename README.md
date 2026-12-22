@@ -1,12 +1,12 @@
 ![ADE — платформа для команд ИИ-агентов](docs/ade.svg)
 
-<p align="center"><strong>2&nbsp;адаптера</strong> &nbsp;·&nbsp; <strong>29&nbsp;ролей</strong> &nbsp;·&nbsp; <strong>2&nbsp;общие&nbsp;экспертизы</strong> &nbsp;·&nbsp; <strong>4&nbsp;профиля&nbsp;интервью</strong></p>
+<p align="center"><strong>7&nbsp;адаптеров</strong> &nbsp;·&nbsp; <strong>29&nbsp;ролей</strong> &nbsp;·&nbsp; <strong>2&nbsp;общие&nbsp;экспертизы</strong> &nbsp;·&nbsp; <strong>4&nbsp;профиля&nbsp;интервью</strong></p>
 
 **ADE — платформа для команд ИИ-агентов.** Опишите, чего хотите добиться. Подключите [готовую команду разработки](CONCEPT.md#команда-разработки) или соберите свою.
 
 ## Что даёт ADE
 
-- **Выбирайте модель для каждого задания.** Сравните результаты испытаний и сметы. Подключите [Codex CLI, Ollama или свой адаптер](.agents/skills/ade/references/runtime.md).
+- **Выбирайте модель для каждого задания.** Подключите [Codex CLI, Ollama, Qwen, Grok, DeepSeek, Claude или Gemini](.agents/skills/ade/references/runtime.md). Спросите в чате «ADE, что доступно здесь?»
 - **Начните с идеи.** Команда уточнит цель и предложит [следующий шаг](docs/qualification-examples.md). Заранее перечислять специалистов не нужно.
 - **Договоритесь о результате.** Определите вместе с командой, как проверить успех. Если требования изменятся, пересмотрите зависимые решения.
 - **Узнайте, кому поручить работу.** ADE [сравнит кандидатов](.agents/skills/ade/references/qualification.md) по результатам проверок и покажет, какие умения ещё нужно подтвердить.

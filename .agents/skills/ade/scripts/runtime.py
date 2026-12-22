@@ -13,6 +13,7 @@ import tempfile
 import time
 from uuid import uuid4
 
+import connections
 from teams import NAME, VERSION, checked, strings
 
 
@@ -26,10 +27,15 @@ def commands(parser):
     cmd = parser.add_parser("runtime", help="Подключить или проверить среду исполнения")
     actions = cmd.add_subparsers(dest="action", required=True)
     actions.add_parser("list")
+    find = actions.add_parser("discover", help="Показать среду запуска, адаптеры и требования к ключам")
+    find.add_argument("--provider")
+    find.add_argument("--probe-local", action="store_true", help="Запросить список моделей локального сервера")
     actions.add_parser("check").add_argument("name")
     add = actions.add_parser("add")
     add.add_argument("name")
-    add.add_argument("--adapter", type=Path, required=True, help="Доверенный файл Python")
+    add.add_argument("--adapter", required=True, help="Имя из каталога или путь к доверенному файлу Python")
+    add.add_argument("--credential", help="Ссылка на ключ. Укажите env:ИМЯ_API_KEY или keychain:имя")
+    add.add_argument("--region", help="Регион обслуживания ключа")
     add.add_argument("--model", required=True)
     add.add_argument("--allow-external", action="store_true")
     add.add_argument("--replace", action="store_true")
@@ -78,7 +84,8 @@ def read_profile(root, name):
     if not isinstance(record, dict) or set(record) != {"profile", "source"}:
         raise ValueError("Проверьте файл среды исполнения.")
     config, source = record["profile"], record["source"]
-    if (not isinstance(config, dict) or config.keys() != FIELDS | {"name", "sha256", "timeout", "allow_external"}
+    required = FIELDS | {"name", "sha256", "timeout", "allow_external"}
+    if (not isinstance(config, dict) or config.keys() - {"credential", "region"} != required
             or config["name"] != name or type(config["timeout"]) is not int or not 1 <= config["timeout"] <= 3600
             or type(config["allow_external"]) is not bool or not isinstance(source, str)
             or config["sha256"] != sha256(source.encode()).hexdigest()):
@@ -86,6 +93,7 @@ def read_profile(root, name):
     valid_metadata({k: config[k] for k in FIELDS})
     if config["delivery"] == "external" and not config["allow_external"]:
         raise ValueError("Внешняя передача не разрешена.")
+    connections.validate(config)
     return config, source
 
 
@@ -101,14 +109,20 @@ def blocked(root, config):
 
 
 def require_available(root, config):
+    connections.require_key(config)
     if blocked(root, config).exists():
         raise ValueError(f"Среда не прошла последнюю проверку. Выполните runtime check {config['name']}.")
 
 
-def invoke(source, payload, timeout):
+def invoke(source, payload, timeout, config=None):
     # Доверенный адаптер работает вне проекта. Каталог не изолирует процесс от ОС.
     env = {key: os.environ[key] for key in ("PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "LANG", "TMPDIR")
            if key in os.environ}
+    if config and "credential" in config:
+        connections.validate(config)
+        if payload["action"] != "run" or sha256(source.encode()).hexdigest() != config["sha256"]:
+            raise ValueError("Проверьте адаптер перед передачей ключа.")
+        env["ADE_API_KEY"] = connections.get_key(config)
     with tempfile.TemporaryDirectory() as folder:
         script = Path(folder) / "adapter.py"
         script.write_text(source, encoding="utf-8")
@@ -128,6 +142,8 @@ def invoke(source, payload, timeout):
                 process.wait()
                 raise ValueError("Истекло время ожидания адаптера. Проверьте состояние запуска.") from None
     if process.returncode:
+        if "ADE_API_KEY" in env and process.returncode in connections.ERRORS:
+            raise ValueError(connections.ERRORS[process.returncode])
         raise ValueError("Адаптер завершился с ошибкой. Проверьте его доступность и настройки.")
     try:
         reply = json.loads(out)
@@ -139,45 +155,75 @@ def invoke(source, payload, timeout):
     return reply
 
 
-def describe(source, model):
+def describe(source, model, region=None):
     if not MODEL.fullmatch(model):
         raise ValueError("Недопустимое имя модели.")
-    info = invoke(source, dict(action="describe", model=model), 15)
+    payload = dict(action="describe", model=model)
+    if region:
+        payload["region"] = region
+    info = invoke(source, payload, 15)
     if info.pop("available", None) is not True:
         raise ValueError("Адаптер или модель недоступны.")
     return valid_metadata(info)
 
 
-def verify(root, config, source):
+def verify(root, config, source, check_key=False):
     marker = blocked(root, config)
     try:
-        if describe(source, config["model"]) != {k: config[k] for k in FIELDS}:
+        if describe(source, config["model"], config.get("region")) != {k: config[k] for k in FIELDS}:
             raise ValueError("Среда изменилась. Обновите профиль и проверьте квалификацию.")
+        if check_key and "credential" in config:
+            connections.get_key(config)
     except (OSError, ValueError):
         save(marker, dict(failed=now()))
         raise
     marker.unlink(missing_ok=True)
 
 
-def manage(root, args):
+def profiles(root, invalid=None):
+    for path in sorted(checked(root / "runtimes").glob("*.json")):
+        try:
+            config = read_profile(root, path.stem)[0]
+        except (OSError, ValueError):
+            if invalid is None:
+                raise
+            invalid.append(path.stem)
+            continue
+        yield dict(config, blocked=blocked(root, config).exists(), key=connections.credential_state(config))
+
+
+def discover(root, repo, args):
+    info = connections.discover(repo, args.provider, args.probe_local)
+    info["invalid_profiles"] = []
+    info["profiles"] = [{k: p[k] for k in ("name", "adapter", "model", "delivery", "blocked", "key",
+                                          "credential", "region") if k in p}
+                        for p in profiles(root, info["invalid_profiles"]) if not args.provider or p["adapter"] == args.provider]
+    return info
+
+
+def manage(root, repo, args):
     if args.action == "list":
-        profiles = [read_profile(root, p.stem)[0] for p in sorted(checked(root / "runtimes").glob("*.json"))]
-        return [dict(p, blocked=blocked(root, p).exists()) for p in profiles]
+        return list(profiles(root))
     path = path_for(root, args.name)
     if args.action == "check":
         config, source = read_profile(root, args.name)
-        verify(root, config, source)
+        verify(root, config, source, check_key=True)
+        if "credential" in config:
+            return dict(profile=config, available=True, key="present", access_verified=False)
         return dict(profile=config, available=True)
     if path.exists() and not args.replace:
         raise ValueError("Имя уже занято. Для смены среды укажите --replace.")
     if not 1 <= args.timeout <= 3600:
         raise ValueError("Укажите время ожидания от 1 до 3600 секунд.")
-    source = checked(args.adapter).read_text(encoding="utf-8")
-    info = describe(source, args.model)
+    source, options = connections.resolve(repo, args.adapter, args.credential, args.region)
+    if options and not args.allow_external:
+        raise ValueError("Для передачи данных поставщику укажите --allow-external.")
+    info = describe(source, args.model, options.get("region"))
     if info["delivery"] == "external" and not args.allow_external:
         raise ValueError("Эта среда передаёт данные внешней службе. Для разрешения укажите --allow-external.")
     config = dict(name=args.name, **info, sha256=sha256(source.encode()).hexdigest(),
-                  timeout=args.timeout, allow_external=args.allow_external)
+                  timeout=args.timeout, allow_external=args.allow_external, **options)
+    connections.validate(config)
     save(path, dict(profile=config, source=source))
     blocked(root, config).unlink(missing_ok=True)
     return config
@@ -213,13 +259,15 @@ def dispatch(task, role, config, source, instructions, context, binding):
     path = receipt_path(task, number)
     data = dict(id=number, model=config["model"], task=task.name, role=role,
                 purpose=binding.get("purpose", "work"), instructions=instructions, context=context)
+    if "region" in config:
+        data["region"] = config["region"]
     row = dict(id=number, task=task.name, role=role, runtime=config, binding=binding,
                input_sha256=sha256(json.dumps(data, sort_keys=True).encode()).hexdigest(),
                status="running", started=now())
     save(path, row)
     start = time.monotonic()
     try:
-        reply = invoke(source, dict(action="run", **data), config["timeout"])
+        reply = invoke(source, dict(action="run", **data), config["timeout"], config)
         result, usage = output(reply, number)
         row.update(status="completed", result=result, usage=usage)
     except (OSError, ValueError) as error:

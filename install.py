@@ -10,7 +10,8 @@ from zipfile import BadZipFile, ZipFile
 SOURCE = Path(__file__).resolve().parent
 SKILL = Path(".agents/skills/ade")
 FILES = (
-    "scripts/ade.py", "scripts/teams.py", "scripts/runtime.py", "references/runtime.md",
+    "scripts/ade.py", "scripts/teams.py", "scripts/runtime.py", "scripts/connections.py",
+    "references/runtime.md", "references/providers.json",
     "scripts/workspace.py", "assets/task.md", "references/extensions.md", "references/workspace.md",
 )
 CHAT_FILES = ("SKILL.md", "agents/openai.yaml")

@@ -101,11 +101,19 @@ git config --local user.email "dev@example.org"
 Запускайте сборку из чистой копии проверенного коммита. Сценарий читает файлы рабочего каталога. Версию Core задаёт `CORE_VERSION` в `scripts/ade.py` навыка. Версию каталога задаёт параметр `--roles`. Артефакты помещаются в `dist/`.
 
 ```sh
-python3 tools/build_release.py --core --module management --roles 0.7.0 --expertise 0.1.0 --team development --adapter codex --adapter ollama
+python3 tools/build_release.py --core --module management --roles 0.7.0 --expertise 0.1.0 --team development --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
 python3 tools/build_release.py --agent ade_project_manager --agent ade_business_analyst --agent ade_staffing
 ```
 
 [Адаптер](../.agents/skills/ade/references/runtime.md) поставляется отдельным файлом. Для сборки положите его в `adapters/ИМЯ.py` с константой `VERSION` и добавьте `--adapter ИМЯ`. Сборка считывает версию без запуска кода адаптера. Сравните результаты команды `runtime check` с ожидаемыми возможностями. Проверьте передачу разрешённых данных и обработку отказа.
+
+Для [адаптера из каталога](../.agents/skills/ade/references/providers.json) проверьте код и версию. Сборка и подключение включают содержимое `adapters/_api.py` вместо строки `from _api import …`. Вычислите SHA-256 итогового файла. Пример для Grok приведён ниже.
+
+```sh
+PYTHONPATH=.agents/skills/ade/scripts python3 -c 'from pathlib import Path; import connections, hashlib; print(hashlib.sha256(connections.source_file(Path("adapters/grok.py")).encode()).hexdigest())'
+```
+
+После проверки исходных файлов обновите значение `sha256` соответствующей записи. При изменении общего файла проверьте все зависимые адаптеры. Изменение контрольной суммы требует обновления каталога Core. Прежний профиль с другой контрольной суммой не получит ключ. Установите новую версию адаптера и повторите проверку допуска. Для независимого адаптера с собственным способом входа запись в каталоге не требуется.
 
 Архив Core содержит только общие механизмы. Модуль management поставляется в отдельном архиве. Подключите его до установки команды development. Архив команды содержит описание состава, сценарий и перечисленные в нём файлы. Для автономного интервью можно скопировать три собранных файла `.agent` в `.ade/extensions/`, затем установить и выбрать команду. Полный каталог ролей уже включает этих агентов. Используйте один источник для каждой роли.
 

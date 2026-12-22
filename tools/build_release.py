@@ -14,6 +14,7 @@ import install
 
 sys.path.insert(0, str(ROOT / install.SKILL / "scripts"))
 import ade
+import connections
 import teams
 
 
@@ -44,7 +45,11 @@ def build_module(output, name):
 def build_adapter(output, name):
     if not ade.TOPIC.fullmatch(name):
         raise ValueError("Проверьте имя адаптера.")
-    source = teams.checked(ROOT / "adapters" / (name + ".py")).read_bytes()
+    source = connections.source_file(ROOT / "adapters" / (name + ".py"))
+    entry = connections.providers().get(name)
+    if entry and not connections.matches(source, entry):
+        raise ValueError("Сверьте адаптер с каталогом providers.json.")
+    source = source.encode()
     versions = [node.value.value for node in ast.parse(source).body
                 if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
                 and any(isinstance(k, ast.Name) and k.id == "VERSION" for k in node.targets)]

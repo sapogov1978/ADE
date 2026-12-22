@@ -24,18 +24,20 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".ade"
 TASK = re.compile(r"ADE-[0-9]{3,}")
-CORE_VERSION = "0.10.0"
+CORE_VERSION = "0.11.0"
 PACKS = {"roles": ("ade-roles/1", "catalogs", ROLE),
          "expertise": ("ade-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
 
 
-def source():
+def source(read_only=False):
     check_path(STATE)
     marker = check_path(STATE / "required-policy")
     if marker.exists() and (not policy or marker.read_text(encoding="utf-8").strip() != policy.NAME):
         raise ValueError("Восстановите модуль правил проекта перед работой.")
     if standalone():
+        if read_only:
+            return PROJECT
         # В новой копии целевого проекта каталог .ade отсутствует в Git.
         if not STATE.exists():
             STATE.mkdir()
@@ -762,11 +764,14 @@ def main():
     if policy and hasattr(policy, "run_options"):
         policy.run_options(runner)
     args = parser.parse_args()
+    if args.command == "runtime" and args.action == "discover":
+        info = runtime.discover(STATE, source(read_only=True), args)
+        return print(json.dumps(info, ensure_ascii=False, indent=2))
     repo = source()
     if args.command == "runtime":
         STATE.mkdir(exist_ok=True)
         with assignment_lock(STATE, "project.lock"):
-            info = runtime.manage(STATE, args)
+            info = runtime.manage(STATE, repo, args)
         return print(json.dumps(info, ensure_ascii=False, indent=2))
     if args.command == "run":
         return print(json.dumps(execute(repo, args), ensure_ascii=False, indent=2))
