@@ -13,7 +13,7 @@ FILES = (
     "scripts/jebiga.py", "scripts/teams.py", "scripts/runtime.py", "scripts/connections.py",
     "references/runtime.md", "references/providers.json",
     "scripts/adapter_catalog.py", "assets/adapter.py.tmpl", "references/adapters.md",
-    "scripts/workspace.py", "assets/task.md", "references/extensions.md", "references/workspace.md",
+    "scripts/workspace.py", "scripts/language_prompt.py", "assets/task.md", "references/extensions.md", "references/workspace.md",
 )
 CHAT_FILES = ("SKILL.md", "agents/openai.yaml")
 MANIFEST = "scripts/policy/module.json"

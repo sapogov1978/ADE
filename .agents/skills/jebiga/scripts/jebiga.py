@@ -18,13 +18,14 @@ import tomllib
 import runtime
 import workspace
 import teams
+from language_prompt import first_prompt
 from teams import ROLE, NAME as TOPIC, VERSION, checked as check_path
 
 SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".jebiga"
 TASK = re.compile(r"JEBIGA-[0-9]{3,}")
-CORE_VERSION = "0.15.0"
+CORE_VERSION = "0.16.0"
 PACKS = {"roles": ("jebiga-roles/1", "catalogs", ROLE),
          "expertise": ("jebiga-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -392,12 +393,16 @@ def write_atomic(path, text):
         updated.replace(path)
 
 
+class InvalidLanguageCode(ValueError):
+    """Неверный формат кода языка."""
+
+
 def language_tag(value):
     """Принимать только код языка с необязательными письменностью и регионом."""
     match = re.fullmatch(r"([a-z]{2,3})(?:-([a-z]{4}))?(?:-([a-z]{2}|[0-9]{3}))?",
                          value, re.ASCII | re.IGNORECASE)
     if not match:
-        raise ValueError("Укажите код языка, например ru, en, pt-BR или sr-Latn.")
+        raise InvalidLanguageCode("Укажите код языка, например ru, en, pt-BR или sr-Latn.")
     base, script, region = match.groups()
     return "-".join(filter(None, (base.lower(), script and script.title(), region and region.upper())))
 
@@ -785,7 +790,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     language = commands.add_parser("language", help="Показать или задать язык заказчика для всего проекта")
-    language.add_argument("tag", nargs="?", help="Код языка, например ru, en или sr-Latn")
+    selection = language.add_mutually_exclusive_group()
+    selection.add_argument("tag", nargs="?", help="Код языка, например ru, en или sr-Latn")
+    selection.add_argument("--prompt", action="store_true", help="Добавить первый вопрос, если язык ещё не выбран")
     new = commands.add_parser("new", help="Создать задачу по выбранному сценарию")
     new.add_argument("--local-roles", action="store_true", help="Испытать файлы репозитория до коммита")
     choice = new.add_mutually_exclusive_group()
@@ -823,10 +830,14 @@ def main():
     if args.command == "runtime" and args.action == "discover":
         info = runtime.discover(STATE, source(read_only=True), args)
         return print(json.dumps(info, ensure_ascii=False, indent=2))
-    repo = source()
     if args.command == "language":
+        source(read_only=args.tag is None)
         tag = project_language() if args.tag is None else set_language(args.tag)
-        return print(json.dumps({"language": tag}))
+        info = {"language": tag}
+        if args.prompt:
+            info["prompt"] = None if tag else first_prompt()[0]
+        return print(json.dumps(info, ensure_ascii=False))
+    repo = source()
     if args.command == "runtime":
         STATE.mkdir(exist_ok=True)
         with assignment_lock(STATE, "project.lock"):
@@ -857,11 +868,14 @@ def main():
     task = None
     if args.command == "new":
         if not project_language() and sys.stdin.isatty() and sys.stdout.isatty():
+            question, hint = first_prompt()
+            hint += " (en, fr, sr-Latn, ...)"
             try:
-                choice = input("На каком языке будем работать? Укажите код языка, например ru или en. ")
-            except EOFError:
-                raise ValueError("Укажите язык через language перед созданием задачи.") from None
-            set_language(choice.strip())
+                set_language(input(f"{question} {hint} ").strip())
+            except (EOFError, KeyboardInterrupt):
+                sys.exit(1)
+            except InvalidLanguageCode:
+                sys.exit(hint)
         task, rev, roles, topics = new_task(repo, args.local_roles, args.team)
     else:
         if args.task:

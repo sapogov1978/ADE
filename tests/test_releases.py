@@ -32,11 +32,15 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.9.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
         self.module = self.out / "jebiga-management-0.5.0.zip"
-        self.team = self.out / "jebiga-team-development-0.11.0.zip"
+        self.team = self.out / "jebiga-team-development-0.12.0.zip"
         self.package = self.out / "jebiga-roles-0.9.0.json"
 
-    def run_cli(self, *args, fail=False, stdin=None):
+    def run_cli(self, *args, fail=False, stdin=None, settings=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), JEBIGA_HOME=str(self.home / "absent"))
+        if settings is not None:
+            for key in ("LANG", "LANGUAGE", "LC_MESSAGES", "LC_ALL"):
+                env.pop(key, None)
+            env.update(settings)
         result = subprocess.run([sys.executable, *args], cwd=self.project, env=env,
                                 capture_output=True, text=True, input=stdin)
         if fail:
@@ -45,6 +49,34 @@ class TestReleases(unittest.TestCase):
         else:
             self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
+
+    def test_language_prompt_uses_environment_without_saving_a_choice(self):
+        self.run_cli(ROOT / "install.py", "--core", "--chat", ".")
+        english = "What language would you like to work in?"
+        cases = [
+            ({}, english),
+            ({"LANG": "C.UTF-8"}, english),
+            ({"LANG": "ru_RU", "LC_ALL": "POSIX"}, english),
+            ({"LANG": "zz_ZZ.UTF-8"}, english),
+            ({"LANG": "ru; echo unexpected"}, english),
+            ({"LANG": "ru_RU.UTF-8", "LC_MESSAGES": ""}, "На каком языке будем работать?"),
+            ({"LC_ALL": "fr_CA.UTF-8", "LC_MESSAGES": "ru", "LANG": "de"},
+             "Dans quelle langue souhaitez-vous travailler ?"),
+            ({"LC_MESSAGES": "de-DE", "LANG": "fr"}, "In welcher Sprache möchten Sie arbeiten?"),
+            ({"LANGUAGE": "xx:es_MX:pt", "LANG": "en"}, "¿En qué idioma quiere trabajar?"),
+            ({"LANG": "sr_RS.UTF-8@latin"}, "Na kom jeziku želite da radimo?"),
+            ({"LANG": "sr-Latn-RS"}, "Na kom jeziku želite da radimo?"),
+            ({"LANG": "sr_Cyrl_RS"}, "На ком језику желите да радимо?"),
+            ({"LANG": "zh_TW"}, "您希望使用哪種語言工作？"),
+            ({"LANG": "zh-Hans-TW"}, "您希望使用哪种语言工作？"),
+        ]
+        for settings, prompt in cases:
+            with self.subTest(settings=settings):
+                result = self.run_cli(self.cli, "language", "--prompt", settings=settings)
+                self.assertEqual(json.loads(result), {"language": None, "prompt": prompt})
+        self.run_cli(self.cli, "language", "de", "--prompt", fail=True)
+        self.assertFalse((self.project / ".jebiga/language").exists())
+        self.assertFalse(self.first.parent.exists())
 
     def test_first_interactive_question_precedes_task_creation(self):
         self.run_cli(ROOT / "install.py", "--core", "--chat", ".")
@@ -57,13 +89,19 @@ sys.path.insert(0, str(Path(sys.argv[0]).parent))
 sys.stdin.isatty = sys.stdout.isatty = lambda: True
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
-        prompt = "На каком языке будем работать?"
+        settings = {"LANG": "ru_RU.UTF-8"}
+        prompt = "На каком языке будем работать? Укажите код языка"
         launch = ("-c", terminal, self.cli, "new")
-        self.assertTrue(self.run_cli(*launch, stdin="", fail=True).startswith(prompt))
+        self.assertTrue(self.run_cli(*launch, stdin="", fail=True, settings=settings).startswith(prompt))
+        cancelled = self.run_cli(*launch, stdin="wrong code\n", fail=True, settings={})
+        self.assertTrue(cancelled.startswith("What language would you like to work in? Enter a language code"))
         self.assertFalse(self.first.parent.exists())
-        self.assertTrue(self.run_cli(*launch, stdin="fr\n").startswith(prompt))
+        self.assertFalse((self.project / ".jebiga/language").exists())
+        self.assertTrue(self.run_cli(*launch, stdin="fr\n", settings=settings).startswith(prompt))
         self.assertEqual(json.loads(self.run_cli(self.cli, "language")), {"language": "fr"})
-        self.assertNotIn(prompt, self.run_cli(*launch, stdin=""))
+        status = self.run_cli(self.cli, "language", "--prompt", settings={"LANG": "ja"})
+        self.assertEqual(json.loads(status), {"language": "fr", "prompt": None})
+        self.assertNotIn(prompt, self.run_cli(*launch, stdin="", settings=settings))
         self.assertIn("Язык заказчика — fr.", self.run_cli(self.cli, "context", "JEBIGA-002"))
 
     def test_core_archive_runs_without_source_and_keeps_project_settings(self):
