@@ -44,7 +44,7 @@ python3 .agents/skills/ade/scripts/ade.py qualify ADE-001 history DISCOVERY
 
 В [учебном примере](../examples/budget/flight.toml) работа занимает от шести до восьми часов по 50 сухарей. Для верхней оценки не хватает 300 сухарей. [Осмотр корпуса](../examples/budget/inspection.toml) стоит два сухаря за месяц. Он отвечает на другой вопрос. Обязательный критерий полёта сохраняется до явного решения заказчика.
 
-[Порядок работы и команды](../.agents/skills/ade/references/budget.md) · [Правила подбора и контроля](adr/0004-project-budget.md)
+[Примеры смет](../.agents/skills/ade/references/budget.md#примеры-смет) · [Порядок работы и команды](../.agents/skills/ade/references/budget.md#подготовьте-смету) · [Правила подбора и контроля](adr/0004-project-budget.md)
 
 ## Кто подбирает команду
 
