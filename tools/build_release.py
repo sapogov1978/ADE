@@ -43,7 +43,7 @@ def build_team(output, name):
     topics = {key: ("local", ade.parse_expertise(key, raw))
               for key, raw in ade.local_profiles(ROOT, "expertise").items()}
     ade.validate_team(team, roles, topics)
-    for role in team.participants:
+    for role in team.required_roles:
         ade.describe(role, roles[role])
     path = output / f"ade-team-{name}-{team.config['version']}.zip"
     if path.exists() and teams.from_archive(path).files != team.files:

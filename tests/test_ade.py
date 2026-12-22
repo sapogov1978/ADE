@@ -153,6 +153,7 @@ class TestADE(unittest.TestCase):
         self.commit()
         self.ade("new")
         self.assertEqual(self.ade("context", "ADE-001"), before)
+        self.assertIn("Методика сценария изменилась", self.ade("staff", "ADE-001", "status"))
         path = "team/methods/interview/interview.md"
         self.assertNotEqual((self.first / path).read_text(), guide.read_text())
         self.assertEqual((self.first.parent / "ADE-002" / path).read_text(), guide.read_text())
@@ -241,6 +242,42 @@ class TestADE(unittest.TestCase):
         folder.symlink_to(external, target_is_directory=True)
         self.ade("add", "ADE-001", "ade_security", fail=True)
         self.assertFalse(list(external.iterdir()))
+
+    def test_staffing_stale_trial_revocation_and_project_isolation(self):
+        self.add_development_team()
+        self.install()
+        source = self.project / ".ade/extensions/order_pickup.expertise"
+        original = (ROOT / "examples" / source.name).read_text()
+        source.write_text(original)
+        self.ade("new")
+        task = "ADE-001"
+        role = "ade_business_analyst"
+        staff = ("staff", task)
+        brief = ("brief", task, role)
+        before = self.ade(*brief)
+        train = (*staff, "propose", "training", role, "order_pickup", "--stage", "Интервью",
+                 "--reason", "Частичная выдача", "--goal", "Описать остаток", "--test", "Выдан один из двух")
+        self.ade(*train)
+        self.ade(*staff, "approve", "1", "--decision", "Согласовано")
+        self.assertIn("один заказ", self.ade(*staff, "trial", "1"))
+        source.write_text(original.replace("один заказ", "один пример"))
+        self.ade(*staff, "check", "1", "pass", "--evidence", "Старая версия", fail=True)
+        self.assertEqual(before, self.ade(*brief))
+        self.ade(*staff, "reject", "1", "--decision", "Редакция устарела")
+        self.ade(*train)
+        self.ade(*staff, "policy", "training", "automatic", "--decision", "Обучать в этой задаче")
+        self.ade(*staff, "approve", "2", "--decision", "Устарело", fail=True)
+        self.ade(*train)
+        self.ade(*staff, "trial", "4")
+        self.ade(*staff, "check", "4", "pass", "--evidence", "Указана судьба второго товара")
+        self.assertIn("один пример", self.ade(*brief))
+        source.unlink()
+        self.assertIn("Недоступен источник", self.ade(*staff, "status"))
+        self.assertIn("один пример", self.ade(*brief))
+        self.ade("new")
+        self.assertEqual(before, self.ade("brief", "ADE-002", role))
+        self.ade("new", "--no-team")
+        self.ade("staff", "ADE-003", "status", fail=True)
 
     def test_all_profiles(self):
         self.install()

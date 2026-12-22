@@ -10,6 +10,8 @@ from zipfile import BadZipFile, ZipFile
 
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 ROLE = re.compile(r"ade_[a-z][a-z0-9_]*")
+PERMISSIONS = ("recruitment", "training", "qualification_update")
+MODES = ("fixed", "approval", "automatic")
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
@@ -62,8 +64,15 @@ class Team:
     def participants(self):
         return [self.config["entry"], *self.config.get("members", [])]
 
+    @property
+    def required_roles(self):
+        roles = self.participants
+        if "staffing" in self.config:
+            roles.append(self.config["staffing"]["service"])
+        return roles
+
     def validate(self, roles, topics):
-        missing = set(self.participants) - roles.keys()
+        missing = set(self.required_roles) - roles.keys()
         if missing:
             raise ValueError("Для команды нужны роли — " + ", ".join(sorted(missing)))
         for role, names in self.config.get("expertise", {}).items():
@@ -94,12 +103,25 @@ def load(name, read):
         return data
 
     config = manifest(name + ".team", name, {
-        "name", "version", "description", "entry", "members", "workflow", "expertise"})
+        "name", "version", "description", "entry", "members", "workflow", "expertise", "staffing"})
     field(config, "version", VERSION)
     entry = field(config, "entry", ROLE)
     members = strings(config, "members", ROLE)
     if entry in members:
         raise ValueError("Не повторяйте ведущую роль в members.")
+    if "staffing" in config:
+        policy = config["staffing"]
+        if not isinstance(policy, dict) or policy.keys() - {"service", "max_members", *PERMISSIONS}:
+            raise ValueError("Проверьте поля раздела staffing.")
+        if field(policy, "service", ROLE) in {entry, *members}:
+            raise ValueError("Укажите отдельную роль кадровой службы.")
+        for key in PERMISSIONS:
+            if policy.setdefault(key, "approval") not in MODES:
+                raise ValueError(f"Проверьте режим {key}.")
+        if "max_members" in policy:
+            limit = policy["max_members"]
+            if type(limit) is not int or limit < len(members) + 1:
+                raise ValueError("Лимит max_members должен вмещать начальный состав.")
     assigned = config.get("expertise", {})
     if not isinstance(assigned, dict) or assigned.keys() - {entry, *members}:
         raise ValueError("Назначайте экспертизы только участникам команды.")

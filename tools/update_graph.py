@@ -59,7 +59,7 @@ def add_catalog(root):
     roles = {}
     for file in sorted((root / "roles").rglob("*.toml")):
         role = tomllib.loads(file.read_text(encoding="utf-8"))
-        roles[role["name"]] = link(file, role["name"], core, "add_roles()")
+        roles[role["name"]] = link(file, role["name"], core, "profiles()")
     topics = {}
     for file in sorted((root / "expertise").rglob("*.toml")) + sorted((root / "teams").rglob("*.expertise")):
         topic = tomllib.loads(file.read_text(encoding="utf-8"))
@@ -74,6 +74,8 @@ def add_catalog(root):
         node = link(file, file.stem, loader, "load()")
         for name in [config["entry"], *config.get("members", [])]:
             connect(node, roles[name], "uses", file)
+        if "staffing" in config:
+            connect(node, roles[config["staffing"]["service"]], "uses", file)
         workflow = file.with_name(config["workflow"] + ".workflow")
         flow = link(workflow, workflow.name, loader, "load()")
         connect(node, flow, "uses", file)
