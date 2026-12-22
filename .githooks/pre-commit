@@ -3,11 +3,12 @@ set -eu
 cd "$(git rev-parse --show-toplevel)"
 . ./.githooks/identity
 check_origin
+check_identity
 
 for field in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
     case "$(git var "$field")" in
         "$ade_ident "*) ;;
-        *) echo "Проверьте $field. Для ADE нужен $ade_ident." >&2; exit 1 ;;
+        *) echo "Проверьте $field. Данные расходятся с user.name и user.email." >&2; exit 1 ;;
     esac
 done
 

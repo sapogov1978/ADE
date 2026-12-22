@@ -1,6 +1,3 @@
-ade_name=sapogov1978
-ade_email=60944481+sapogov1978@users.noreply.github.com
-ade_ident="$ade_name <$ade_email>"
 ade_origin=https://github.com/sapogov1978/ADE.git
 
 check_origin() {
@@ -9,4 +6,31 @@ check_origin() {
         echo "ADE требует один адрес origin — $ade_origin" >&2
         exit 1
     fi
+}
+
+check_identity() {
+    name=$(git config --get user.name || true)
+    email=$(git config --get user.email || true)
+    if [ -z "$name" ] || [ -z "$email" ]; then
+        echo "Задайте свои user.name и user.email в Git." >&2
+        exit 1
+    fi
+    ade_ident="$name <$email>"
+    expected=$(git config --local --get ade.expectedIdentity || true)
+    if [ -n "$expected" ]; then
+        if [ "$ade_ident" != "$expected" ]; then
+            echo "Данные Git расходятся с локальной настройкой ade.expectedIdentity." >&2
+            exit 1
+        fi
+        return
+    fi
+
+    # Прежний установщик мог записать в эту копию адрес владельца origin.
+    account=${ade_origin%/*}
+    account=${account##*/}
+    case "$(git config --local --get user.email || true)" in
+        *+"$account"@users.noreply.github.com)
+            echo "Проверьте автора после старой установки ADE. См. раздел README «Проверка автора коммитов»." >&2
+            exit 1 ;;
+    esac
 }
