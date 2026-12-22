@@ -29,10 +29,10 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/ade.py"
         self.first = self.project / ".ade/tasks/ADE-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--roles", "0.5.0", "--team", "development",
+        self.run_cli(self.build, "--core", "--roles", "0.6.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "ade_project_manager", "--agent", "ade_staffing", "--output", self.out)
-        self.team = self.out / "ade-team-development-0.4.0.zip"
-        self.package = self.out / "ade-roles-0.5.0.json"
+        self.team = self.out / "ade-team-development-0.5.0.zip"
+        self.package = self.out / "ade-roles-0.6.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), ADE_HOME=str(self.home / "absent"))
@@ -289,6 +289,53 @@ class TestReleases(unittest.TestCase):
         self.staff("approve", "6", "--decision", "Закрытая заявка", fail=True)
         self.propose(*learn, fail=True)
         self.assertEqual(brief, self.run_cli(self.cli, "brief", "ADE-001", ANALYST))
+
+    def test_budget_guide_runs_from_offline_core_zip(self):
+        with ZipFile(next(self.out.glob("ade-core-*.zip"))) as archive:
+            archive.extractall(self.home / "core")
+        self.run_cli(next((self.home / "core").glob("*/install.py")), ".")
+        self.editing()
+        refs = self.project / SKILL / "references"
+        qualification = (refs / "qualification.md").read_text()
+        catalog, profile = re.findall(r"```toml\n(.*?)```", qualification, re.S)
+        (self.project / "competencies.toml").write_text(catalog)
+        (self.project / "work.toml").write_text(profile)
+        guide = (refs / "budget.md").read_text()
+        plan, = re.findall(r"```toml\n(.*?)```", guide, re.S)
+        (self.project / "review.toml").write_text(plan)
+        for line in guide.splitlines():
+            if not line.startswith('python3 "$ade" '):
+                continue
+            if " record " in line:
+                (self.first / "check.md").write_text("Пропуск только у числа 25")
+            if " finish " in line:
+                (self.first / "review.md").write_text("Замечания приняты")
+            if " decide N " in line:
+                line = line.replace(" decide N ", f" decide {request} ")
+            result = self.run_cli(self.cli, *shlex.split(line)[2:])
+            if " request " in line:
+                request = json.loads(result)["id"]
+            if " budget status" in line:
+                remaining = json.loads(result)["resources"]
+        self.assertEqual(remaining["credit"]["available"], "7.5")
+        self.assertEqual(remaining["slot"]["available"], "1")
+        status = json.loads(self.run_cli(self.cli, "budget", "status"))
+        self.assertEqual(status["resources"]["credit"]["limit"], "30")
+
+    def test_budget_gates_automatic_training_in_installed_team(self):
+        self.staffed_project()
+        self.assertIn("ade_financial_analyst", self.run_cli(self.cli, "list", "ADE-001"))
+        budget = (self.cli, "budget")
+        self.run_cli(*budget, "set", "--limit", "rusk=50", "--capacity", "slot=1", "--decision", "Лимиты")
+        self.staff("policy", "training", "automatic", "--decision", "Обучать участников")
+        self.propose("training", ANALYST, "stock_reservation", "--test", "Два канала")
+        self.staff("trial", "2", fail=True)
+        self.staff("check", "2", "pass", "--evidence", "Без испытания", fail=True)
+        result = self.run_cli(*budget, "overhead", "ADE-001", "staff.2", ROOT / "examples/budget/inspection.toml")
+        self.assertIn("Два канала", self.staff("trial", "2"))
+        self.staff("check", "2", "pass", "--evidence", "Один резерв")
+        self.run_cli(*budget, "close", str(json.loads(result)["id"]), "--reason", "Без расходов")
+        self.assertIn("Бюджет проекта", self.run_cli(self.cli, "context", "ADE-001"))
 
     def test_qualification_tracks_approved_changes_to_method_scope(self):
         package = self.train_analyst()
@@ -613,10 +660,10 @@ class TestReleases(unittest.TestCase):
         roles = package["roles"]
         changed = dict(roles, ade_qa=roles["ade_qa"] + "\n# Изменение\n")
         for edits in (dict(format="ade-roles/2"), dict(version="../unsafe"), dict(version="0.0.1"),
-                      dict(roles=changed), dict(version="0.6.0", roles=dict(roles, ade_qa="invalid")),
-                      dict(version="0.6.0", roles={"ade_qa": roles["ade_qa"]}),
-                      dict(version="0.6.0", roles=dict(roles, ade_business_analyst="invalid"))):
+                      dict(roles=changed), dict(version="0.7.0", roles=dict(roles, ade_qa="invalid")),
+                      dict(version="0.7.0", roles={"ade_qa": roles["ade_qa"]}),
+                      dict(version="0.7.0", roles=dict(roles, ade_business_analyst="invalid"))):
             self.package.write_text(json.dumps({**package, **edits}))
             self.run_cli(self.cli, "install-roles", self.package, fail=True)
         self.assertEqual(self.run_cli(self.cli, "list"), expected)
-        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.5.0.json"])
+        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.6.0.json"])

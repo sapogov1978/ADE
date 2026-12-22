@@ -16,6 +16,8 @@ rms-memory config --scope "$PWD" --code-index-mode off
 python3 -m unittest discover -s tests -v
 ```
 
+Для учёта затрат применяйте [ADR-0004](adr/0004-project-budget.md). Проверьте конкуренцию двух задач за общий ресурс и отказ при неполной смете. Выполните `python3 -m unittest discover -s tests -p test_budget.py -v`.
+
 ## Проверка универсальности
 
 Проверяйте каждое общее решение до его включения в архитектуру ADE. Это относится к вопросам интервью, подбору исполнителей, обмену данными, проверке результатов и согласованию. Для проверки используйте [примеры из разных областей](qualification-examples.md) или собственную пару задач.
@@ -97,7 +99,7 @@ git config --local user.email "dev@example.org"
 Запускайте сборку из чистой копии проверенного коммита. Сценарий читает файлы рабочего каталога. Версию Core задаёт `CORE_VERSION` в `scripts/ade.py` навыка. Версию каталога задаёт параметр `--roles`. Артефакты помещаются в `dist/`.
 
 ```sh
-python3 tools/build_release.py --core --roles 0.5.0 --expertise 0.1.0 --team development
+python3 tools/build_release.py --core --roles 0.6.0 --expertise 0.1.0 --team development
 python3 tools/build_release.py --agent ade_project_manager --agent ade_business_analyst --agent ade_staffing
 ```
 

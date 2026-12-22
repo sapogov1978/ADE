@@ -226,9 +226,10 @@ def read_log(task):
 class Registry:
     """Журнал одной задачи. Для каждого задания действует последний профиль."""
 
-    def __init__(self, task, identity):
+    def __init__(self, task, identity, ledger):
         self.task = task
         self.identity = identity
+        self.ledger = ledger
         self.log = read_log(task)
         self.profiles = {e["work"]: e for e in self.log if e["action"] == "define"}
 
@@ -379,13 +380,14 @@ class Registry:
     def compare(self):
         people = [self.assess(person) for person in self.candidates.values()]
         people.sort(key=lambda p: (not p["eligible"], not p["member"], -p["score"], p["agent"]))
-        best = [p["agent"] for p in people if p["eligible"] and
-                (p["member"], p["score"]) == (people[0]["member"], people[0]["score"])]
+        for person in people:
+            person["budget"] = self.ledger.evaluation(self.task.name, self.work, person["candidate"])
+        best = self.ledger.shortlist(people)
         profile = self.req.profile
         return dict(work=self.work, revision=self.rev, decision=profile["decision"], result=profile["result"],
                     role=profile.get("role"), access=profile.get("access", []),
                     independent_of=profile.get("independent_of", []), conditions=profile.get("conditions", {}),
-                    candidates=people, recommended=best, **self.req.report())
+                    candidates=people, recommended=best, budget_version=self.ledger.version, **self.req.report())
 
     def admit(self, args):
         report = self.compare()
@@ -394,9 +396,14 @@ class Registry:
             raise ValueError("Допуск запрещён. " + json.dumps(chosen["gaps"], ensure_ascii=False))
         if not chosen["member"]:
             raise ValueError("Сначала подключите исполнителя по правилам команды.")
+        if chosen["budget"]["state"] not in ("not_configured", "fits"):
+            raise ValueError("Проверьте бюджет. " + json.dumps(chosen["budget"], ensure_ascii=False))
+        if self.ledger.work_reserve(self.task.name, self.work):
+            raise ValueError("Закройте резерв до смены допуска.")
         if args.agent not in report["recommended"]:
-            raise ValueError("Есть участник с большим числом подтверждённых желательных компетенций.")
+            raise ValueError("Проверьте рекомендации по квалификации и смете.")
         return self.event("admit", self.work, revision=self.rev, agent=args.agent, role=chosen["role"],
+                          estimate=chosen["budget"]["estimate"],
                           candidate=chosen["candidate"], term=chosen["term"], reason=text(args.reason, "reason"),
                           evidence={k: chosen["evidence"][k]["id"] for k in self.req.required}, report=report)
 
@@ -425,6 +432,11 @@ class Registry:
                 else:
                     grant = self.authorized()
                     row.update(status="admitted", agent=grant["agent"], role=grant["role"])
+                    if self.ledger.limits:
+                        try:
+                            row["reservation"] = self.ledger.require_funding(self.task.name, name, grant)
+                        except ValueError as error:
+                            row.update(reservation=None, funding_issue=str(error))
             except (ValueError, OSError) as error:
                 row.update(status="blocked", reason=str(error))
             result.append(row)
@@ -446,6 +458,7 @@ class Registry:
             return self.candidate(args)
         if args.action == "finish":
             grant = self.authorized()
+            self.ledger.require_funding(self.task.name, self.work, grant)
             return self.event("finish", self.work, revision=self.rev, admission=grant["id"],
                               reason=text(args.reason, "reason"), proof=args.proof,
                               checksum=proof(self.task, args.proof))

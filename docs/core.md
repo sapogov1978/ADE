@@ -1,4 +1,4 @@
-# ADE Core 0.7.0
+# ADE Core 0.8.0
 
 Core связывает компоненты, проверяет их совместимость и хранит состояние задач. Он запускается с пустым каталогом. Выберите готовую команду или соберите собственную из отдельных файлов. Состав участников и порядок работы задают подключаемые компоненты.
 
@@ -19,8 +19,8 @@ python3 .agents/skills/ade/scripts/ade.py list
 Получите у автора команды архив команды и необходимые роли. Используйте только проверенные источники. Архив может содержать исполняемые инструменты. Сначала установите требуемые роли и экспертизы. Выполните команды из корня проекта. Замените пути и имя команды значениями из комплекта.
 
 ```sh
-python3 .agents/skills/ade/scripts/ade.py install-roles /path/to/ade-roles-0.5.0.json
-python3 .agents/skills/ade/scripts/ade.py install-team /path/to/ade-team-development-0.4.0.zip
+python3 .agents/skills/ade/scripts/ade.py install-roles /path/to/ade-roles-0.6.0.json
+python3 .agents/skills/ade/scripts/ade.py install-team /path/to/ade-team-development-0.5.0.zip
 python3 .agents/skills/ade/scripts/ade.py use development
 python3 .agents/skills/ade/scripts/ade.py list
 ```
@@ -55,6 +55,10 @@ python3 .agents/skills/ade/scripts/ade.py list
 
 Для просмотра решений выполните `python3 .agents/skills/ade/scripts/ade.py qualify ADE-001 status`. Core хранит версии требований, проверки и допуски в файле `.ade/tasks/ADE-001/qualifications.json`. Ведущий проверяет содержание доказательств. Для выдачи рабочего задания укажите его номер в параметре `--work` команды `brief`.
 
+## Бюджет проекта
+
+Выполните `python3 .agents/skills/ade/scripts/ade.py budget status`. Начиная с Core 0.8.0, все задачи проекта используют один журнал `.ade/budget.json`. До утверждения лимитов можно подготовить смету без изменения порядка работы. После утверждения для выдачи задания требуются допуск и резерв. Инструкция и пример сметы находятся в `.agents/skills/ade/references/budget.md`.
+
 ## Продолжение задачи
 
 Подставьте номер своей задачи вместо `ADE-001`. Команда `context` выводит инструкции основного чата и пути к материалам сценария.
@@ -68,4 +72,4 @@ python3 .agents/skills/ade/scripts/ade.py context ADE-001
 
 ## Предыдущие установки
 
-Установщик сохраняет существующий навык при несовпадении файлов. Для проверки новой версии используйте отдельный каталог проекта. Для команды development 0.4.0 нужен Core 0.7.0 или новее. Установщик не переносит начатые задачи в новый сценарий.
+Установщик сохраняет существующий навык при несовпадении файлов. Для проверки новой версии используйте отдельный каталог проекта. Для команды development 0.5.0 нужен Core 0.8.0 или новее. Установщик не переносит начатые задачи в новый сценарий.

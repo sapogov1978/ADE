@@ -13,6 +13,7 @@ import sys
 import tempfile
 import tomllib
 
+import budget
 import qualification
 import staffing
 import teams
@@ -22,7 +23,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".ade"
 TASK = re.compile(r"ADE-[0-9]{3,}")
-CORE_VERSION = "0.7.0"
+CORE_VERSION = "0.8.0"
 PACKS = {"roles": ("ade-roles/1", "catalogs", ROLE),
          "expertise": ("ade-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -470,7 +471,7 @@ def active_methods(task, role, roster):
     return dict.fromkeys(names)
 
 
-def registry(repo, task, rev):
+def registry(repo, task, rev, ledger=None):
     team = teams.snapshot(task)
     roster = staffing.Roster(task, team) if team and "staffing" in team.config else None
 
@@ -497,7 +498,29 @@ def registry(repo, task, rev):
                                  develops=item.get("develops", []))
         return dict(member=member, version=qualification.digest(raw), methods=methods, term=term)
 
-    return qualification.Registry(task, identity)
+    return qualification.Registry(task, identity, ledger or budget.Ledger(STATE))
+
+
+def manage_budget(repo, args):
+    STATE.mkdir(exist_ok=True)
+    with assignment_lock(STATE, "budget.lock"):
+        ledger = budget.Ledger(STATE)
+        count = len(ledger.events)
+        if getattr(args, "task", None):
+            task, rev = open_task(args.task)
+            with assignment_lock(task):
+                if check_path(task / "result.md").exists():
+                    raise ValueError("Задача уже завершена.")
+                state = None
+                if args.action != "overhead":
+                    state = registry(repo, task, rev, ledger)
+                    state.select(args.work)
+                result = ledger.run(args, state)
+        else:
+            result = ledger.run(args)
+        if len(ledger.events) != count:
+            write_atomic(ledger.path, json.dumps(ledger.events, ensure_ascii=False, indent=2) + "\n")
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 def qualify(repo, task, rev, args):
@@ -505,6 +528,7 @@ def qualify(repo, task, rev, args):
     if args.action == "trial":
         state.select(args.work)
         role, criteria = state.trial(args.agent)
+        state.ledger.require_overhead(task.name, f"trial.{state.candidates[args.agent]['id']}")
         print("Только для контрольного задания. Рабочего допуска нет.")
         print(json.dumps(criteria, ensure_ascii=False, indent=2))
         if state.identity(role)["member"]:
@@ -523,7 +547,7 @@ def qualify(repo, task, rev, args):
 def work_brief(repo, task, rev, role, work):
     state = registry(repo, task, rev)
     if not work:
-        if state.profiles:
+        if state.profiles or state.ledger.limits:
             raise ValueError("Укажите задание через --work. Сначала проверьте допуск через qualify.")
         team = teams.snapshot(task)
         if team and team.config.get("qualification_required"):
@@ -535,6 +559,9 @@ def work_brief(repo, task, rev, role, work):
         grant = state.authorized()
         if grant["role"] != role:
             raise ValueError("Для задания выбран другой исполнитель.")
+        reservation = state.ledger.require_funding(task.name, work, grant)
+        if reservation:
+            print(f"Резерв #{reservation}")
         print(f"Задание {work} · версия {state.rev} · исполнитель {grant['agent']}")
         print(state.req.profile["result"])
         print("Решение — " + state.req.profile["decision"])
@@ -544,12 +571,12 @@ def work_brief(repo, task, rev, role, work):
 
 
 @contextmanager
-def assignment_lock(task):
-    lock = check_path(task / "staffing.lock")
+def assignment_lock(task, name="staffing.lock"):
+    lock = check_path(task / name)
     try:
         lock.mkdir()
     except FileExistsError as error:
-        raise ValueError("Назначения задачи заняты. Повторите команду после завершения записи.") from error
+        raise ValueError(f"Идёт запись в {name}. Повторите команду позже.") from error
     try:
         yield
     finally:
@@ -589,7 +616,7 @@ def agent_brief(repo, task, rev, role, names=(), *, trial=None):
         lines.append(f"Экспертиза {name} ({item['version']})\n" + item["instructions"])
     if not roster and names and selected != active:
         assign(task, role, selected)
-    if names and (check_path(task / "qualifications.json").exists()
+    if names and (check_path(task / "qualifications.json").exists() or budget.Ledger(STATE).limits
                   or team and team.config.get("qualification_required")):
         print("Назначения проверены. Получите инструкции через brief с параметром --work.")
     else:
@@ -837,6 +864,7 @@ def manage_staff(repo, task, rev, args):
             if item["status"] == "applied" and item["change"] == "recruitment":
                 add_roles(repo, task, rev, [item["role"]], quiet=True)
             if args.action == "trial":
+                budget.Ledger(STATE).require_overhead(task.name, f"staff.{number}")
                 print("Только для контрольного задания — " + item["test"])
                 agent_brief(repo, task, rev, item["role"], trial=item)
             message = f"#{number} {item['status']}"
@@ -846,11 +874,15 @@ def manage_staff(repo, task, rev, args):
 
 def show_context(repo, task, rev):
     team = teams.snapshot(task)
+    ledger = budget.Ledger(STATE)
+    if ledger.events:
+        print("Бюджет проекта — " + json.dumps(ledger.status()["resources"], ensure_ascii=False))
+        print("Проверьте лимиты, заявки и резервы через budget status.")
     print(f"Карточка — {(task / 'task.md').relative_to(PROJECT)}")
     if check_path(task / "result.md").is_file():
         print(f"Результат — {(task / 'result.md').relative_to(PROJECT)}")
     if check_path(task / "qualifications.json").exists():
-        print("Допуски — " + json.dumps(registry(repo, task, rev).status(), ensure_ascii=False))
+        print("Допуски — " + json.dumps(registry(repo, task, rev, ledger).status(), ensure_ascii=False))
     elif team and team.config.get("qualification_required"):
         print("Команда требует проверки квалификации. Создайте профиль через qualify define.")
     if not team:
@@ -868,8 +900,7 @@ def show_context(repo, task, rev):
     print(team.workflow["instructions"].strip())
 
 
-def record_result(task):
-    text = sys.stdin.read().strip()
+def record_result(task, text):
     if not text:
         raise ValueError("Передайте результат через стандартный ввод.")
     path = check_path(task / "result.md")
@@ -907,8 +938,11 @@ def main():
             sub.add_argument("--work", help="Выдать задание только при действующем допуске")
     staffing.commands(commands)
     qualification.commands(commands)
+    budget.commands(commands)
     args = parser.parse_args()
     repo = source()
+    if args.command == "budget":
+        return manage_budget(repo, args)
     if args.command == "install-team":
         return install_team(repo, args.package)
     if args.command in ("install-roles", "install-expertise"):
@@ -932,11 +966,16 @@ def main():
         if args.task:
             task, rev = open_task(args.task)
             if args.command == "staff":
+                if args.action == "trial":
+                    with assignment_lock(STATE, "budget.lock"):
+                        return manage_staff(repo, task, rev, args)
                 return manage_staff(repo, task, rev, args)
             if args.command == "context":
                 return show_context(repo, task, rev)
             if args.command != "list":
-                with assignment_lock(task):
+                if args.command == "result":
+                    result_text = sys.stdin.read().strip()
+                with assignment_lock(STATE, "budget.lock"), assignment_lock(task):
                     if args.command == "qualify":
                         return qualify(repo, task, rev, args)
                     if args.command == "brief":
@@ -954,13 +993,19 @@ def main():
                         return add_roles(repo, task, rev, args.names)
                     if args.command == "result":
                         team = teams.snapshot(task)
-                        status = registry(repo, task, rev).status()
+                        state = registry(repo, task, rev)
+                        status = state.status()
+                        if state.ledger.limits:
+                            if any(r["task"] == task.name for r in state.ledger.active.values()):
+                                raise ValueError("Запишите расходы и закройте резервы задачи.")
+                            if not status or any(r["status"] != "finished" for r in status):
+                                raise ValueError("Для итога нужны принятые задания. Выполните qualify finish.")
                         if not status and team and team.config.get("qualification_required"):
                             raise ValueError("Для результата нужен профиль задания и допуск.")
                         for row in status:
                             if row["status"] == "blocked":
                                 raise ValueError(row["reason"])
-                        return record_result(task)
+                        return record_result(task, result_text)
         else:
             rev = revision(repo)
         roles, topics = current_catalog(repo, rev, task)

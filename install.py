@@ -9,8 +9,8 @@ SOURCE = Path(__file__).resolve().parent
 SKILL = Path(".agents/skills/ade")
 FILES = (
     "SKILL.md", "agents/openai.yaml", "scripts/ade.py", "scripts/teams.py",
-    "scripts/staffing.py", "scripts/qualification.py", "assets/task.md",
-    "references/extensions.md", "references/staffing.md", "references/qualification.md",
+    "scripts/staffing.py", "scripts/qualification.py", "scripts/budget.py", "assets/task.md",
+    "references/extensions.md", "references/staffing.md", "references/qualification.md", "references/budget.md",
 )
 
 
