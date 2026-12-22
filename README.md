@@ -13,15 +13,14 @@
 
 ## Как устроена платформа
 
-ADE Core хранит состояние задач и связывает подключаемые расширения. Чтобы добавить новые возможности, достаточно файлов в каталоге `.ade/extensions/`.
+ADE Core хранит состояние задач. Вы выбираете, какие агенты входят в команду и какие экспертизы получает каждый агент. Сценарий задаёт порядок работы всей команды.
 
 ```mermaid
 flowchart TB
-    core(["ADE Core"])
-    agent("Агент<br/>.agent") --- core
-    expertise("Экспертиза<br/>.expertise") --- core
-    core --- workflow("Сценарий<br/>.workflow")
-    core --- team("Команда<br/>.team")
+    core(["ADE Core"]) --- team("Команда<br/>.team")
+    team -->|Состав команды| agent("Агенты<br/>.agent")
+    team -->|Порядок работы| workflow("Сценарий<br/>.workflow")
+    agent -->|Методы каждого агента| expertise("Экспертизы<br/>.expertise")
 
     classDef platform fill:#102640,stroke:#62CEFF,stroke-width:2px,color:#FFFFFF
     classDef component fill:#E6FBF5,stroke:#21AC90,color:#103C39
@@ -31,7 +30,9 @@ flowchart TB
     class workflow,team process
 ```
 
-В ядре нет обязательных ролей. Вы выбираете состав команды и сценарий. Например, один и тот же аналитик может провести интервью или проверить готовое техническое задание.
+Например, в [команду разработки](teams/development/development.team) входят менеджер проекта и бизнес-аналитик. [Методику интервью](teams/development/methods/interview/requirements_interview.expertise) получает только аналитик. [Сценарий](teams/development/development.workflow) определяет, когда команда переходит от интервью к проектированию.
+
+В ядре нет обязательных ролей. Чтобы собрать свою команду, добавьте [файлы расширений](.agents/skills/ade/references/extensions.md) в `.ade/extensions/`.
 
 ## Как скачать
 

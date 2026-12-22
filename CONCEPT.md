@@ -6,7 +6,7 @@
 
 ПМ выбирает роли по описаниям в каталоге. Он обосновывает каждое назначение в карточке. Состав команды может меняться после интервью, выбора технологий или обнаружения риска.
 
-В [команде development](teams/development/development.team) ПМ ведёт основной чат. [Сценарий](teams/development/development.workflow) подключает [методику интервью](teams/development/methods/interview/requirements_interview.expertise) к роли аналитика. Другая команда может использовать того же аналитика для проверки готовых требований без интервью.
+В [команде development](teams/development/development.team) ПМ ведёт основной чат. Конфигурация команды назначает [методику интервью](teams/development/methods/interview/requirements_interview.expertise) бизнес-аналитику. [Сценарий](teams/development/development.workflow) задаёт порядок работы всей команды. Другая команда может поручить тому же аналитику проверку готовых требований без интервью.
 
 ## Как развивается ADE
 
