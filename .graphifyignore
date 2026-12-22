@@ -1,4 +1,7 @@
 .ade/
+.githooks/
+tools/install_git_hooks.sh
+tests/test_git_hooks.py
 .rms-memory/
 graphify-out/
 docs/review/

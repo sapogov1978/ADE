@@ -52,6 +52,25 @@ class TestADE(unittest.TestCase):
     def ade(self, *args, **kwargs):
         return self.call(sys.executable, self.runner, *args, **kwargs)
 
+    def test_install_preserves_project_git_settings_and_hooks(self):
+        local = self.repo / ".githooks"
+        local.mkdir()
+        (local / "pre-commit").write_text("ADE")
+        for mode in ([], ["--core"]):
+            with self.subTest(mode=mode):
+                project = self.project / ("core" if mode else "linked")
+                self.call("git", "init", "-q", project)
+                self.call("git", "-C", project, "config", "--local", "core.hooksPath", "custom-hooks")
+                hooks = project / "custom-hooks"
+                hooks.mkdir()
+                (hooks / "pre-commit").write_text("LOCAL")
+                config = project / ".git/config"
+                before = config.read_bytes()
+                self.call(sys.executable, self.repo / "install.py", *mode, project)
+                self.assertEqual(config.read_bytes(), before)
+                self.assertEqual((hooks / "pre-commit").read_text(), "LOCAL")
+                self.assertFalse((project / ".githooks").exists())
+
     def test_minimal_install_and_task_isolation(self):
         instructions = self.project / "AGENTS.md"
         instructions.write_text("LOCAL")
