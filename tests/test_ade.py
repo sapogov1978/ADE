@@ -72,6 +72,32 @@ class TestADE(unittest.TestCase):
         self.assertFalse(list((self.first.parent / "ADE-002/roles").iterdir()))
         self.assertNotIn(".ade/", self.call("git", "status", "--porcelain", "-uall"))
 
+    def test_project_extensions_do_not_change_git_revision_or_require_a_commit(self):
+        self.install()
+        self.ade("new")
+        original = (self.first / "revision").read_text()
+        folder = self.project / ".ade/extensions"
+        examples = self.project / SKILL / "assets/examples"
+        for name in ("ade_logistics.agent", "order_pickup.expertise"):
+            shutil.copyfile(examples / name, folder / name)
+        (self.repo / "roles/new").mkdir()
+        (self.repo / "roles/new/ade_next.toml").write_text(
+            (examples / "ade_logistics.agent").read_text().replace("ade_logistics", "ade_next"))
+        self.commit()
+        self.assertIn("ade_next", self.ade("list"))
+        self.assertNotIn("order_pickup", self.ade("list", "ADE-001"))
+        self.ade("extend", "ADE-001")
+        self.assertEqual((self.first / "revision").read_text(), original)
+        self.assertNotIn("ade_next", self.ade("list", "ADE-001"))
+        self.assertIn("ade_logistics", self.ade("new", "--local-roles"))
+        self.assertIn("order_pickup", self.ade("new"))
+        self.assertNotIn(".ade/", self.call("git", "status", "--porcelain", "-uall"))
+        shutil.rmtree(folder)
+        for task in ("ADE-001", "ADE-002", "ADE-003"):
+            self.ade("add", task, "ade_logistics", "ade_business_analyst")
+            self.assertIn("Проследите путь", self.ade("brief", task, "ade_logistics"))
+            self.assertIn("один заказ", self.ade("equip", task, "ade_business_analyst", "order_pickup"))
+
     def test_catalog_expansion_and_pinning(self):
         self.install()
         self.ade("new")

@@ -99,6 +99,103 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.build, "--expertise", "0.1.0", "--output", self.out)
         return self.out / "ade-expertise-0.1.0.json"
 
+    def test_core_examples_work_offline_and_send_distinct_instructions(self):
+        archive = next(self.out.glob("ade-core-*.zip"))
+        with ZipFile(archive) as bundle:
+            bundle.extractall(self.home)
+        unpacked = self.home / archive.stem
+        self.run_cli(unpacked / "install.py", ".")
+        shutil.rmtree(unpacked)
+        examples = self.project / SKILL / "assets/examples"
+        guide = (self.project / SKILL / "references/extensions.md").read_text()
+        folder = self.project / ".ade/extensions"
+        self.assertEqual(list(folder.iterdir()), [])
+        topic = folder / "order_pickup.expertise"
+        agent = folder / "ade_logistics.agent"
+        shutil.copyfile(examples / topic.name, topic)
+        self.assertIn(topic.read_text(), guide)
+        self.assertIn("order_pickup", self.run_cli(self.cli, "list"))
+        self.assertNotIn(agent.stem, self.run_cli(self.cli, "new"))
+        self.run_cli(self.cli, "add", "ADE-001", ANALYST)
+        original = self.run_cli(self.cli, "equip", "ADE-001", ANALYST, topic.stem)
+        self.assertIn("Разберите один заказ", original)
+        shutil.copyfile(examples / agent.name, agent)
+        self.assertIn(agent.read_text(), guide)
+        topic.write_text(topic.read_text().replace("Разберите", "Проверьте") +
+                         '\nade_logistics = "Проверьте возврат со склада."\n')
+        self.run_cli(self.cli, "extend", "ADE-001")
+        self.run_cli(self.cli, "add", "ADE-001", agent.stem)
+        self.run_cli(self.cli, "equip", "ADE-001", agent.stem, topic.stem, fail=True)
+        self.assertEqual(self.run_cli(self.cli, "brief", "ADE-001", ANALYST), original)
+        self.assertIn("ade_business_analyst, ade_logistics", self.run_cli(self.cli, "new"))
+        agent.unlink()
+        topic.unlink()
+        self.assertNotIn("order_pickup", self.run_cli(self.cli, "list"))
+        self.run_cli(self.cli, "extend", "ADE-002")
+        self.run_cli(self.cli, "add", "ADE-002", ANALYST, agent.stem)
+        analyst = self.run_cli(self.cli, "equip", "ADE-002", ANALYST, topic.stem)
+        logistics = self.run_cli(self.cli, "equip", "ADE-002", agent.stem, topic.stem)
+        self.assertIn("Проверьте один заказ", analyst)
+        self.assertNotIn("возврат со склада", analyst)
+        self.assertIn("Проследите путь", logistics)
+        self.assertIn("возврат со склада", logistics)
+        self.assertNotIn("Проверьте один заказ", logistics)
+
+    def test_invalid_extensions_cannot_change_an_open_task(self):
+        self.run_cli(ROOT / "install.py", "--core", ".")
+        folder = self.project / ".ade/extensions"
+        self.run_cli(self.cli, "new")
+        self.run_cli(self.cli, "install-roles", self.package)
+        self.run_cli(self.cli, "install-expertise", self.build_expertise())
+        role = 'name = "{}"\ndescription = "Описание"\ndeveloper_instructions = "Метод"'
+        method = 'name = "{}"\ndescription = "Описание"\n[instructions]\n{} = "Метод"'
+        for filename, content in [
+                ("ade_business_analyst.agent", role.format(ANALYST)),
+                ("ade_python.agent", role.format("ade_python")),
+                ("ade_other.agent", role.format("ade_typo")),
+                ("bad.agent", role.format("bad")),
+                ("broken.expertise", "name ="),
+                ("unknown.expertise", method.format("unknown", "ade_typo")),
+                ("stock_reservation.expertise", method.format("stock_reservation", ANALYST))]:
+            with self.subTest(filename=filename):
+                path = folder / filename
+                path.write_text(content)
+                self.run_cli(self.cli, "list", fail=True)
+                self.run_cli(self.cli, "new", fail=True)
+                self.run_cli(self.cli, "extend", "ADE-001", fail=True)
+                path.unlink()
+        link = folder / "ade_other.agent"
+        external = self.home / "outside"
+        external.write_text(role.format("ade_other"))
+        link.symlink_to(external)
+        self.run_cli(self.cli, "new", fail=True)
+        self.assertNotIn("ade_qa", self.run_cli(self.cli, "list", "ADE-001"))
+        self.assertFalse((self.first / "expertise-revision").exists())
+        self.assertFalse((self.first / "extensions.json").exists())
+        self.assertFalse((self.first.parent / "ADE-002").exists())
+
+    def test_local_profiles_and_packages_do_not_shadow_each_other(self):
+        self.run_cli(ROOT / "install.py", "--core", ".")
+        folder = self.project / ".ade/extensions"
+        local = folder / "ade_python.agent"
+        local.write_text(json.loads(self.package.read_text())["roles"]["ade_python"])
+        self.run_cli(self.cli, "new")
+        self.run_cli(self.cli, "install-roles", self.package, fail=True)
+        self.assertFalse((self.project / ".ade/catalogs").exists())
+        local.unlink()
+        self.run_cli(self.cli, "install-roles", self.package)
+        self.run_cli(self.cli, "extend", "ADE-001", fail=True)
+        self.assertIn("проект ", self.run_cli(self.cli, "list", "ADE-001"))
+        self.assertNotIn("проект ", self.run_cli(self.cli, "list"))
+        example = self.project / SKILL / "assets/examples/order_pickup.expertise"
+        shutil.copyfile(example, folder / example.name)
+        self.run_cli(self.cli, "install-expertise", self.build_expertise())
+        self.run_cli(self.cli, "new")
+        self.run_cli(self.cli, "add", "ADE-002", ANALYST)
+        both = self.run_cli(self.cli, "equip", "ADE-002", ANALYST, "order_pickup", "stock_reservation")
+        self.assertIn("order_pickup (проект ", both)
+        self.assertIn("stock_reservation (0.1.0)", both)
+
     def test_optional_expertise_is_scoped_to_each_agent_and_task(self):
         self.run_cli(ROOT / "install.py", "--core", ".")
         package = self.build_expertise()

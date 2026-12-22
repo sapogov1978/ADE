@@ -28,4 +28,4 @@ python3 ~/ADE/install.py .
 
 ## Подробнее
 
-[Интервью и задачи](docs/usage.md) · [Роли и экспертизы](CONCEPT.md) · [Автономный Core](docs/core.md) · [Разработка ADE](docs/development.md)
+[Интервью и задачи](docs/usage.md) · [Свои агенты и экспертизы](.agents/skills/ade/references/extensions.md) · [Автономный Core](docs/core.md) · [Разработка ADE](docs/development.md)

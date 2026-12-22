@@ -10,6 +10,8 @@ SKILL = Path(".agents/skills/ade")
 FILES = (
     "SKILL.md", "agents/openai.yaml", "scripts/ade.py", "scripts/interview.py",
     "assets/task.md", "references/coverage.json", "references/interview.md",
+    "references/extensions.md", "assets/examples/ade_logistics.agent",
+    "assets/examples/order_pickup.expertise",
 )
 ANALYST_FILE = "assets/ade_business_analyst.toml"
 
@@ -39,9 +41,12 @@ def install(project, core=False):
         return
     core = core or (SOURCE / SKILL / ANALYST_FILE).exists()
     files = payload(core)
-    for item in (target.parent.parent, target.parent, target, state, state / "source", state / "core"):
+    extensions = state / "extensions"
+    for item in (target.parent.parent, target.parent, target, state, state / "source", state / "core", extensions):
         if item.is_symlink():
             raise ValueError(f"Установка через символьную ссылку запрещена — {item}")
+    if extensions.exists() and not extensions.is_dir():
+        raise ValueError(f"Ожидался каталог — {extensions}")
     if target.exists():
         if (target / ANALYST_FILE).exists() != core:
             raise ValueError("В проекте уже установлен другой вариант ADE. Его файлы сохранены.")
@@ -60,10 +65,11 @@ def install(project, core=False):
         state.mkdir()
         (state / ".gitignore").write_text("*\n", encoding="utf-8")
         link.write_text(expected + "\n", encoding="utf-8")
+    extensions.mkdir(exist_ok=True)
     if not target.exists():
         target.mkdir(parents=True)
         for name, original in files.items():
-            (target / name).parent.mkdir(exist_ok=True)
+            (target / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(original, target / name)
     print(f"Базовый комплект ADE — {target}")
     if core:

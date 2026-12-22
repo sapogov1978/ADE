@@ -1,6 +1,7 @@
-"""Карточки задач и выбор ролей из выпусков ADE или репозитория Git."""
+"""Карточки задач, каталоги ADE и расширения проекта."""
 
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -15,12 +16,13 @@ PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".ade"
 ROLE = re.compile(r"ade_[a-z][a-z0-9_]*")
 TASK = re.compile(r"ADE-[0-9]{3,}")
-CORE_VERSION = "0.2.0"
+CORE_VERSION = "0.3.0"
 ANALYST = "ade_business_analyst"
 CORE_ROLE = SKILL / "assets" / f"{ANALYST}.toml"
 TOPIC = re.compile(r"[a-z][a-z0-9_]*")
 PACKS = {"roles": ("ade-roles/1", "catalogs", ROLE),
          "expertise": ("ade-expertise/1", "expertise-catalogs", TOPIC)}
+EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
@@ -36,6 +38,7 @@ def source():
         # В новой копии целевого проекта каталог .ade отсутствует в Git.
         if not STATE.exists():
             STATE.mkdir()
+            (STATE / "extensions").mkdir()
             (STATE / ".gitignore").write_text("*\n", encoding="utf-8")
             (STATE / "core").write_text("standalone\n", encoding="utf-8")
         if not check_path(STATE / "core").is_file():
@@ -107,6 +110,70 @@ def parse_expertise(name, raw):
     return data
 
 
+def project_extensions(task=None):
+    """Для начатой задачи читаем только её снимок, в том числе до Core 0.3."""
+    extra = {kind: {} for kind in EXTENSIONS}
+    if task is not None:
+        path = check_path(task / "extensions.json")
+        if path.exists():
+            extra = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+            if not isinstance(extra, dict) or extra.keys() != EXTENSIONS.keys():
+                raise ValueError(f"Проверьте снимок расширений — {path}")
+    else:
+        folder = check_path(STATE / "extensions")
+        if folder.exists() and not folder.is_dir():
+            raise ValueError(f"Ожидался каталог — {folder}")
+        for kind, suffix in EXTENSIONS.items():
+            for path in sorted(folder.glob("*" + suffix)):
+                if not check_path(path).is_file():
+                    raise ValueError(f"Ожидался обычный файл — {path}")
+                extra[kind][path.name.removesuffix(suffix)] = path.read_text(encoding="utf-8")
+    for kind, suffix in EXTENSIONS.items():
+        if not isinstance(extra[kind], dict):
+            raise ValueError(f"Проверьте раздел {kind} в снимке расширений.")
+        for name, raw in extra[kind].items():
+            if not PACKS[kind][2].fullmatch(name) or not isinstance(raw, str):
+                raise ValueError(f"Проверьте имя и содержимое файла {name}{suffix}.")
+    return extra
+
+
+def check_conflicts(kind, official, extra):
+    overlap = official.keys() & extra[kind].keys()
+    if overlap:
+        files = ", ".join(name + EXTENSIONS[kind] for name in sorted(overlap))
+        raise ValueError(f"Имена уже есть в каталоге ADE. Переименуйте расширения — {files}")
+
+
+def extension_catalog(kind, extra):
+    result = {}
+    for name, raw in extra[kind].items():
+        version = "проект " + sha256(raw.encode("utf-8")).hexdigest()[:12]
+        try:
+            if kind == "roles":
+                result[name] = f"{describe(name, raw)} ({version})"
+            else:
+                result[name] = (version, parse_expertise(name, raw))
+        except ValueError as error:
+            raise ValueError(f"Файл {name}{EXTENSIONS[kind]}. {error}") from error
+    return result
+
+
+def include_extensions(roles, topics, extra):
+    check_conflicts("roles", roles, extra)
+    check_conflicts("expertise", topics, extra)
+    local_roles = extension_catalog("roles", extra)
+    local_topics = extension_catalog("expertise", extra)
+    for name, (_, topic) in local_topics.items():
+        unknown = topic["instructions"].keys() - roles.keys() - local_roles.keys()
+        if unknown:
+            raise ValueError(f"В {name}.expertise неизвестны роли — {', '.join(sorted(unknown))}.")
+    return roles | local_roles, topics | local_topics
+
+
+def save_extensions(task, extra):
+    write_atomic(task / "extensions.json", json.dumps(extra, ensure_ascii=False, indent=2) + "\n")
+
+
 def latest_version(kind):
     folder = check_path(STATE / PACKS[kind][1])
     versions = (p.stem for p in folder.glob("*.json") if VERSION.fullmatch(p.stem))
@@ -144,6 +211,7 @@ def install_pack(path, kind):
     if not standalone():
         raise ValueError("Пакеты предназначены для автономного Core. В режиме Git обновите источник ролей.")
     pack = read_pack(path, kind)
+    check_conflicts(kind, pack[kind], project_extensions())
     version = pack["version"]
     previous = latest_version(kind)
     directory = check_path(STATE / PACKS[kind][1])
@@ -226,15 +294,13 @@ def catalog(repo, rev, entries):
     return {name: describe(name, read_profile(repo, rev, value)) for name, value in entries.items()}
 
 
-def topic_catalog(repo, rev, task=None):
+def topic_catalog(repo, rev, task=None, *, versions=None):
     """Прочитать экспертизы из тех же источников, что и роли."""
     if rev == "local":
         path = check_path(task / "local-expertise.json")
         entries = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     elif rev == "core" or rev.startswith("roles-"):
-        if task is None:
-            versions = latest_version("expertise")
-        else:
+        if task is not None:
             path = check_path(task / "expertise-revision")
             versions = path.read_text(encoding="utf-8").strip() if path.exists() else None
         topics = {}
@@ -254,15 +320,14 @@ def new_task(repo, local=False):
     rev = "local" if local else revision(repo)
     entries = local_profiles(repo) if local else role_sources(repo, rev, None)
     roles = catalog(repo, rev, entries)
-    if local:
-        topics = local_profiles(repo, "expertise")
-        for name, raw in topics.items():
-            parse_expertise(name, raw)
-    elif not standalone():
-        topic_catalog(repo, rev)
     version = latest_version("expertise") if standalone() else None
-    if version:
-        installed_entries("expertise", version)
+    if local:
+        raw_topics = local_profiles(repo, "expertise")
+        topics = {name: (rev, parse_expertise(name, raw)) for name, raw in raw_topics.items()}
+    else:
+        topics = topic_catalog(repo, rev, versions=version)
+    extra = project_extensions()
+    roles, topics = include_extensions(roles, topics, extra)
     template = (SKILL / "assets/task.md").read_text(encoding="utf-8")
     tasks = check_path(STATE / "tasks")
     tasks.mkdir(parents=True, exist_ok=True)
@@ -278,13 +343,15 @@ def new_task(repo, local=False):
     (task / "roles").mkdir()
     if local:
         (task / "local-catalog.json").write_text(json.dumps(entries, ensure_ascii=False), encoding="utf-8")
-        (task / "local-expertise.json").write_text(json.dumps(topics, ensure_ascii=False), encoding="utf-8")
+        (task / "local-expertise.json").write_text(json.dumps(raw_topics, ensure_ascii=False), encoding="utf-8")
+    if any(extra.values()):
+        save_extensions(task, extra)
     if version:
         (task / "expertise-revision").write_text(version + "\n", encoding="utf-8")
     (task / "revision").write_text(rev + "\n", encoding="utf-8")
     (task / "task.md").write_text(template.replace("ADE-NNN", task.name), encoding="utf-8")
     print((task / "task.md").relative_to(PROJECT))
-    return task, rev, roles
+    return rev, roles, topics
 
 
 def open_task(task_id):
@@ -311,32 +378,53 @@ def write_atomic(path, text):
 
 
 def extend_task(repo, task, rev):
-    if not standalone() or not (rev == "core" or rev.startswith("roles-")):
-        raise ValueError("Дополнение каталога задачи доступно в ADE Core.")
-    latest = revision(repo)
-    current = role_sources(repo, rev, task)
-    additions = role_sources(repo, latest, None).keys() - current.keys()
-    topics = topic_catalog(repo, latest).keys() - topic_catalog(repo, rev, task).keys()
-    if topics:
-        path = check_path(task / "expertise-revision")
-        old = path.read_text(encoding="utf-8").strip() if path.exists() else ""
-        write_atomic(path, (old + "+" if old else "") + latest_version("expertise") + "\n")
-        print("Доступны дополнительные экспертизы — " + ", ".join(sorted(topics)))
-    if additions:
-        extended = latest if rev == "core" else rev + "+" + latest.removeprefix("roles-")
-        write_atomic(task / "revision", extended + "\n")
-        print("Доступны дополнительные роли — " + ", ".join(sorted(additions)))
-    if not additions and not topics:
+    roles = role_sources(repo, rev, task)
+    topics = topic_catalog(repo, rev, task)
+    saved = project_extensions(task)
+    live = project_extensions()
+    # Прежние инструкции имеют приоритет, даже если исходный файл удалён.
+    extra = {kind: live[kind] | saved[kind] for kind in EXTENSIONS}
+    additions = {kind: extra[kind].keys() - saved[kind].keys() for kind in EXTENSIONS}
+    revisions = {}
+    if rev == "core" or rev.startswith("roles-"):
+        latest = revision(repo)
+        version = latest_version("expertise")
+        next_roles = role_sources(repo, latest, None)
+        next_topics = topic_catalog(repo, latest, versions=version)
+        if new_roles := next_roles.keys() - roles.keys():
+            additions["roles"].update(new_roles)
+            revisions[task / "revision"] = latest if rev == "core" else rev + "+" + latest.removeprefix("roles-")
+        if new_topics := next_topics.keys() - topics.keys():
+            additions["expertise"].update(new_topics)
+            path = check_path(task / "expertise-revision")
+            old = path.read_text(encoding="utf-8").strip() if path.exists() else ""
+            revisions[path] = (old + "+" if old else "") + version
+        roles = next_roles | roles
+        topics = next_topics | topics
+    # Проверяем весь состав до записи версий и снимка задачи.
+    include_extensions(roles, topics, extra)
+    for path, value in revisions.items():
+        write_atomic(path, value + "\n")
+    if extra != saved:
+        save_extensions(task, extra)
+    if additions["expertise"]:
+        print("Доступны дополнительные экспертизы — " + ", ".join(sorted(additions["expertise"])))
+    if additions["roles"]:
+        print("Доступны дополнительные роли — " + ", ".join(sorted(additions["roles"])))
+    if not any(additions.values()):
         print("Новых ролей и экспертиз для этой задачи нет.")
 
 
 def add_roles(repo, task, rev, names):
     roles = role_sources(repo, rev, task)
+    extra = project_extensions(task)
+    check_conflicts("roles", roles, extra)
+    local = extra["roles"]
     pending = {}
     for name in names:
-        if not ROLE.fullmatch(name) or name not in roles:
+        if not ROLE.fullmatch(name) or (name not in roles and name not in local):
             raise ValueError(f"В этой версии каталога нет роли {name}.")
-        raw = read_profile(repo, rev, roles[name])
+        raw = local[name] if name in local else read_profile(repo, rev, roles[name])
         describe(name, raw)
         path = check_path(task / "roles" / f"{name}.toml")
         if path.exists() and path.read_text(encoding="utf-8") != raw:
@@ -364,7 +452,11 @@ def agent_brief(repo, task, rev, role, names=()):
     if not isinstance(active, list) or not all(isinstance(n, str) for n in active):
         raise ValueError(f"Проверьте назначения в {path}.")
     selected = list(dict.fromkeys([*active, *names]))
-    topics = topic_catalog(repo, rev, task) if selected else {}
+    if selected:
+        topics = topic_catalog(repo, rev, task)
+        extra = project_extensions(task)
+        check_conflicts("expertise", topics, extra)
+        topics.update(extension_catalog("expertise", extra))
     lines = [tomllib.loads(base)["developer_instructions"].strip()]
     for name in selected:
         if name not in topics:
@@ -384,7 +476,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     new = commands.add_parser("new", help="Создать задачу и показать роли")
     new.add_argument("--local-roles", action="store_true", help="Испытать локальные профили до коммита")
-    commands.add_parser("list", help="Показать роли").add_argument("task", nargs="?")
+    commands.add_parser("list", help="Проверить и показать роли и экспертизы").add_argument("task", nargs="?")
     update = commands.add_parser("install-roles", help="Добавить выпуск ролей в ADE Core")
     update.add_argument("package", type=Path)
     commands.add_parser("install-expertise", help="Добавить выпуск экспертиз в ADE Core").add_argument("package", type=Path)
@@ -394,7 +486,7 @@ def main():
         sub.add_argument("role")
         if action == "equip":
             sub.add_argument("topics", nargs="+")
-    commands.add_parser("extend", help="Добавить в каталог задачи только новые роли").add_argument("task")
+    commands.add_parser("extend", help="Добавить в задачу новые роли и экспертизы").add_argument("task")
     add = commands.add_parser("add", help="Подключить роли к задаче")
     add.add_argument("task")
     add.add_argument("names", nargs="+")
@@ -404,7 +496,7 @@ def main():
         install_pack(args.package, args.command.removeprefix("install-"))
         return
     if args.command == "new":
-        task, rev, roles = new_task(repo, args.local_roles)
+        rev, roles, topics = new_task(repo, args.local_roles)
     else:
         task = None
         if args.task:
@@ -421,13 +513,16 @@ def main():
         else:
             rev = revision(repo)
         roles = catalog(repo, rev, role_sources(repo, rev, task))
+        version = latest_version("expertise") if standalone() and task is None else None
+        topics = topic_catalog(repo, rev, task, versions=version)
+        roles, topics = include_extensions(roles, topics, project_extensions(task))
     if standalone():
         print(f"ADE Core {CORE_VERSION} · Каталог {rev}")
     else:
         print(f"Версия ADE — {rev}")
     for name, description in roles.items():
         print(f"{name} — {description}")
-    for name, (version, topic) in topic_catalog(repo, rev, task).items():
+    for name, (version, topic) in topics.items():
         eligible = sorted(topic["instructions"].keys() & roles.keys())
         if eligible:
             print(f"Экспертиза {name} ({version}) для {', '.join(eligible)} — {topic['description']}")

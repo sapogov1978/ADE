@@ -40,6 +40,8 @@ git config --local user.email "dev@example.org"
 
 ## Как пополнить каталог
 
+Для одного проекта используйте [файлы `.agent` и `.expertise`](../.agents/skills/ade/references/extensions.md). Дальнейшие шаги нужны для общего каталога ADE.
+
 При изменении состава каталога сверьте [статистику ADE](../README.md). Учитывайте роли в `roles/`, экспертизы в `expertise/` и файлы JSON в [профилях интервью](../.agents/skills/ade/references/profiles/).
 
 1. Выберите раздел в `roles/` или создайте новый. Скопируйте профиль с похожей задачей.
