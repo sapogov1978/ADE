@@ -1,0 +1,378 @@
+"""Память интервью ADE. ПМ передаёт изменения одной версии через стандартный ввод."""
+
+import argparse
+import hashlib
+import html
+import json
+import re
+import sqlite3
+import sys
+
+from ade import ROLE, check_path, open_task, source
+
+KEY = re.compile(r"[a-zA-Z][a-zA-Z0-9_-]{0,63}")
+
+
+def required(data, key):
+    value = data.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"Заполните поле {key}.")
+    return value.strip()
+
+
+def strings(data, key):
+    values = data.get(key, [])
+    if not isinstance(values, list) or not all(isinstance(k, str) and KEY.fullmatch(k) for k in values):
+        raise ValueError(f"Проверьте список {key}.")
+    return list(dict.fromkeys(values))
+
+
+def question_words(text):
+    return re.findall(r"\w+", text.casefold().replace("ё", "е"))
+
+
+def references():
+    return check_path(source() / ".agents/skills/ade/references")
+
+
+def read_profile(name):
+    if not KEY.fullmatch(name) or name in ("core", "task"):
+        raise ValueError("Проверьте имя профиля.")
+    path = check_path(check_path(references() / "profiles") / f"{name}.json")
+    if not path.is_file():
+        raise ValueError(f"Не найден профиль проверки {name}.")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Проверьте формат профиля {name}.")
+    required(data, "use")
+    required(data, "guidance")
+    return data
+
+
+def profile_catalog():
+    folder = check_path(references() / "profiles")
+    return {path.stem: read_profile(path.stem)["use"] for path in sorted(folder.glob("*.json"))}
+
+
+def add_areas(rules, name, areas):
+    if not isinstance(areas, dict) or not areas:
+        raise ValueError(f"В профиле {name} отсутствуют области проверки.")
+    for key in areas:
+        if not KEY.fullmatch(key) or any(key in fields for fields in rules.values()):
+            raise ValueError(f"Недопустимое или повторное имя области — {key}.")
+        required(areas, key)
+    rules[name] = areas
+
+
+def method(graph):
+    # На действующую задачу влияют только общая методика и выбранные профили.
+    folder = references()
+    coverage = json.loads(check_path(folder / "coverage.json").read_bytes())
+    guide = check_path(folder / "interview.md").read_bytes()
+    rules, guidance = {}, {}
+    add_areas(rules, "core", coverage.get("core") if isinstance(coverage, dict) else None)
+    for name in graph["profiles"]:
+        if name != "core":
+            data = read_profile(name)
+            add_areas(rules, name, data.get("areas"))
+            guidance[name] = data["guidance"]
+    edition = hashlib.sha256(guide + encode([rules, guidance]).encode()).hexdigest()[:16]
+    if graph.get("custom_areas"):
+        add_areas(rules, "task", graph["custom_areas"])
+    return rules, edition, guidance
+
+
+def affected(nodes, key):
+    """Учитывать все пути влияния, в том числе циклы."""
+    seen = {key}
+    queue = [key]
+    while queue:
+        current = queue.pop()
+        for k, node in nodes.items():
+            if k not in seen and current in node["depends"]:
+                seen.add(k)
+                queue.append(k)
+                yield k
+
+
+def invalidate(graph, key, *, parent=None):
+    changed = set(affected(graph["nodes"], key))
+    if parent:
+        changed.add(key)
+    for k in changed:
+        node = graph["nodes"][k]
+        if node["status"] == "closed" and node.get("kind") != "wrap":
+            node["status"] = "open"
+            node["review"] = parent or key
+
+
+def start_question(graph, key, change):
+    node = graph["nodes"][key]
+    branch = graph.get("branch")
+    # Старые вызовы ask продолжают текущую тему до явного завершения.
+    topic = required(change, "branch") if "branch" in change else (
+        branch["topic"] if branch else node.get("branch", node["decision"]))
+    if branch and branch["topic"] != topic:
+        raise ValueError("Сначала предложите заказчику дополнить текущую тему через wrap.")
+    if not branch:
+        branch = graph["branch"] = {"topic": topic, "questions": []}
+    if key not in branch["questions"]:
+        branch["questions"].append(key)
+    node["branch"] = topic
+    graph["pending"] = key
+
+
+def wrap_branch(graph, key):
+    branch = graph.get("branch")
+    nodes = graph["nodes"]
+    if not branch or graph["pending"] or key in nodes:
+        raise ValueError("Для wrap нужны текущая тема, свободный номер и ответ на предыдущий вопрос.")
+    if any(nodes[q]["status"] == "open" for q in branch["questions"]):
+        raise ValueError("Разберите открытые вопросы текущей темы.")
+    topic = branch["topic"]
+    nodes[key] = dict(kind="wrap", branch=topic, owner="customer", status="open",
+                      decision=f"Дополнения по теме «{topic}»",
+                      question=f"Мы обсудили тему «{topic}». Что ещё вы хотели бы добавить?",
+                      depends=list(branch["questions"]), areas=[])
+    graph["pending"] = key
+
+
+def record_wrap(graph, key, change):
+    if (graph["pending"] != key or change["op"] != "answer"
+            or change.get("source") != "customer" or not isinstance(change.get("more"), bool)):
+        raise ValueError("Для завершения ветки нужен ответ заказчика и признак more.")
+    node = graph["nodes"][key]
+    node.update(answer=required(change, "answer"), source="customer",
+                more=change["more"], status="closed")
+    graph["pending"] = None
+    graph["rounds"] += 1
+    if not change["more"]:
+        graph.pop("branch")
+
+
+def amend(graph, change, rules):
+    op = required(change, "op")
+    nodes = graph["nodes"]
+    if op == "profile":
+        name = required(change, "name")
+        if name not in graph["profiles"]:
+            add_areas(rules, name, read_profile(name).get("areas"))
+            graph["profiles"].append(name)
+        return
+    if op == "area":
+        name = required(change, "name")
+        if not KEY.fullmatch(name) or any(name in fields for fields in rules.values()):
+            raise ValueError(f"Недопустимое или повторное имя области — {name}.")
+        areas = graph.setdefault("custom_areas", {})
+        areas[name] = required(change, "description")
+        rules["task"] = areas
+        return
+
+    key = required(change, "id")
+    if not KEY.fullmatch(key):
+        raise ValueError("Недопустимый номер вопроса.")
+    if op == "wrap":
+        wrap_branch(graph, key)
+        return
+    if op == "open":
+        if key in nodes:
+            raise ValueError(f"Вопрос {key} уже существует.")
+        node = {k: required(change, k) for k in ("question", "decision", "impact", "risk", "owner", "when")}
+        if node["owner"] not in ("customer", "project") and not ROLE.fullmatch(node["owner"]):
+            raise ValueError("Укажите заказчика, проект или профиль ADE.")
+        node.update(status="open", areas=strings(change, "areas"), depends=strings(change, "depends"))
+        if key in node["depends"] or set(node["depends"]) - nodes.keys():
+            raise ValueError("Укажите существующие исходные вопросы.")
+        areas = {k for fields in rules.values() for k in fields}
+        if set(node["areas"]) - areas:
+            raise ValueError("Область отсутствует в выбранной методике.")
+        branch = graph.get("branch")
+        if branch and node["owner"] == "customer" and any(
+            nodes[parent].get("more") and nodes[parent].get("branch") == branch["topic"]
+            for parent in node["depends"]
+        ):
+            node["branch"] = branch["topic"]
+            branch["questions"].append(key)
+        nodes[key] = node
+        return
+
+    if key not in nodes:
+        raise ValueError(f"Неизвестный вопрос {key}.")
+    node = nodes[key]
+    if node.get("kind") == "wrap":
+        record_wrap(graph, key, change)
+        return
+    if op == "ask":
+        if graph["pending"] or node["status"] != "open" or node["owner"] != "customer":
+            raise ValueError("Можно задать только один открытый вопрос заказчику.")
+        words = question_words(node["question"])
+        for other, previous in nodes.items():
+            if other != key and previous["status"] == "closed" and question_words(previous["question"]) == words:
+                raise ValueError(f"Проверьте ответ на {other}. Уточните только новое условие.")
+        start_question(graph, key, change)
+    elif op == "withdraw":
+        if graph["pending"] != key:
+            raise ValueError("Снять можно только вопрос, который ожидает ответа.")
+        role = required(change, "owner")
+        if not ROLE.fullmatch(role):
+            raise ValueError("Укажите, кто должен переработать вопрос.")
+        node.update(status="deferred", owner=role, feedback=required(change, "feedback"),
+                    reason=required(change, "reason"), when=required(change, "when"))
+        graph["pending"] = None
+        graph["withdrawn"] = graph.get("withdrawn", 0) + 1
+        invalidate(graph, key)
+    elif op == "answer":
+        if graph["pending"] == key:
+            if required(change, "source") != "customer":
+                raise ValueError("Ожидается ответ заказчика.")
+            graph["pending"] = None
+            graph["rounds"] += 1
+        elif node["owner"] == "customer" and required(change, "source") != "customer":
+            raise ValueError("Решение заказчика требует его ответа.")
+        answer = required(change, "answer")
+        result = required(change, "result")
+        if node.get("result") != result:
+            invalidate(graph, key)
+        node.update(answer=answer, result=result, source=required(change, "source"), status="closed")
+        node.pop("review", None)
+    elif op == "link":
+        parent = required(change, "parent")
+        if parent not in nodes or parent == key or parent in node["depends"]:
+            raise ValueError("Проверьте направление или повтор связи.")
+        node["depends"].append(parent)
+        invalidate(graph, key, parent=parent)
+    elif op in ("delegate", "defer", "reopen"):
+        if graph["pending"] == key:
+            raise ValueError("Сначала запишите полученный ответ.")
+        if op == "delegate":
+            role = required(change, "owner")
+            if not ROLE.fullmatch(role):
+                raise ValueError("Укажите профиль специалиста.")
+            node["owner"] = role
+        node["reason"] = required(change, "reason")
+        node["when"] = required(change, "when")
+        node["status"] = {"delegate": "delegated", "defer": "deferred", "reopen": "open"}[op]
+        invalidate(graph, key)
+    else:
+        raise ValueError(f"Неизвестная операция {op}.")
+
+
+def assess(graph, rules):
+    areas = {k: v for fields in rules.values() for k, v in fields.items()}
+    missing = dict(areas)
+    blockers = []
+    for k, node in graph["nodes"].items():
+        if node["status"] == "closed":
+            for area in node["areas"]:
+                missing.pop(area, None)
+        elif node["status"] == "deferred":
+            # Отложенную работу разрешено передать дальше только с причиной и сроком.
+            for area in set(node["areas"]) - rules["core"].keys():
+                missing.pop(area, None)
+        else:
+            blockers.append(k)
+    return {"missing": missing, "blockers": blockers,
+            "ready_for_review": not (missing or blockers or graph["pending"] or graph.get("branch"))}
+
+
+def apply(graph, batch, rules):
+    changes = batch.get("changes")
+    if not isinstance(changes, list) or not changes:
+        raise ValueError("Нужен непустой список changes.")
+    asked = False
+    addition = None
+    for change in changes:
+        if not isinstance(change, dict) or asked:
+            raise ValueError("Операция ask или wrap должна завершать пакет.")
+        amend(graph, change, rules)
+        op = change["op"]
+        asked = op in ("ask", "wrap")
+        if op == "answer" and graph["nodes"][required(change, "id")].get("more"):
+            addition = required(change, "id")
+        elif addition and op == "open" and addition in change.get("depends", []):
+            addition = None
+    if addition:
+        raise ValueError(f"Добавьте через open вопрос или решение со ссылкой на {addition} в depends.")
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=False)
+
+
+def diagram(state):
+    """Вывести связи решений для документа или сверки с аналитиком."""
+    labels = {"open": "открыт", "closed": "закрыт", "delegated": "передан", "deferred": "отложен"}
+    lines = ["flowchart TD"]
+    for key, node in state["nodes"].items():
+        label = html.escape(" ".join(node["decision"].split()))
+        status = labels[node["status"]]
+        lines.append(f'    n_{key}["{key} · {label} ({status})"]')
+    for key, node in state["nodes"].items():
+        for parent in node["depends"]:
+            lines.append(f'    n_{parent} --> n_{key}')
+    return "\n".join(lines)
+
+
+def run(db, batch=None, history=False):
+    with db:
+        db.execute("CREATE TABLE IF NOT EXISTS revisions (version INTEGER PRIMARY KEY, method TEXT, changes TEXT, graph TEXT)")
+        if history:
+            return [{**json.loads(c), "version": v, "method": m}
+                    for v, m, c in db.execute("SELECT version,method,changes FROM revisions ORDER BY version")]
+        if batch is not None:
+            db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT version, method, graph FROM revisions ORDER BY version DESC LIMIT 1").fetchone()
+        graph = json.loads(row[2]) if row else {"profiles": ["core"], "rounds": 0, "pending": None, "nodes": {}}
+        rules, edition, guidance = method(graph)
+        version, previous = row[:2] if row else (0, edition)
+        if batch is not None:
+            if not isinstance(batch, dict) or batch.get("version") != version:
+                raise ValueError("Версия изменилась. Прочитайте граф снова.")
+            if batch.get("method") != edition:
+                raise ValueError("Сверьте актуальную методику и её версию.")
+            if "approval" in batch:
+                if "changes" in batch or not assess(graph, rules)["ready_for_review"] or previous != edition:
+                    raise ValueError("Сначала устраните пробелы и представьте актуальную версию.")
+                graph["approval"] = {"version": version, "reply": required(batch, "approval")}
+            else:
+                graph.pop("approval", None)
+                previous_profiles = graph["profiles"].copy()
+                apply(graph, batch, rules)
+                if graph["profiles"] != previous_profiles:
+                    rules, edition, guidance = method(graph)
+            version += 1
+            db.execute("INSERT INTO revisions VALUES (?,?,?,?)", (version, edition, encode(batch), encode(graph)))
+            previous = edition
+        status = assess(graph, rules)
+        if previous != edition:
+            status.update(ready_for_review=False, method_changed=True)
+        turns = graph["rounds"] + graph.get("withdrawn", 0)
+        return dict(graph, **status, version=version, method=edition, guidance=guidance, turns=turns,
+                    checkpoint=bool(turns and turns % 12 == 0),
+                    approved=bool(graph.get("approval") and status["ready_for_review"]))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("task")
+    parser.add_argument("command", choices=["show", "record", "history", "diagram", "profiles"], nargs="?", default="show")
+    args = parser.parse_args()
+    task, _ = open_task(args.task)
+    if args.command == "profiles":
+        print(encode(profile_catalog()))
+        return
+    path = check_path(task / "interview.sqlite")
+    batch = json.load(sys.stdin) if args.command == "record" else None
+    db = sqlite3.connect(path)
+    try:
+        state = run(db, batch, args.command == "history")
+        print(diagram(state) if args.command == "diagram" else encode(state))
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, sqlite3.Error, KeyError) as error:
+        sys.exit(f"Ошибка интервью. {error}")

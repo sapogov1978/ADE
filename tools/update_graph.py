@@ -1,0 +1,96 @@
+"""Собрать граф ADE по содержимому индекса Git без локальных данных задач."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+
+OUTPUTS = ("graph.json", "graph.html", "GRAPH_REPORT.md", "manifest.json")
+SKILL = Path(".agents/skills/ade")
+
+
+def snapshot(root):
+    files = subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+    selected = []
+    for raw in filter(None, files):
+        path = Path(os.fsdecode(raw))
+        if (set(path.parts) & {".ade", ".rms-memory", "secrets"} or
+                path.name.startswith(".env") or ".sqlite" in path.name or
+                path.suffix in {".key", ".pem"} or path.is_relative_to("docs/review")):
+            sys.exit(f"Исключите локальные данные из индекса Git — {path}")
+        if path.is_relative_to("graphify-out"):
+            if path.parent != Path("graphify-out") or path.name not in (*OUTPUTS, "README.md"):
+                sys.exit(f"Исключите локальный файл Graphify из индекса Git — {path}")
+            continue
+        selected.append(raw)
+    subprocess.run(["git", "checkout-index", "--prefix", str(root) + "/", "--stdin", "-z"],
+                   input=b"\0".join(selected) + b"\0", check=True)
+
+
+def add_catalog(root):
+    """Добавить роли TOML и области интервью, которые отсутствуют в графе кода."""
+    path = root / "graphify-out/graph.json"
+    graph = json.loads(path.read_text(encoding="utf-8"))
+    functions = {(n["source_file"], n["label"]): n["id"] for n in graph["nodes"]}
+
+    def link(file, label, module, function):
+        source = str(SKILL / "scripts" / module)
+        parent = functions[source, function]
+        relative = str(file.relative_to(root))
+        node = "ade_catalog:" + relative
+        graph["nodes"].append(dict(id=node, label=label, source_file=relative,
+                                   file_type="document", source_location="L1"))
+        graph["links"].append(dict(source=parent, target=node, relation="reads",
+                                   source_file=source, confidence="EXTRACTED",
+                                   confidence_score=1.0, weight=1.0))
+
+    for file in sorted((root / "roles").rglob("*.toml")):
+        role = tomllib.loads(file.read_text(encoding="utf-8"))
+        link(file, role["name"], "ade.py", "add_roles()")
+    refs = root / SKILL / "references"
+    link(refs / "coverage.json", "core", "interview.py", "method()")
+    for file in sorted((refs / "profiles").glob("*.json")):
+        profile = json.loads(file.read_text(encoding="utf-8"))
+        link(file, f"{file.stem} — {profile['use']}", "interview.py", "read_profile()")
+    path.write_text(json.dumps(graph, ensure_ascii=False), encoding="utf-8")
+
+
+def build(root, test):
+    snapshot(root)
+    # Хук Git передаёт путь к индексу. Тестовые репозитории работают независимо.
+    local = subprocess.check_output(["git", "rev-parse", "--local-env-vars"], text=True).splitlines()
+    env = {k: v for k, v in os.environ.items() if k not in local and k != "ADE_HOME"}
+
+    def run(*args):
+        subprocess.run(args, cwd=root, env=env, check=True)
+
+    if test:
+        run(sys.executable, "-m", "unittest", "discover", "-s", "tests")
+    run("graphify", "extract", ".", "--code-only")
+    run("graphify", "update", ".")
+    add_catalog(root)
+    run("graphify", "cluster-only", ".")
+    target = Path("graphify-out")
+    target.mkdir(exist_ok=True)
+    for name in OUTPUTS:
+        data = (root / target / name).read_bytes()
+        if os.fsencode(root.parent) in data or os.fsencode(Path.home()) in data:
+            sys.exit(f"Graphify включил локальный путь в {name}.")
+        if target.is_symlink() or (target / name).is_symlink():
+            sys.exit("Проверьте символические ссылки в graphify-out.")
+        (target / name).write_bytes(data)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--test", action="store_true", help="Проверить код перед сборкой.")
+    args = parser.parse_args()
+    if subprocess.check_output(["graphify", "--version"], text=True).strip() != "graphify 0.9.96":
+        sys.exit("Для графа ADE установите graphifyy==0.9.96.")
+    with tempfile.TemporaryDirectory() as tmp:
+        build(Path(tmp).resolve() / "ADE", args.test)

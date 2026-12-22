@@ -7,7 +7,10 @@ import sys
 
 SOURCE = Path(__file__).resolve().parent
 SKILL = Path(".agents/skills/ade")
-FILES = ("SKILL.md", "agents/openai.yaml", "scripts/ade.py", "assets/task.md")
+FILES = (
+    "SKILL.md", "agents/openai.yaml", "scripts/ade.py", "scripts/interview.py",
+    "assets/task.md", "references/coverage.json", "references/interview.md",
+)
 
 
 def install(project):

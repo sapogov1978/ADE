@@ -1,6 +1,7 @@
 """Локальная карточка задачи и выбор профилей из Git."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -46,15 +47,14 @@ def revision(repo):
     return git(repo, "rev-parse", "--verify", "HEAD^{commit}").strip()
 
 
-def profile(repo, name, blob):
-    raw = git(repo, "cat-file", "blob", blob)
+def describe(name, raw):
     data = tomllib.loads(raw)
     if data.get("name") != name:
         raise ValueError(f"Имя роли должно совпадать с именем файла — {name}")
     for key in ("description", "developer_instructions"):
         if not isinstance(data.get(key), str) or not data[key].strip():
             raise ValueError(f"Заполните поле {key} для {name}.")
-    return raw, data["description"]
+    return data["description"]
 
 
 def index(repo, rev):
@@ -76,13 +76,38 @@ def index(repo, rev):
     return roles
 
 
-def catalog(repo, rev):
-    return {name: profile(repo, name, blob)[1] for name, blob in index(repo, rev).items()}
+def local_profiles(repo):
+    """Снимок для испытания ролей до коммита. Не меняет индекс Git."""
+    result = {}
+    for path in check_path(repo / "roles").rglob("*.toml"):
+        name = path.stem
+        if not ROLE.fullmatch(name) or name in result:
+            raise ValueError(f"Недопустимое или повторное имя роли — {path}")
+        result[name] = check_path(path).read_text(encoding="utf-8")
+    if not result:
+        raise ValueError("В каталоге нет профилей.")
+    return result
 
 
-def new_task(repo):
-    rev = revision(repo)
-    roles = catalog(repo, rev)
+def role_sources(repo, rev, task):
+    if rev == "local":
+        snapshot = check_path(task / "local-catalog.json")
+        return json.loads(snapshot.read_text(encoding="utf-8"))
+    return index(repo, rev)
+
+
+def read_profile(repo, rev, value):
+    return value if rev == "local" else git(repo, "cat-file", "blob", value)
+
+
+def catalog(repo, rev, entries):
+    return {name: describe(name, read_profile(repo, rev, value)) for name, value in entries.items()}
+
+
+def new_task(repo, local=False):
+    rev = "local" if local else revision(repo)
+    entries = local_profiles(repo) if local else index(repo, rev)
+    roles = catalog(repo, rev, entries)
     template = (SKILL / "assets/task.md").read_text(encoding="utf-8")
     tasks = check_path(STATE / "tasks")
     tasks.mkdir(parents=True, exist_ok=True)
@@ -96,6 +121,8 @@ def new_task(repo):
         except FileExistsError:
             continue
     (task / "roles").mkdir()
+    if local:
+        (task / "local-catalog.json").write_text(json.dumps(entries, ensure_ascii=False), encoding="utf-8")
     (task / "revision").write_text(rev + "\n", encoding="utf-8")
     (task / "task.md").write_text(template.replace("ADE-NNN", task.name), encoding="utf-8")
     print((task / "task.md").relative_to(PROJECT))
@@ -107,7 +134,7 @@ def open_task(task_id):
         raise ValueError(f"Недопустимый номер задачи — {task_id}")
     task = check_path(check_path(STATE / "tasks") / task_id)
     rev = check_path(task / "revision").read_text(encoding="utf-8").strip()
-    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", rev):
+    if rev != "local" and not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", rev):
         raise ValueError("Неверная версия каталога в карточке задачи.")
     check_path(task / "roles")
     check_path(task / "task.md")
@@ -115,12 +142,13 @@ def open_task(task_id):
 
 
 def add_roles(repo, task, rev, names):
-    roles = index(repo, rev)
+    roles = role_sources(repo, rev, task)
     pending = {}
     for name in names:
-        if name not in roles:
+        if not ROLE.fullmatch(name) or name not in roles:
             raise ValueError(f"В этой версии каталога нет роли {name}.")
-        raw, _ = profile(repo, name, roles[name])
+        raw = read_profile(repo, rev, roles[name])
+        describe(name, raw)
         path = check_path(task / "roles" / f"{name}.toml")
         if path.exists() and path.read_text(encoding="utf-8") != raw:
             raise ValueError(f"Локальный профиль изменён. Сохранён исходный файл {path}.")
@@ -135,7 +163,8 @@ def add_roles(repo, task, rev, names):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("new", help="Создать задачу и показать роли")
+    new = commands.add_parser("new", help="Создать задачу и показать роли")
+    new.add_argument("--local-roles", action="store_true", help="Испытать локальные профили до коммита")
     commands.add_parser("list", help="Показать роли").add_argument("task", nargs="?")
     add = commands.add_parser("add", help="Подключить роли к задаче")
     add.add_argument("task")
@@ -143,8 +172,9 @@ def main():
     args = parser.parse_args()
     repo = source()
     if args.command == "new":
-        rev, roles = new_task(repo)
+        rev, roles = new_task(repo, args.local_roles)
     else:
+        task = None
         if args.task:
             task, rev = open_task(args.task)
             if args.command == "add":
@@ -152,7 +182,7 @@ def main():
                 return
         else:
             rev = revision(repo)
-        roles = catalog(repo, rev)
+        roles = catalog(repo, rev, role_sources(repo, rev, task))
     print(f"Версия ADE — {rev}")
     for name, description in roles.items():
         print(f"{name} — {description}")

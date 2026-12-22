@@ -1,0 +1,12 @@
+.ade/
+.rms-memory/
+graphify-out/
+docs/review/
+secrets/
+.env
+.env.*
+.venv/
+__pycache__/
+*.pem
+*.key
+*.sqlite*

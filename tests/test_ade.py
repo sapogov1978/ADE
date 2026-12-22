@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import shutil
@@ -27,9 +28,9 @@ class TestADE(unittest.TestCase):
         self.commit()
         self.call("git", "-C", self.project, "init", "-q")
 
-    def call(self, *args, fail=False):
+    def call(self, *args, fail=False, stdin=None):
         env = {k: v for k, v in os.environ.items() if k != "ADE_HOME" and not k.startswith("GIT_")}
-        result = subprocess.run(args, capture_output=True, text=True, env=env, cwd=self.project)
+        result = subprocess.run(args, input=stdin, capture_output=True, text=True, env=env, cwd=self.project)
         if fail:
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("Traceback", result.stderr)
@@ -88,6 +89,50 @@ class TestADE(unittest.TestCase):
         self.assertIn("ade_example", self.ade("new"))
         self.ade("add", "ADE-002", "ade_example")
         self.assertEqual((self.first.parent / "ADE-002/roles/ade_example.toml").read_bytes(), new.read_bytes())
+
+    def test_local_role_trial_and_installed_interview(self):
+        self.install()
+        analyst = self.repo / "roles/product/ade_business_analyst.toml"
+        analyst.write_text(analyst.read_text() + "\n# Проверяем локальный профиль.\n")
+        snapshot = analyst.read_bytes()
+        self.ade("new", "--local-roles")
+        analyst.write_text(analyst.read_text() + "\n# Вторая редакция.\n")
+        self.ade("add", "ADE-001", analyst.stem)
+        self.assertEqual((self.first / "roles" / analyst.name).read_bytes(), snapshot)
+        script = self.runner.with_name("interview.py")
+        cmd = [sys.executable, script, "ADE-001"]
+        state = json.loads(self.call(*cmd))
+        data = dict(method=state["method"], version=0, changes=[{"op": "profile", "name": "game"}])
+        self.call(*cmd, "record", stdin=json.dumps(data))
+        self.assertIn("control", json.loads(self.call(*cmd))["missing"])
+        guide = self.repo / SKILL / "references/interview.md"
+        guide.write_text(guide.read_text() + "\nИзменение методики.\n")
+        self.assertTrue(json.loads(self.call(*cmd))["method_changed"])
+        self.assertNotIn("interview.sqlite", self.call("git", "status", "--porcelain", "-uall"))
+        self.ade("new")
+        self.assertEqual(json.loads(self.call(sys.executable, script, "ADE-002"))["version"], 0)
+
+    def test_extend_profile_catalog_after_install(self):
+        self.install()
+        self.ade("new")
+        cmd = [sys.executable, self.runner.with_name("interview.py"), "ADE-001"]
+        profiles = self.repo / SKILL / "references/profiles"
+        custom = profiles / "museum.json"
+        profile = {"use": "Передача экспонатов", "guidance": "Проверьте акт передачи.",
+                   "areas": {"custody": "Кто отвечает за сохранность экспоната"}}
+        custom.write_text(json.dumps(profile))
+        self.assertEqual(json.loads(self.call(*cmd, "profiles"))["museum"], profile["use"])
+        state = json.loads(self.call(*cmd))
+        self.assertNotIn("custody", state["missing"])
+        batch = dict(version=0, method=state["method"], changes=[dict(op="profile", name="museum")])
+        active = json.loads(self.call(*cmd, "record", stdin=json.dumps(batch)))
+        self.assertIn("custody", active["missing"])
+        self.assertEqual(active["guidance"], {"museum": profile["guidance"]})
+        game = profiles / "game.json"
+        game.write_text(json.dumps(dict(json.loads(game.read_text()), guidance="Проверьте правила.")))
+        self.assertEqual(json.loads(self.call(*cmd)), active)
+        custom.write_text(json.dumps(dict(profile, guidance="Проверьте дату передачи.")))
+        self.assertTrue(json.loads(self.call(*cmd))["method_changed"])
 
     def test_conflicts_and_invalid_input(self):
         self.install()

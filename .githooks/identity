@@ -1,0 +1,12 @@
+ade_name=sapogov1978
+ade_email=60944481+sapogov1978@users.noreply.github.com
+ade_ident="$ade_name <$ade_email>"
+ade_origin=https://github.com/sapogov1978/ADE.git
+
+check_origin() {
+    if [ "$(git remote get-url --all origin)" != "$ade_origin" ] ||
+       [ "$(git remote get-url --push --all origin)" != "$ade_origin" ]; then
+        echo "ADE требует один адрес origin — $ade_origin" >&2
+        exit 1
+    fi
+}
