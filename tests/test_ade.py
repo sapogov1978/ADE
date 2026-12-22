@@ -77,7 +77,7 @@ class TestADE(unittest.TestCase):
         self.ade("new")
         original = (self.first / "revision").read_text()
         folder = self.project / ".ade/extensions"
-        examples = self.project / SKILL / "assets/examples"
+        examples = ROOT / "examples"
         for name in ("ade_logistics.agent", "order_pickup.expertise"):
             shutil.copyfile(examples / name, folder / name)
         (self.repo / "roles/new").mkdir()
@@ -116,7 +116,33 @@ class TestADE(unittest.TestCase):
         self.ade("add", "ADE-002", "ade_example")
         self.assertEqual((self.first.parent / "ADE-002/roles/ade_example.toml").read_bytes(), new.read_bytes())
 
+    def add_development_team(self):
+        shutil.copytree(ROOT / "teams", self.repo / "teams", ignore=shutil.ignore_patterns("__pycache__"))
+        self.commit()
+
+    def test_git_team_is_selected_by_configuration_and_frozen_for_open_tasks(self):
+        self.add_development_team()
+        self.install()
+        self.assertIn("development", self.ade("list"))
+        self.ade("new")
+        before = self.ade("context", "ADE-001")
+        self.assertIn("Основной чат — ade_project_manager", before)
+        self.assertEqual({p.stem for p in (self.first / "roles").iterdir()},
+                         {"ade_business_analyst", "ade_project_manager"})
+        guide = self.repo / "teams/development/methods/interview/interview.md"
+        guide.write_text("Обновлённая методика")
+        self.commit()
+        self.ade("new")
+        self.assertEqual(self.ade("context", "ADE-001"), before)
+        path = "team/methods/interview/interview.md"
+        self.assertNotEqual((self.first / path).read_text(), guide.read_text())
+        self.assertEqual((self.first.parent / "ADE-002" / path).read_text(), guide.read_text())
+        self.ade("use", "--none")
+        self.ade("new")
+        self.assertFalse((self.first.parent / "ADE-003/team").exists())
+
     def test_local_role_trial_and_installed_interview(self):
+        self.add_development_team()
         self.install()
         analyst = self.repo / "roles/product/ade_business_analyst.toml"
         analyst.write_text(analyst.read_text() + "\n# Проверяем локальный профиль.\n")
@@ -125,24 +151,32 @@ class TestADE(unittest.TestCase):
         analyst.write_text(analyst.read_text() + "\n# Вторая редакция.\n")
         self.ade("add", "ADE-001", analyst.stem)
         self.assertEqual((self.first / "roles" / analyst.name).read_bytes(), snapshot)
-        script = self.runner.with_name("interview.py")
-        cmd = [sys.executable, script, "ADE-001"]
+        script = self.first / "team/tools/interview.py"
+        cmd = [sys.executable, script]
         state = json.loads(self.call(*cmd))
         data = dict(method=state["method"], version=0, changes=[{"op": "profile", "name": "game"}])
         self.call(*cmd, "record", stdin=json.dumps(data))
         self.assertIn("control", json.loads(self.call(*cmd))["missing"])
-        guide = self.repo / SKILL / "references/interview.md"
+        method = self.first / "team/methods/interview/requirements_interview.expertise"
+        old = method.read_text()
+        method.write_text(old.replace("Начните с интервью", "НОВАЯ МЕТОДИКА"))
+        self.assertTrue(json.loads(self.call(*cmd))["method_changed"])
+        self.assertIn("НОВАЯ МЕТОДИКА", self.ade("brief", "ADE-001", analyst.stem))
+        method.write_text(old)
+        self.assertNotIn("method_changed", json.loads(self.call(*cmd)))
+        guide = self.first / "team/methods/interview/interview.md"
         guide.write_text(guide.read_text() + "\nИзменение методики.\n")
         self.assertTrue(json.loads(self.call(*cmd))["method_changed"])
         self.assertNotIn("interview.sqlite", self.call("git", "status", "--porcelain", "-uall"))
         self.ade("new")
-        self.assertEqual(json.loads(self.call(sys.executable, script, "ADE-002"))["version"], 0)
+        self.assertEqual(json.loads(self.call(sys.executable, self.first.parent / "ADE-002/team/tools/interview.py"))["version"], 0)
 
     def test_extend_profile_catalog_after_install(self):
+        self.add_development_team()
         self.install()
         self.ade("new")
-        cmd = [sys.executable, self.runner.with_name("interview.py"), "ADE-001"]
-        profiles = self.repo / SKILL / "references/profiles"
+        cmd = [sys.executable, self.first / "team/tools/interview.py"]
+        profiles = self.first / "team/methods/interview/profiles"
         custom = profiles / "museum.json"
         profile = {"use": "Передача экспонатов", "guidance": "Проверьте акт передачи.",
                    "areas": {"custody": "Кто отвечает за сохранность экспоната"}}

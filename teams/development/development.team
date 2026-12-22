@@ -1,0 +1,9 @@
+name = "development"
+version = "0.1.0"
+description = "Разработка продукта от интервью до приёмки."
+entry = "ade_project_manager"
+members = ["ade_business_analyst"]
+workflow = "development"
+
+[expertise]
+ade_business_analyst = ["requirements_interview"]

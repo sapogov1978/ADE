@@ -13,21 +13,51 @@ import install
 
 sys.path.insert(0, str(ROOT / install.SKILL / "scripts"))
 import ade
+import teams
+
+
+def archive(path, contents):
+    with ZipFile(path, "w") as bundle:
+        for filename, data in sorted(contents.items()):
+            item = ZipInfo(filename)
+            item.external_attr = 0o100644 << 16
+            bundle.writestr(item, data, compress_type=ZIP_DEFLATED)
+    print(path)
 
 
 def build_core(output):
     name = f"ade-core-{ade.CORE_VERSION}"
-    files = install.payload(core=True)
-    ade.describe(ade.ANALYST, files[install.ANALYST_FILE].read_text(encoding="utf-8"))
-    contents = {install.SKILL / key: source for key, source in files.items()}
-    contents[Path("install.py")] = ROOT / "install.py"
-    contents[Path("README.md")] = ROOT / "docs/core.md"
-    path = output / (name + ".zip")
-    with ZipFile(path, "w") as archive:
-        for key, source in sorted(contents.items()):
-            item = ZipInfo(f"{name}/{key.as_posix()}")
-            item.external_attr = 0o100644 << 16
-            archive.writestr(item, source.read_bytes(), compress_type=ZIP_DEFLATED)
+    contents = {f"{name}/{install.SKILL.as_posix()}/{key}": source.read_bytes()
+                for key, source in install.payload().items()}
+    contents[f"{name}/install.py"] = (ROOT / "install.py").read_bytes()
+    contents[f"{name}/README.md"] = (ROOT / "docs/core.md").read_bytes()
+    contents[f"{name}/CORE"] = (ade.CORE_VERSION + "\n").encode()
+    archive(output / (name + ".zip"), contents)
+
+
+def build_team(output, name):
+    if not ade.TOPIC.fullmatch(name):
+        raise ValueError("Проверьте имя команды.")
+    team = teams.from_folder(ROOT / "teams" / name, name)
+    roles = ade.local_profiles(ROOT)
+    topics = {key: ("local", ade.parse_expertise(key, raw))
+              for key, raw in ade.local_profiles(ROOT, "expertise").items()}
+    ade.validate_team(team, roles, topics)
+    for role in team.participants:
+        ade.describe(role, roles[role])
+    path = output / f"ade-team-{name}-{team.config['version']}.zip"
+    if path.exists() and teams.from_archive(path).files != team.files:
+        raise ValueError("Пакет команды изменился. Увеличьте версию.")
+    archive(path, {key: value.encode("utf-8") for key, value in team.files.items()})
+
+
+def build_agent(output, name):
+    roles = ade.local_profiles(ROOT)
+    if name not in roles:
+        raise ValueError(f"Не найдена роль {name}.")
+    ade.describe(name, roles[name])
+    path = output / (name + ".agent")
+    path.write_text(roles[name], encoding="utf-8")
     print(path)
 
 
@@ -35,7 +65,6 @@ def build_catalog(output, version, kind):
     ade.version_key(version)
     entries = ade.local_profiles(ROOT, kind)
     if kind == "roles":
-        entries.pop(ade.ANALYST, None)
         for name, value in entries.items():
             ade.describe(name, value)
     else:
@@ -59,17 +88,23 @@ def build_catalog(output, version, kind):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core", action="store_true", help="Собрать архив Core")
+    parser.add_argument("--team", action="append", default=[], help="Собрать команду и её сценарий")
+    parser.add_argument("--agent", action="append", default=[], help="Сохранить роль как файл .agent")
     parser.add_argument("--roles", metavar="X.Y.Z", help="Собрать каталог указанной версии")
     parser.add_argument("--expertise", metavar="X.Y.Z", help="Собрать каталог экспертиз")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
-    if not args.core and not args.roles and not args.expertise:
-        parser.error("Укажите --core, --roles X.Y.Z или --expertise X.Y.Z.")
+    if not any((args.core, args.roles, args.expertise, args.team, args.agent)):
+        parser.error("Укажите --core, --roles, --expertise, --agent или --team.")
     try:
         args.output.mkdir(parents=True, exist_ok=True)
         for kind in ade.PACKS:
             if version := getattr(args, kind):
                 build_catalog(args.output, version, kind)
+        for name in args.agent:
+            build_agent(args.output, name)
+        for name in args.team:
+            build_team(args.output, name)
         if args.core:
             build_core(args.output)
     except (OSError, ValueError) as exc:

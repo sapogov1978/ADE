@@ -8,23 +8,13 @@ import sys
 SOURCE = Path(__file__).resolve().parent
 SKILL = Path(".agents/skills/ade")
 FILES = (
-    "SKILL.md", "agents/openai.yaml", "scripts/ade.py", "scripts/interview.py",
-    "assets/task.md", "references/coverage.json", "references/interview.md",
-    "references/extensions.md", "assets/examples/ade_logistics.agent",
-    "assets/examples/order_pickup.expertise",
+    "SKILL.md", "agents/openai.yaml", "scripts/ade.py", "scripts/teams.py",
+    "assets/task.md", "references/extensions.md",
 )
-ANALYST_FILE = "assets/ade_business_analyst.toml"
 
 
-def payload(core):
-    skill = SOURCE / SKILL
-    files = {name: skill / name for name in FILES}
-    if core:
-        files[ANALYST_FILE] = skill / ANALYST_FILE
-        if not files[ANALYST_FILE].exists():
-            files[ANALYST_FILE] = SOURCE / "roles/product/ade_business_analyst.toml"
-        for path in sorted((skill / "references/profiles").glob("*.json")):
-            files[str(path.relative_to(skill))] = path
+def payload():
+    files = {name: SOURCE / SKILL / name for name in FILES}
     for path in files.values():
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"Проверьте исходный файл ADE — {path}")
@@ -39,8 +29,8 @@ def install(project, core=False):
     if project == SOURCE:
         print("Базовый комплект уже входит в репозиторий ADE.")
         return
-    core = core or (SOURCE / SKILL / ANALYST_FILE).exists()
-    files = payload(core)
+    core = core or (SOURCE / "CORE").is_file()
+    files = payload()
     extensions = state / "extensions"
     for item in (target.parent.parent, target.parent, target, state, state / "source", state / "core", extensions):
         if item.is_symlink():
@@ -48,7 +38,7 @@ def install(project, core=False):
     if extensions.exists() and not extensions.is_dir():
         raise ValueError(f"Ожидался каталог — {extensions}")
     if target.exists():
-        if (target / ANALYST_FILE).exists() != core:
+        if (target / "core").is_symlink() or (target / "core").is_file() != core:
             raise ValueError("В проекте уже установлен другой вариант ADE. Его файлы сохранены.")
         for name, original in files.items():
             file = target / name
@@ -68,12 +58,14 @@ def install(project, core=False):
     extensions.mkdir(exist_ok=True)
     if not target.exists():
         target.mkdir(parents=True)
+        if core:
+            (target / "core").write_text("standalone\n", encoding="utf-8")
         for name, original in files.items():
             (target / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(original, target / name)
     print(f"Базовый комплект ADE — {target}")
     if core:
-        print("ADE Core готов. Откройте проект в Codex и выберите ADE.")
+        print("ADE Core готов. Для подключения команды см. .agents/skills/ade/references/extensions.md.")
     else:
         print(f"Источник ролей — {SOURCE}")
 

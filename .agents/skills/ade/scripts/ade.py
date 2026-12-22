@@ -11,25 +11,17 @@ import sys
 import tempfile
 import tomllib
 
+import teams
+from teams import ROLE, NAME as TOPIC, VERSION, checked as check_path
+
 SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".ade"
-ROLE = re.compile(r"ade_[a-z][a-z0-9_]*")
 TASK = re.compile(r"ADE-[0-9]{3,}")
-CORE_VERSION = "0.3.0"
-ANALYST = "ade_business_analyst"
-CORE_ROLE = SKILL / "assets" / f"{ANALYST}.toml"
-TOPIC = re.compile(r"[a-z][a-z0-9_]*")
+CORE_VERSION = "0.4.0"
 PACKS = {"roles": ("ade-roles/1", "catalogs", ROLE),
          "expertise": ("ade-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
-VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
-
-
-def check_path(path):
-    if path.is_symlink():
-        raise ValueError(f"Символьная ссылка вместо файла или каталога ADE — {path}")
-    return path
 
 
 def source():
@@ -81,7 +73,7 @@ def describe(name, raw):
 
 
 def standalone():
-    return check_path(CORE_ROLE).is_file()
+    return check_path(SKILL / "core").is_file()
 
 
 def version_key(value):
@@ -190,7 +182,7 @@ def read_pack(path, kind):
     if not isinstance(entries, dict) or not entries:
         raise ValueError("В пакете нет профилей.")
     for name, raw in entries.items():
-        if name == ANALYST or not pattern.fullmatch(name) or not isinstance(raw, str):
+        if not pattern.fullmatch(name) or not isinstance(raw, str):
             raise ValueError(f"Недопустимый профиль в пакете — {name}.")
         if kind == "roles":
             describe(name, raw)
@@ -250,8 +242,6 @@ def index(repo, rev, kind="roles"):
         if not PACKS[kind][2].fullmatch(name) or name in profiles:
             raise ValueError(f"Недопустимое или повторное имя профиля — {path}")
         profiles[name] = blob
-    if not profiles and kind == "roles":
-        raise ValueError("В версии каталога нет профилей.")
     return profiles
 
 
@@ -263,8 +253,6 @@ def local_profiles(repo, kind="roles"):
         if not PACKS[kind][2].fullmatch(name) or name in result:
             raise ValueError(f"Недопустимое или повторное имя профиля — {path}")
         result[name] = check_path(path).read_text(encoding="utf-8")
-    if not result and kind == "roles":
-        raise ValueError("В каталоге нет профилей.")
     return result
 
 
@@ -272,7 +260,7 @@ def role_sources(repo, rev, task):
     if rev == "core" or rev.startswith("roles-"):
         if not standalone():
             raise ValueError("Для этой задачи требуется ADE Core.")
-        roles = {ANALYST: CORE_ROLE.read_text(encoding="utf-8")}
+        roles = {}
         if rev != "core":
             for version in rev.removeprefix("roles-").split("+"):
                 for name, raw in installed_entries("roles", version).items():
@@ -314,7 +302,7 @@ def topic_catalog(repo, rev, task=None, *, versions=None):
             for key, raw in entries.items()}
 
 
-def new_task(repo, local=False):
+def new_task(repo, local=False, selection=None):
     if local and standalone():
         raise ValueError("Испытания --local-roles доступны в режиме Git.")
     rev = "local" if local else revision(repo)
@@ -328,7 +316,14 @@ def new_task(repo, local=False):
         topics = topic_catalog(repo, rev, versions=version)
     extra = project_extensions()
     roles, topics = include_extensions(roles, topics, extra)
-    template = (SKILL / "assets/task.md").read_text(encoding="utf-8")
+    choices, active = team_catalog(repo, rev)
+    team = resolve_team(choices, active if selection is None else selection, roles, topics)
+    if team:
+        topics.update(extension_catalog("expertise", team_methods(team)))
+    if team and "template" in team.workflow:
+        template = team.files[team.workflow["template"]]
+    else:
+        template = (SKILL / "assets/task.md").read_text(encoding="utf-8")
     tasks = check_path(STATE / "tasks")
     tasks.mkdir(parents=True, exist_ok=True)
     number = max((int(p.name[4:]) for p in tasks.iterdir() if TASK.fullmatch(p.name)), default=0)
@@ -350,8 +345,14 @@ def new_task(repo, local=False):
         (task / "expertise-revision").write_text(version + "\n", encoding="utf-8")
     (task / "revision").write_text(rev + "\n", encoding="utf-8")
     (task / "task.md").write_text(template.replace("ADE-NNN", task.name), encoding="utf-8")
+    if team:
+        team.save(task / "team")
+        add_roles(repo, task, rev, team.participants, quiet=True)
+        for role, names in team.config.get("expertise", {}).items():
+            if names:
+                assign(task, role, names)
     print((task / "task.md").relative_to(PROJECT))
-    return rev, roles, topics
+    return task, rev, roles, topics
 
 
 def open_task(task_id):
@@ -402,7 +403,10 @@ def extend_task(repo, task, rev):
         roles = next_roles | roles
         topics = next_topics | topics
     # Проверяем весь состав до записи версий и снимка задачи.
-    include_extensions(roles, topics, extra)
+    combined = include_extensions(roles, topics, extra)
+    team = teams.snapshot(task)
+    if team:
+        validate_team(team, *combined)
     for path, value in revisions.items():
         write_atomic(path, value + "\n")
     if extra != saved:
@@ -415,7 +419,7 @@ def extend_task(repo, task, rev):
         print("Новых ролей и экспертиз для этой задачи нет.")
 
 
-def add_roles(repo, task, rev, names):
+def add_roles(repo, task, rev, names, quiet=False):
     roles = role_sources(repo, rev, task)
     extra = project_extensions(task)
     check_conflicts("roles", roles, extra)
@@ -434,7 +438,14 @@ def add_roles(repo, task, rev, names):
         if not path.exists():
             with path.open("x", encoding="utf-8") as output:
                 output.write(raw)
-        print(path.relative_to(PROJECT))
+        if not quiet:
+            print(path.relative_to(PROJECT))
+
+
+def assign(task, role, names):
+    folder = check_path(task / "expertise")
+    folder.mkdir(exist_ok=True)
+    write_atomic(folder / f"{role}.json", json.dumps(names) + "\n")
 
 
 def agent_brief(repo, task, rev, role, names=()):
@@ -457,6 +468,11 @@ def agent_brief(repo, task, rev, role, names=()):
         extra = project_extensions(task)
         check_conflicts("expertise", topics, extra)
         topics.update(extension_catalog("expertise", extra))
+        team = teams.snapshot(task)
+        if team:
+            methods = team_methods(team)
+            check_conflicts("expertise", topics, methods)
+            topics.update(extension_catalog("expertise", methods))
     lines = [tomllib.loads(base)["developer_instructions"].strip()]
     for name in selected:
         if name not in topics:
@@ -466,60 +482,224 @@ def agent_brief(repo, task, rev, role, names=()):
             raise ValueError(f"Экспертиза {name} не предназначена для {role}.")
         lines.append(f"Экспертиза {name} ({version})\n" + topic["instructions"][role].strip())
     if names and selected != active:
-        folder.mkdir(exist_ok=True)
-        write_atomic(path, json.dumps(selected) + "\n")
+        assign(task, role, selected)
     print("\n\n".join(lines))
+
+
+def team_catalog(repo, rev):
+    """Получить источники команд без чтения инструкций и запуска инструментов."""
+    choices = {}
+    default = ""
+
+    def register(name, reader):
+        if not TOPIC.fullmatch(name) or name in choices:
+            raise ValueError(f"Недопустимое или повторное имя команды — {name}")
+        choices[name] = reader
+
+    def local(folder):
+        for path in sorted(check_path(folder).glob("*/*.team")):
+            if path.parent.name != path.stem:
+                raise ValueError(f"Имя каталога команды расходится с именем файла — {path}")
+            register(path.stem, lambda p=path: teams.from_folder(p.parent, p.stem))
+
+    if rev == "local":
+        folder = check_path(repo / "teams")
+        local(folder)
+        if check_path(folder / "default").is_file():
+            default = teams.read_file(folder, "default").strip()
+    elif not standalone():
+        entries = git(repo, "ls-tree", "-rz", rev, "teams/").split("\0")
+        blobs = {}
+        for entry in filter(None, entries):
+            metadata, path = entry.split("\t", 1)
+            mode, kind, blob = metadata.split()
+            if kind != "blob" or mode not in ("100644", "100755"):
+                raise ValueError(f"Ожидался обычный файл — {path}")
+            blobs[path] = blob
+
+        def read(path):
+            if path not in blobs:
+                raise ValueError(f"Нет файла в версии команды — {path}")
+            return git(repo, "cat-file", "blob", blobs[path])
+
+        if "teams/default" in blobs:
+            default = read("teams/default").strip()
+        for path in map(Path, blobs):
+            if path.suffix == ".team" and len(path.parts) == 3:
+                if path.stem != path.parent.name:
+                    raise ValueError(f"Проверьте имя команды — {path}")
+                register(path.stem, lambda p=path: teams.load(
+                    p.stem, lambda key: read((p.parent / key).as_posix())))
+
+    local(STATE / "teams")
+    folder = check_path(STATE / "extensions")
+    for path in sorted(folder.glob("*.team")):
+        register(path.stem, lambda p=path: teams.from_folder(p.parent, p.stem))
+    active = check_path(STATE / "active-team")
+    if active.is_file():
+        default = active.read_text(encoding="utf-8").strip()
+    return choices, default
+
+
+def team_methods(team):
+    extra = {"roles": {}, "expertise": {}}
+    for path in team.workflow.get("methods", []):
+        if path.endswith(".expertise"):
+            name = Path(path).stem
+            if name in extra["expertise"]:
+                raise ValueError(f"Повтор экспертизы в сценарии — {name}.")
+            extra["expertise"][name] = team.files[path]
+    return extra
+
+
+def validate_team(team, roles, topics):
+    team.validate(*include_extensions(roles, topics, team_methods(team)))
+
+
+def resolve_team(choices, name, roles, topics):
+    if not name:
+        return None
+    if name not in choices:
+        raise ValueError(f"Нет команды {name}. Выберите доступную команду или выполните use --none.")
+    team = choices[name]()
+    validate_team(team, roles, topics)
+    return team
+
+
+def current_catalog(repo, rev, task=None):
+    roles = catalog(repo, rev, role_sources(repo, rev, task))
+    version = latest_version("expertise") if standalone() and task is None else None
+    topics = topic_catalog(repo, rev, task, versions=version)
+    roles, topics = include_extensions(roles, topics, project_extensions(task))
+    team = teams.snapshot(task) if task else None
+    if team:
+        return include_extensions(roles, topics, team_methods(team))
+    return roles, topics
+
+
+def install_team(repo, archive):
+    team = teams.from_archive(archive)
+    name = team.config["name"]
+    rev = revision(repo)
+    choices, _ = team_catalog(repo, rev)
+    if name in choices:
+        if choices[name]().files == team.files:
+            print(f"Команда {name} уже доступна.")
+            return
+        raise ValueError(f"Имя команды занято — {name}. Существующие файлы сохранены.")
+    validate_team(team, *current_catalog(repo, rev))
+    folder = check_path(STATE / "teams")
+    folder.mkdir(exist_ok=True)
+    dest = check_path(folder / name)
+    if dest.exists():
+        raise ValueError(f"Каталог занят — {dest}")
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        staged = Path(tmp) / "data"
+        team.save(staged)
+        staged.rename(dest)
+    print(f"Установлена команда {name}. Для выбора выполните use {name}.")
+
+
+def show_context(repo, task, rev):
+    team = teams.snapshot(task)
+    print(f"Карточка — {(task / 'task.md').relative_to(PROJECT)}")
+    if check_path(task / "result.md").is_file():
+        print(f"Результат — {(task / 'result.md').relative_to(PROJECT)}")
+    if not team:
+        print("Команда не назначена.")
+        return
+    cfg = team.config
+    print(f"Команда {cfg['name']} {cfg['version']} · Сценарий {cfg['workflow']}")
+    print("Основной чат — " + cfg["entry"])
+    agent_brief(repo, task, rev, cfg["entry"])
+    for key in ("methods", "tools"):
+        for path in team.workflow.get(key, []):
+            print((task / "team" / path).relative_to(PROJECT))
+    print(team.workflow["instructions"].strip())
+
+
+def record_result(task):
+    text = sys.stdin.read().strip()
+    if not text:
+        raise ValueError("Передайте результат через стандартный ввод.")
+    path = check_path(task / "result.md")
+    with path.open("x", encoding="utf-8") as output:
+        output.write(text + "\n")
+    print(path.relative_to(PROJECT))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    new = commands.add_parser("new", help="Создать задачу и показать роли")
-    new.add_argument("--local-roles", action="store_true", help="Испытать локальные профили до коммита")
-    commands.add_parser("list", help="Проверить и показать роли и экспертизы").add_argument("task", nargs="?")
-    update = commands.add_parser("install-roles", help="Добавить выпуск ролей в ADE Core")
-    update.add_argument("package", type=Path)
-    commands.add_parser("install-expertise", help="Добавить выпуск экспертиз в ADE Core").add_argument("package", type=Path)
-    for action, help_text in (("equip", "Назначить экспертизы"), ("brief", "Получить инструкции агента")):
+    new = commands.add_parser("new", help="Создать задачу по выбранному сценарию")
+    new.add_argument("--local-roles", action="store_true", help="Испытать файлы репозитория до коммита")
+    choice = new.add_mutually_exclusive_group()
+    choice.add_argument("--team", help="Выбрать команду для этой задачи")
+    choice.add_argument("--no-team", dest="team", action="store_const", const="")
+    use = commands.add_parser("use", help="Выбрать команду для следующих задач")
+    use.add_argument("name", nargs="?")
+    use.add_argument("--none", action="store_true", help="Отключить выбор команды")
+    commands.add_parser("list", help="Показать каталог и команды").add_argument("task", nargs="?")
+    for kind in ("roles", "expertise", "team"):
+        commands.add_parser("install-" + kind, help="Установить пакет " + kind).add_argument("package", type=Path)
+    for action, help_text in (("equip", "Назначить экспертизы"), ("brief", "Получить инструкции агента"),
+                              ("context", "Получить сценарий и инструкции для основного чата"),
+                              ("result", "Сохранить итог задачи из стандартного ввода"),
+                              ("extend", "Добавить в задачу новые роли и экспертизы"),
+                              ("add", "Подключить роли к задаче")):
         sub = commands.add_parser(action, help=help_text)
         sub.add_argument("task")
-        sub.add_argument("role")
-        if action == "equip":
-            sub.add_argument("topics", nargs="+")
-    commands.add_parser("extend", help="Добавить в задачу новые роли и экспертизы").add_argument("task")
-    add = commands.add_parser("add", help="Подключить роли к задаче")
-    add.add_argument("task")
-    add.add_argument("names", nargs="+")
+        if action in ("equip", "brief"):
+            sub.add_argument("role")
+        if action in ("add", "equip"):
+            sub.add_argument("names", nargs="+")
     args = parser.parse_args()
     repo = source()
+    if args.command == "install-team":
+        return install_team(repo, args.package)
     if args.command in ("install-roles", "install-expertise"):
-        install_pack(args.package, args.command.removeprefix("install-"))
+        return install_pack(args.package, args.command.removeprefix("install-"))
+    if args.command == "use":
+        if bool(args.name) == args.none:
+            parser.error("Укажите имя команды или --none.")
+        if args.name:
+            rev = revision(repo)
+            choices, _ = team_catalog(repo, rev)
+            resolve_team(choices, args.name, *current_catalog(repo, rev))
+        STATE.mkdir(exist_ok=True)
+        write_atomic(STATE / "active-team", (args.name or "") + "\n")
+        print("Выбор команды — " + (args.name or "отключён"))
         return
+
+    task = None
     if args.command == "new":
-        rev, roles, topics = new_task(repo, args.local_roles)
+        task, rev, roles, topics = new_task(repo, args.local_roles, args.team)
     else:
-        task = None
         if args.task:
             task, rev = open_task(args.task)
             if args.command in ("equip", "brief"):
-                agent_brief(repo, task, rev, args.role, getattr(args, "topics", ()))
-                return
+                return agent_brief(repo, task, rev, args.role, getattr(args, "names", ()))
             if args.command == "extend":
-                extend_task(repo, task, rev)
-                return
+                return extend_task(repo, task, rev)
             if args.command == "add":
-                add_roles(repo, task, rev, args.names)
-                return
+                return add_roles(repo, task, rev, args.names)
+            if args.command == "context":
+                return show_context(repo, task, rev)
+            if args.command == "result":
+                return record_result(task)
         else:
             rev = revision(repo)
-        roles = catalog(repo, rev, role_sources(repo, rev, task))
-        version = latest_version("expertise") if standalone() and task is None else None
-        topics = topic_catalog(repo, rev, task, versions=version)
-        roles, topics = include_extensions(roles, topics, project_extensions(task))
-    if standalone():
-        print(f"ADE Core {CORE_VERSION} · Каталог {rev}")
+        roles, topics = current_catalog(repo, rev, task)
+    print(f"ADE Core {CORE_VERSION} · Каталог {rev}")
+    if task:
+        team = teams.snapshot(task)
+        print("Команда задачи — " + (team.config["name"] if team else "не назначена"))
     else:
-        print(f"Версия ADE — {rev}")
+        choices, active = team_catalog(repo, rev)
+        print("Доступные команды — " + (", ".join(sorted(choices)) or "нет"))
+        print("Выбор команды — " + (active or "отключён"))
+    if not roles and not topics:
+        print("Каталог пуст.")
     for name, description in roles.items():
         print(f"{name} — {description}")
     for name, (version, topic) in topics.items():

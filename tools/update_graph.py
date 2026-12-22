@@ -39,7 +39,7 @@ def add_catalog(root):
     functions = {(n["source_file"], n["label"]): n["id"] for n in graph["nodes"]}
 
     def link(file, label, module, function):
-        source = str(SKILL / "scripts" / module)
+        source = str(module)
         parent = functions[source, function]
         relative = str(file.relative_to(root))
         node = "ade_catalog:" + relative
@@ -50,24 +50,43 @@ def add_catalog(root):
                                    confidence_score=1.0, weight=1.0))
         return node
 
+    def connect(source, target, relation, file):
+        graph["links"].append(dict(source=source, target=target, relation=relation,
+                                   source_file=str(file.relative_to(root)), confidence="EXTRACTED",
+                                   confidence_score=1.0, weight=1.0))
+
+    core = SKILL / "scripts/ade.py"
     roles = {}
     for file in sorted((root / "roles").rglob("*.toml")):
         role = tomllib.loads(file.read_text(encoding="utf-8"))
-        roles[role["name"]] = link(file, role["name"], "ade.py", "add_roles()")
-    for file in sorted((root / "expertise").rglob("*.toml")):
+        roles[role["name"]] = link(file, role["name"], core, "add_roles()")
+    topics = {}
+    for file in sorted((root / "expertise").rglob("*.toml")) + sorted((root / "teams").rglob("*.expertise")):
         topic = tomllib.loads(file.read_text(encoding="utf-8"))
-        node = link(file, file.stem, "ade.py", "agent_brief()")
+        node = topics[file] = link(file, file.stem, core, "agent_brief()")
         for name in topic["instructions"]:
             if name not in roles:
                 sys.exit(f"В экспертизе {file.stem} не найдена роль {name}.")
-            graph["links"].append(dict(source=node, target=roles[name], relation="supports",
-                                       source_file=str(file.relative_to(root)), confidence="EXTRACTED",
-                                       confidence_score=1.0, weight=1.0))
-    refs = root / SKILL / "references"
-    link(refs / "coverage.json", "core", "interview.py", "method()")
+            connect(node, roles[name], "supports", file)
+    loader = SKILL / "scripts/teams.py"
+    for file in sorted((root / "teams").glob("*/*.team")):
+        config = tomllib.loads(file.read_text(encoding="utf-8"))
+        node = link(file, file.stem, loader, "load()")
+        for name in [config["entry"], *config.get("members", [])]:
+            connect(node, roles[name], "uses", file)
+        workflow = file.with_name(config["workflow"] + ".workflow")
+        flow = link(workflow, workflow.name, loader, "load()")
+        connect(node, flow, "uses", file)
+        for method in tomllib.loads(workflow.read_text(encoding="utf-8")).get("methods", []):
+            if method.endswith(".expertise"):
+                connect(flow, topics[file.parent / method], "uses", workflow)
+    team = Path("teams/development")
+    tool = team / "tools/interview.py"
+    refs = root / team / "methods/interview"
+    link(refs / "coverage.json", "core", tool, "method()")
     for file in sorted((refs / "profiles").glob("*.json")):
         profile = json.loads(file.read_text(encoding="utf-8"))
-        link(file, f"{file.stem} — {profile['use']}", "interview.py", "read_profile()")
+        link(file, f"{file.stem} — {profile['use']}", tool, "read_profile()")
     path.write_text(json.dumps(graph, ensure_ascii=False), encoding="utf-8")
 
 

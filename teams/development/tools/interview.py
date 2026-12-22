@@ -8,7 +8,17 @@ import re
 import sqlite3
 import sys
 
-from ade import ROLE, check_path, open_task, source
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ROLE = re.compile(r"ade_[a-z][a-z0-9_]*")
+
+
+def check_path(path):
+    if path.is_symlink():
+        raise ValueError(f"Символьная ссылка вместо файла или каталога — {path}")
+    return path
+
 
 KEY = re.compile(r"[a-zA-Z][a-zA-Z0-9_-]{0,63}")
 
@@ -32,7 +42,7 @@ def question_words(text):
 
 
 def references():
-    return check_path(source() / ".agents/skills/ade/references")
+    return check_path(check_path(ROOT / "methods") / "interview")
 
 
 def read_profile(name):
@@ -69,6 +79,7 @@ def method(graph):
     folder = references()
     coverage = json.loads(check_path(folder / "coverage.json").read_bytes())
     guide = check_path(folder / "interview.md").read_bytes()
+    guide += check_path(folder / "requirements_interview.expertise").read_bytes()
     rules, guidance = {}, {}
     add_areas(rules, "core", coverage.get("core") if isinstance(coverage, dict) else None)
     for name in graph["profiles"]:
@@ -354,16 +365,26 @@ def run(db, batch=None, history=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task")
+    parser.add_argument("--task", help="Прочитать прежнюю задачу из текущего проекта без записи")
     parser.add_argument("command", choices=["show", "record", "history", "diagram", "profiles"], nargs="?", default="show")
     args = parser.parse_args()
-    task, _ = open_task(args.task)
+    if args.task is not None:
+        if args.command == "record" or not re.fullmatch(r"ADE-[0-9]{3,}", args.task):
+            raise ValueError("Укажите номер прежней задачи и команду чтения.")
+        task = check_path(check_path(check_path(Path.cwd() / ".ade") / "tasks") / args.task)
+    elif ROOT.name == "team" and re.fullmatch(r"ADE-[0-9]{3,}", ROOT.parent.name):
+        task = ROOT.parent
+    else:
+        raise ValueError("Запустите инструмент из копии сценария в каталоге задачи.")
+    if not check_path(task / "revision").is_file():
+        raise ValueError("Проверьте каталог задачи.")
     if args.command == "profiles":
         print(encode(profile_catalog()))
         return
     path = check_path(task / "interview.sqlite")
     batch = json.load(sys.stdin) if args.command == "record" else None
-    db = sqlite3.connect(path)
+    db = (sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+          if args.task is not None else sqlite3.connect(path))
     try:
         state = run(db, batch, args.command == "history")
         print(diagram(state) if args.command == "diagram" else encode(state))

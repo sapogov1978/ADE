@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -27,8 +28,10 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/ade.py"
         self.first = self.project / ".ade/tasks/ADE-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--roles", "0.1.0", "--output", self.out)
-        self.package = self.out / "ade-roles-0.1.0.json"
+        self.run_cli(self.build, "--core", "--roles", "0.2.0", "--team", "development",
+                     "--agent", ANALYST, "--agent", "ade_project_manager", "--output", self.out)
+        self.team = self.out / "ade-team-development-0.1.0.zip"
+        self.package = self.out / "ade-roles-0.2.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), ADE_HOME=str(self.home / "absent"))
@@ -44,7 +47,11 @@ class TestReleases(unittest.TestCase):
     def test_core_archive_runs_without_source_and_keeps_project_settings(self):
         archive = next(self.out.glob("ade-core-*.zip"))
         with ZipFile(archive) as bundle:
-            self.assertEqual([Path(p).stem for p in bundle.namelist() if p.endswith(".toml")], [ANALYST])
+            for path in bundle.namelist():
+                self.assertNotIn(Path(path).suffix, {".toml", ".team", ".agent", ".workflow", ".expertise"})
+                for name in (ANALYST, "ade_project_manager", "interview.py", "interview.sqlite"):
+                    self.assertNotIn(name, path)
+                    self.assertNotIn(name.encode(), bundle.read(path))
             bundle.extractall(self.home)
         unpacked = self.home / archive.stem
         instructions = self.project / "AGENTS.md"
@@ -56,21 +63,98 @@ class TestReleases(unittest.TestCase):
         self.assertFalse((self.project / ".ade/source").exists())
         self.assertFalse((self.project / ".githooks").exists())
         start = self.run_cli(self.cli, "new")
-        self.assertIn(ANALYST, start)
-        self.assertNotIn("ade_qa", start)
-        self.run_cli(self.cli, "add", "ADE-001", ANALYST)
-        self.run_cli(self.cli, "add", "ADE-001", "ade_qa", fail=True)
-        interview = self.cli.with_name("interview.py")
-        self.assertIn("process", json.loads(self.run_cli(interview, "ADE-001", "profiles")))
-        initial = json.loads(self.run_cli(interview, "ADE-001"))
-        batch = dict(version=0, method=initial["method"], changes=[dict(op="profile", name="process")])
-        saved = self.run_cli(interview, "ADE-001", "record", stdin=json.dumps(batch))
+        self.assertIn("Каталог пуст.", start)
+        self.assertFalse((self.first / "team").exists())
+        self.run_cli(self.cli, "add", "ADE-001", ANALYST, fail=True)
+        self.run_cli(self.cli, "install-team", self.team, fail=True)
         self.run_cli(self.cli, "install-roles", self.package)
         self.assertNotIn("ade_qa", self.run_cli(self.cli, "list", "ADE-001"))
         self.run_cli(self.cli, "extend", "ADE-001")
-        self.run_cli(self.cli, "add", "ADE-001", "ade_qa")
+        self.run_cli(self.cli, "add", "ADE-001", ANALYST, "ade_qa")
         self.assertEqual({p.stem for p in (self.first / "roles").iterdir()}, {ANALYST, "ade_qa"})
-        self.assertEqual(self.run_cli(interview, "ADE-001"), saved)
+        self.assertFalse((self.first / "interview.sqlite").exists())
+
+    def editing(self):
+        guide = (self.project / SKILL / "references/extensions.md").read_text()
+        folder = self.project / ".ade/extensions"
+        files = re.findall(r"```toml\n(.*?)```", guide, re.S)
+        self.assertEqual(len(files), 4)
+        for filename, text in zip(("ade_editor.agent", "units.expertise", "review.workflow", "editing.team"), files):
+            (folder / filename).write_text(text)
+        return folder
+
+    def test_adr_0001_four_states_on_one_offline_core(self):
+        self.run_cli(ROOT / "install.py", "--core", ".")
+        original = self.cli.read_bytes()
+        self.assertIn("Каталог пуст.", self.run_cli(self.cli, "list"))
+        local = self.editing()
+        self.run_cli(self.cli, "use", "editing")
+        self.run_cli(self.cli, "new")
+        context = self.run_cli(self.cli, "context", "ADE-001")
+        self.assertIn("Найдите числа", context)
+        self.assertIn("Прочитайте указанный документ", context)
+        self.assertNotIn("интервью", context.lower())
+        self.assertEqual([p.stem for p in (self.first / "roles").iterdir()], ["ade_editor"])
+        self.assertFalse((self.first / "interview.sqlite").exists())
+        self.run_cli(self.cli, "result", "ADE-001", stdin="Единицы указаны.")
+        self.run_cli(self.cli, "result", "ADE-001", stdin="Повтор.", fail=True)
+        self.assertEqual((self.first / "result.md").read_text().strip(), "Единицы указаны.")
+        for agent in self.out.glob("*.agent"):
+            shutil.copyfile(agent, local / agent.name)
+        self.run_cli(self.cli, "install-team", self.team)
+        self.run_cli(self.cli, "install-team", self.team)
+        self.run_cli(self.cli, "use", "development")
+        self.run_cli(self.cli, "new")
+        task = self.first.parent / "ADE-002"
+        self.assertIn("Основной чат — ade_project_manager", self.run_cli(self.cli, "context", task.name))
+        brief = self.run_cli(self.cli, "brief", task.name, ANALYST)
+        self.assertIn("интервью", brief)
+        self.assertIn("requirements_interview", brief)
+        self.assertNotIn("requirements_interview", self.run_cli(self.cli, "list"))
+        self.assertNotIn("интервью", (task / "roles" / (ANALYST + ".toml")).read_text())
+        self.assertNotIn("после каждых 12", self.run_cli(self.cli, "brief", task.name, "ade_project_manager").lower())
+        script = task / "team/tools/interview.py"
+        self.assertIn("process", json.loads(self.run_cli(script, "profiles")))
+        initial = json.loads(self.run_cli(script))
+        batch = dict(version=0, method=initial["method"], changes=[dict(op="profile", name="process")])
+        saved = self.run_cli(script, "record", stdin=json.dumps(batch))
+        self.run_cli(self.cli, "use", "--none")
+        for folder in (local, self.project / ".ade/teams"):
+            folder.rename(self.home / folder.name)
+        self.assertIn("Каталог пуст.", self.run_cli(self.cli, "list"))
+        self.assertIn("Каталог пуст.", self.run_cli(self.cli, "new"))
+        self.assertEqual(self.run_cli(script), saved)
+        old_db = (task / "interview.sqlite").read_bytes()
+        legacy = ROOT / "teams/development/tools/interview.py"
+        self.assertEqual(self.run_cli(legacy, "--task", task.name, "show"), saved)
+        self.run_cli(legacy, "--task", task.name, "record", stdin=json.dumps(batch), fail=True)
+        self.assertEqual((task / "interview.sqlite").read_bytes(), old_db)
+        self.assertIn("Найдите числа", self.run_cli(self.cli, "context", "ADE-001"))
+        self.assertEqual(self.cli.read_bytes(), original)
+        self.run_cli(self.cli, "install-roles", self.package)
+        self.run_cli(self.cli, "install-team", self.team)
+        self.run_cli(self.cli, "new", "--team", "development")
+        self.assertEqual(self.run_cli(script), saved)
+
+    def test_incomplete_team_leaves_no_task_and_rejects_unsafe_paths(self):
+        self.run_cli(ROOT / "install.py", "--core", ".")
+        folder = self.editing()
+        config = folder / "editing.team"
+        original = config.read_text()
+        for invalid in [original.replace("ade_editor", "ade_missing"), original.replace("units", "missing"),
+                        original.replace("review", "../escape")]:
+            config.write_text(invalid)
+            self.run_cli(self.cli, "new", "--team", "editing", fail=True)
+        config.write_text(original)
+        flow = folder / "review.workflow"
+        flow.write_text(flow.read_text() + '\ntools = ["tools/../escape.py"]\n')
+        self.run_cli(self.cli, "use", "editing", fail=True)
+        self.assertFalse(self.first.exists())
+        with ZipFile(self.team, "a") as z:
+            z.writestr("../escape", "текст")
+        self.run_cli(self.cli, "install-roles", self.package)
+        self.run_cli(self.cli, "install-team", self.team, fail=True)
+        self.assertFalse((self.project / ".ade/teams").exists())
 
     def test_upgrade_adds_roles_without_replacing_existing_task_profiles(self):
         self.run_cli(ROOT / "install.py", "--core", ".")
@@ -106,21 +190,19 @@ class TestReleases(unittest.TestCase):
         unpacked = self.home / archive.stem
         self.run_cli(unpacked / "install.py", ".")
         shutil.rmtree(unpacked)
-        examples = self.project / SKILL / "assets/examples"
-        guide = (self.project / SKILL / "references/extensions.md").read_text()
+        examples = ROOT / "examples"
+        self.run_cli(self.cli, "install-roles", self.package)
         folder = self.project / ".ade/extensions"
         self.assertEqual(list(folder.iterdir()), [])
         topic = folder / "order_pickup.expertise"
         agent = folder / "ade_logistics.agent"
         shutil.copyfile(examples / topic.name, topic)
-        self.assertIn(topic.read_text(), guide)
         self.assertIn("order_pickup", self.run_cli(self.cli, "list"))
         self.assertNotIn(agent.stem, self.run_cli(self.cli, "new"))
         self.run_cli(self.cli, "add", "ADE-001", ANALYST)
         original = self.run_cli(self.cli, "equip", "ADE-001", ANALYST, topic.stem)
         self.assertIn("Разберите один заказ", original)
         shutil.copyfile(examples / agent.name, agent)
-        self.assertIn(agent.read_text(), guide)
         topic.write_text(topic.read_text().replace("Разберите", "Проверьте") +
                          '\nade_logistics = "Проверьте возврат со склада."\n')
         self.run_cli(self.cli, "extend", "ADE-001")
@@ -187,7 +269,7 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.cli, "extend", "ADE-001", fail=True)
         self.assertIn("проект ", self.run_cli(self.cli, "list", "ADE-001"))
         self.assertNotIn("проект ", self.run_cli(self.cli, "list"))
-        example = self.project / SKILL / "assets/examples/order_pickup.expertise"
+        example = ROOT / "examples/order_pickup.expertise"
         shutil.copyfile(example, folder / example.name)
         self.run_cli(self.cli, "install-expertise", self.build_expertise())
         self.run_cli(self.cli, "new")
@@ -198,6 +280,7 @@ class TestReleases(unittest.TestCase):
 
     def test_optional_expertise_is_scoped_to_each_agent_and_task(self):
         self.run_cli(ROOT / "install.py", "--core", ".")
+        self.run_cli(self.cli, "install-roles", self.package)
         package = self.build_expertise()
         self.assertNotIn("stock_reservation", self.run_cli(self.cli, "new"))
         self.run_cli(self.cli, "install-expertise", package)
@@ -231,6 +314,7 @@ class TestReleases(unittest.TestCase):
 
     def test_expertise_release_is_pinned_and_validated(self):
         self.run_cli(ROOT / "install.py", "--core", ".")
+        self.run_cli(self.cli, "install-roles", self.package)
         package = self.build_expertise()
         self.run_cli(self.cli, "install-roles", package, fail=True)
         self.run_cli(self.cli, "install-expertise", self.package, fail=True)
@@ -261,10 +345,10 @@ class TestReleases(unittest.TestCase):
         roles = package["roles"]
         changed = dict(roles, ade_qa=roles["ade_qa"] + "\n# Изменение\n")
         for edits in (dict(format="ade-roles/2"), dict(version="../unsafe"), dict(version="0.0.1"),
-                      dict(roles=changed), dict(version="0.2.0", roles=dict(roles, ade_qa="invalid")),
-                      dict(version="0.2.0", roles={"ade_qa": roles["ade_qa"]}),
-                      dict(version="0.2.0", roles=dict(roles, ade_business_analyst="invalid"))):
+                      dict(roles=changed), dict(version="0.3.0", roles=dict(roles, ade_qa="invalid")),
+                      dict(version="0.3.0", roles={"ade_qa": roles["ade_qa"]}),
+                      dict(version="0.3.0", roles=dict(roles, ade_business_analyst="invalid"))):
             self.package.write_text(json.dumps({**package, **edits}))
             self.run_cli(self.cli, "install-roles", self.package, fail=True)
         self.assertEqual(self.run_cli(self.cli, "list"), expected)
-        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.1.0.json"])
+        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.2.0.json"])
