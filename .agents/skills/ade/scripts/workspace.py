@@ -280,7 +280,7 @@ def run(root, args, open_task, participants, lock):
     body = sys.stdin.read().strip() if action in ("put", "send") else None
     if body == "":
         raise ValueError("Передайте непустой текст через стандартный ввод.")
-    with lock(task) if args.command == "message" else nullcontext():
+    with lock(task, timeout=5) if args.command == "message" else nullcontext():
         with database(root, action in ("put", "send", "ack")) as db:
             if args.command == "memory":
                 result = memory(db, args, body)

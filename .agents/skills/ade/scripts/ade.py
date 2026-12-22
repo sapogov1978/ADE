@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 
 import workspace
@@ -475,12 +476,17 @@ def active_methods(task, role, roster):
 
 
 @contextmanager
-def assignment_lock(task, name="assignment.lock"):
+def assignment_lock(task, name="assignment.lock", *, timeout=0):
     lock = check_path(task / name)
-    try:
-        lock.mkdir()
-    except FileExistsError as error:
-        raise ValueError(f"Идёт запись в {name}. Повторите команду позже.") from error
+    until = time.monotonic() + timeout
+    while True:
+        try:
+            lock.mkdir()
+            break
+        except FileExistsError as error:
+            if time.monotonic() >= until:
+                raise ValueError(f"Идёт запись в {name}. Повторите команду позже.") from error
+            time.sleep(0.01)
     try:
         yield
     finally:

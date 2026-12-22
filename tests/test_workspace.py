@@ -1,5 +1,6 @@
 """Сквозные проверки Core без поставленных ролей, Git и модуля управления."""
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -169,6 +170,22 @@ def context(repo, task, rev, team): print('Проверка рукописи')
             self.assertNotIn("Traceback", job.communicate(timeout=12)[1])
         self.assertEqual(sorted(p.returncode for p in jobs), [0, 1])
         self.assertEqual(len(self.data("memory", "project", "history", "key")), 2)
+
+    def test_concurrent_delivery_per_task(self):
+        self.roles()
+        self.run_cli("new")
+        self.run_cli("add", SECOND, "ade_writer", "ade_reader")
+
+        def send(task):
+            return self.data("message", task, "send", "--from", "ade_writer", "--to", "ade_reader",
+                             "--key", "transfer", stdin="Проверить текст")
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(send, [TASK, SECOND] * 6))
+        self.assertEqual(len({r["id"] for r in results}), 2)
+        self.assertEqual(sum(r["duplicate"] for r in results), 10)
+        for task in (TASK, SECOND):
+            self.assertEqual(len(self.data("message", task, "inbox", "ade_reader")), 1)
 
     def test_messages_read_reply_and_acknowledge(self):
         self.roles()
