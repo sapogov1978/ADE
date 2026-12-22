@@ -4,7 +4,7 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 886 nodes · 2395 edges · 42 communities (31 shown, 11 thin omitted)
+- 886 nodes · 2393 edges · 42 communities (31 shown, 11 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 116 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
