@@ -105,7 +105,9 @@ python3 tools/build_release.py --core --module management --roles 0.7.0 --expert
 python3 tools/build_release.py --agent ade_project_manager --agent ade_business_analyst --agent ade_staffing
 ```
 
-[Адаптер](../.agents/skills/ade/references/runtime.md) поставляется отдельным файлом. Для сборки положите его в `adapters/ИМЯ.py` с константой `VERSION` и добавьте `--adapter ИМЯ`. Сборка считывает версию без запуска кода адаптера. Сравните результаты команды `runtime check` с ожидаемыми возможностями. Проверьте передачу разрешённых данных и обработку отказа.
+Для отдельного проекта используйте [руководство автора адаптера](../.agents/skills/ade/references/adapters.md). Команда `runtime install` добавит адаптер без изменения Core.
+
+[Штатный адаптер](../.agents/skills/ade/references/runtime.md) поставляется отдельным файлом. Для сборки положите его в `adapters/ИМЯ.py` с константой `VERSION` и добавьте `--adapter ИМЯ`. Сборка считывает версию без запуска кода адаптера. Сравните результаты команды `runtime check` с ожидаемыми возможностями. Проверьте передачу разрешённых данных и обработку отказа.
 
 Для [адаптера из каталога](../.agents/skills/ade/references/providers.json) проверьте код и версию. Сборка и подключение включают содержимое `adapters/_api.py` вместо строки `from _api import …`. Вычислите SHA-256 итогового файла. Пример для Grok приведён ниже.
 

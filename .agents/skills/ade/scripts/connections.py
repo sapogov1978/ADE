@@ -10,7 +10,8 @@ import shutil
 import subprocess
 import sys
 
-from teams import checked
+import adapter_catalog
+from teams import NAME, checked
 
 
 CATALOG = Path(__file__).resolve().parents[1] / "references/providers.json"
@@ -44,20 +45,25 @@ def matches(source, entry):
     return sha256(source.encode()).hexdigest() == entry["sha256"]
 
 
-def resolve(repo, adapter, credential, region):
+def resolve(repo, adapter, credential, region, root):
     catalog = providers()
-    if adapter in catalog:
-        path = checked(repo / "adapters") / (adapter + ".py")
-        if not path.is_file():
-            raise ValueError("Укажите путь к отдельному выпуску адаптера в --adapter.")
-    else:
-        path = Path(adapter).expanduser()
-    source = source_file(path)
-    name = next((k for k, v in catalog.items() if matches(source, v)), None)
-    if adapter in catalog and name != adapter:
-        raise ValueError("Файл адаптера отличается от указанного в каталоге.")
-    entry = catalog.get(name, {})
     options = {}
+    if adapter not in catalog and NAME.fullmatch(adapter):
+        record = adapter_catalog.load(root, adapter, catalog)
+        source, entry = record["source"], adapter_catalog.entry(record)
+        options["project_adapter"] = adapter
+    else:
+        if adapter in catalog:
+            path = checked(repo / "adapters") / (adapter + ".py")
+            if not path.is_file():
+                raise ValueError("Укажите путь к отдельному выпуску адаптера в --adapter.")
+        else:
+            path = Path(adapter).expanduser()
+        source = source_file(path)
+        name = next((k for k, v in catalog.items() if matches(source, v)), None)
+        if adapter in catalog and name != adapter:
+            raise ValueError("Файл адаптера отличается от указанного в каталоге.")
+        entry = catalog.get(name, {})
     if entry.get("env"):
         options["credential"] = "env:" + entry["env"] if credential is None else credential
         if entry.get("regions") or region is not None:
@@ -76,6 +82,10 @@ def validate_options(entry, options):
         raise ValueError("Для этого подключения регион не задают.")
     ref = options.get("credential")
     if isinstance(ref, str):
+        if entry.get("origin") == "project" and ref.startswith("env:"):
+            if ref != "env:" + entry["env"]:
+                raise ValueError("Для этого адаптера используйте переменную " + entry["env"] + ".")
+            return
         if re.fullmatch(r"env:[A-Z][A-Z0-9_]{0,80}_API_KEY", ref):
             reserved = {"ADE_API_KEY"}
             for provider in providers().values():
@@ -91,11 +101,23 @@ def validate_options(entry, options):
     raise ValueError("Укажите ссылку на ключ этого поставщика в виде env:ИМЯ_API_KEY или keychain:имя.")
 
 
-def validate(config):
-    entry = providers().get(config["adapter"], {})
+def validate(config, root):
+    catalog = providers()
+    if "project_adapter" in config:
+        name = config["project_adapter"]
+        if name != config["adapter"]:
+            raise ValueError("Имя в ответе адаптера расходится с именем при установке.")
+        entry = adapter_catalog.entry(adapter_catalog.load(root, name, catalog))
+        if (config["version"] != entry["version"] or config["sha256"] != entry["sha256"]
+                or ("credential" in config) != bool(entry.get("env"))):
+            raise ValueError("Проверьте версию адаптера и доступ к ключу. Обновите профиль через runtime add с --replace.")
+    else:
+        entry = catalog.get(config["adapter"], {})
     if entry.get("env"):
-        if config["sha256"] != entry["sha256"] or config["delivery"] != "external" or not config["allow_external"]:
+        if config["sha256"] != entry["sha256"]:
             raise ValueError("Облачный адаптер не соответствует каталогу. Проверьте его версию.")
+        if config["delivery"] != "external" or not config["allow_external"]:
+            raise ValueError("Выдача ключа требует delivery=external и разрешения --allow-external.")
         validate_options(entry, config)
     elif "credential" in config or "region" in config:
         raise ValueError("Передача ключа этому адаптеру запрещена.")
@@ -157,21 +179,30 @@ def local_models():
     return None
 
 
-def discover(repo, provider, probe_local):
+def discover(repo, provider, probe_local, root=None):
     catalog = providers()
+    extra, invalid = adapter_catalog.discover(root, catalog) if root else ({}, [])
+    catalog.update(extra)
     if provider and provider not in catalog:
+        if provider in invalid:
+            raise ValueError("Проверьте установленную копию адаптера.")
         raise ValueError("Выберите адаптер из каталога — " + ", ".join(catalog))
     options = {}
     for name, entry in catalog.items():
         if provider and name != provider:
             continue
-        path = checked(repo / "adapters") / (name + ".py")
-        try:
-            state = ("ready" if matches(source_file(path), entry) else "changed") if path.is_file() else "separate"
-        except (ValueError, OSError):
-            state = "unreadable"
+        if name in extra:
+            state = "ready"
+        else:
+            try:
+                path = checked(repo / "adapters") / (name + ".py")
+                state = ("ready" if matches(source_file(path), entry) else "changed") if path.is_file() else "separate"
+            except (ValueError, OSError):
+                state = "unreadable"
         option = dict(adapter=state, auth=entry["auth"], api_key_required=bool(entry.get("env")),
-                      access_verified=False)
+                      access_verified=False, origin=entry.get("origin", "core"))
+        if name in extra:
+            option.update(version=entry["version"], sha256=entry["sha256"])
         if entry.get("env"):
             option.update(env=entry["env"], key=credential_state({"credential": "env:" + entry["env"]}))
         if entry.get("alternative_env"):
@@ -184,4 +215,4 @@ def discover(repo, provider, probe_local):
         if probe_local and entry["auth"] == "local":
             option["local_models"] = local_models()
         options[name] = option
-    return dict(environment=environment(catalog), providers=options)
+    return dict(environment=environment(catalog), providers=options, invalid_adapters=invalid)

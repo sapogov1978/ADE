@@ -24,7 +24,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".ade"
 TASK = re.compile(r"ADE-[0-9]{3,}")
-CORE_VERSION = "0.11.0"
+CORE_VERSION = "0.12.0"
 PACKS = {"roles": ("ade-roles/1", "catalogs", ROLE),
          "expertise": ("ade-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}

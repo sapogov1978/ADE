@@ -71,4 +71,4 @@ python3 .agents/skills/ade/scripts/ade.py list
 
 ## Подробнее
 
-[Интервью и задачи](docs/usage.md) · [Как собрать свою команду](.agents/skills/ade/references/extensions.md) · [Автономный Core](docs/core.md) · [Разработка ADE](docs/development.md)
+[Интервью и задачи](docs/usage.md) · [Как добавить свой адаптер](.agents/skills/ade/references/adapters.md) · [Как собрать свою команду](.agents/skills/ade/references/extensions.md) · [Автономный Core](docs/core.md) · [Разработка ADE](docs/development.md)

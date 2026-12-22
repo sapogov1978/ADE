@@ -2,6 +2,8 @@
 
 ## 2026-12-22
 
+- В Core 0.12.0 можно [создать и установить свой адаптер](.agents/skills/ade/references/adapters.md) без изменения файлов ADE. Команды `runtime init`, `runtime install` и `runtime uninstall` управляют адаптерами проекта. Команда `runtime discover` показывает установленные адаптеры. [ADR-0007](docs/adr/0007-provider-connections.md#адаптеры-проекта) определяет правила доступа к ключам и замены кода.
+
 - [ADR-0007](docs/adr/0007-provider-connections.md) определяет поиск подключений и доступ к ключам. Core 0.11.0 показывает среду запуска, доступные адаптеры и требования к ключам через `runtime discover`. Добавлены отдельные [адаптеры Qwen, Grok, DeepSeek, Claude и Gemini](.agents/skills/ade/references/runtime.md) версии 0.1.0. Чат и команда development 0.8.0 учитывают выбранную модель и разрешения на передачу данных.
 
 - [ADR-0006](docs/adr/0006-runtime-adapters.md) отделяет модель и среду от роли. Core 0.10.0 поддерживает [открытый интерфейс исполнения](.agents/skills/ade/references/runtime.md). Адаптеры Codex CLI и Ollama версии 0.1.0 поставляются отдельно. Модуль management 0.2.0 связывает испытания и допуск с конфигурацией исполнителя. Команда development и каталог ролей версии 0.7.0 учитывают выбор среды. Для работы без чата из Git используйте `--no-chat`.

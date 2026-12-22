@@ -13,6 +13,7 @@ import tempfile
 import time
 from uuid import uuid4
 
+import adapter_catalog
 import connections
 from teams import NAME, VERSION, checked, strings
 
@@ -26,6 +27,7 @@ FIELDS = {"adapter", "version", "engine", "model", "delivery", "tools"}
 def commands(parser):
     cmd = parser.add_parser("runtime", help="Подключить или проверить среду исполнения")
     actions = cmd.add_subparsers(dest="action", required=True)
+    adapter_catalog.commands(actions)
     actions.add_parser("list")
     find = actions.add_parser("discover", help="Показать среду запуска, адаптеры и требования к ключам")
     find.add_argument("--provider")
@@ -85,7 +87,7 @@ def read_profile(root, name):
         raise ValueError("Проверьте файл среды исполнения.")
     config, source = record["profile"], record["source"]
     required = FIELDS | {"name", "sha256", "timeout", "allow_external"}
-    if (not isinstance(config, dict) or config.keys() - {"credential", "region"} != required
+    if (not isinstance(config, dict) or config.keys() - {"credential", "region", "project_adapter"} != required
             or config["name"] != name or type(config["timeout"]) is not int or not 1 <= config["timeout"] <= 3600
             or type(config["allow_external"]) is not bool or not isinstance(source, str)
             or config["sha256"] != sha256(source.encode()).hexdigest()):
@@ -93,7 +95,7 @@ def read_profile(root, name):
     valid_metadata({k: config[k] for k in FIELDS})
     if config["delivery"] == "external" and not config["allow_external"]:
         raise ValueError("Внешняя передача не разрешена.")
-    connections.validate(config)
+    connections.validate(config, root)
     return config, source
 
 
@@ -114,12 +116,12 @@ def require_available(root, config):
         raise ValueError(f"Среда не прошла последнюю проверку. Выполните runtime check {config['name']}.")
 
 
-def invoke(source, payload, timeout, config=None):
+def invoke(source, payload, timeout, config=None, root=None):
     # Доверенный адаптер работает вне проекта. Каталог не изолирует процесс от ОС.
     env = {key: os.environ[key] for key in ("PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "LANG", "TMPDIR")
            if key in os.environ}
     if config and "credential" in config:
-        connections.validate(config)
+        connections.validate(config, root)
         if payload["action"] != "run" or sha256(source.encode()).hexdigest() != config["sha256"]:
             raise ValueError("Проверьте адаптер перед передачей ключа.")
         env["ADE_API_KEY"] = connections.get_key(config)
@@ -152,6 +154,8 @@ def invoke(source, payload, timeout, config=None):
     if (not isinstance(reply, dict) or type(reply.get("api")) is not int or reply.pop("api") != API
             or reply.get("model") != payload["model"]):
         raise ValueError("Версия протокола или модель ответа расходится с запросом.")
+    if "ADE_API_KEY" in env and json.dumps(env["ADE_API_KEY"])[1:-1] in json.dumps(reply):
+        raise ValueError("Ответ содержит ключ API. Проверьте адаптер.")
     return reply
 
 
@@ -186,14 +190,15 @@ def profiles(root, invalid=None):
             config = read_profile(root, path.stem)[0]
         except (OSError, ValueError):
             if invalid is None:
-                raise
-            invalid.append(path.stem)
+                yield dict(name=path.stem, invalid=True, blocked=True)
+            else:
+                invalid.append(path.stem)
             continue
         yield dict(config, blocked=blocked(root, config).exists(), key=connections.credential_state(config))
 
 
 def discover(root, repo, args):
-    info = connections.discover(repo, args.provider, args.probe_local)
+    info = connections.discover(repo, args.provider, args.probe_local, root)
     info["invalid_profiles"] = []
     info["profiles"] = [{k: p[k] for k in ("name", "adapter", "model", "delivery", "blocked", "key",
                                           "credential", "region") if k in p}
@@ -202,6 +207,8 @@ def discover(root, repo, args):
 
 
 def manage(root, repo, args):
+    if args.action in ("init", "install", "uninstall"):
+        return adapter_catalog.manage(root, args, connections.providers(), save)
     if args.action == "list":
         return list(profiles(root))
     path = path_for(root, args.name)
@@ -215,15 +222,15 @@ def manage(root, repo, args):
         raise ValueError("Имя уже занято. Для смены среды укажите --replace.")
     if not 1 <= args.timeout <= 3600:
         raise ValueError("Укажите время ожидания от 1 до 3600 секунд.")
-    source, options = connections.resolve(repo, args.adapter, args.credential, args.region)
-    if options and not args.allow_external:
+    source, options = connections.resolve(repo, args.adapter, args.credential, args.region, root)
+    if "credential" in options and not args.allow_external:
         raise ValueError("Для передачи данных поставщику укажите --allow-external.")
     info = describe(source, args.model, options.get("region"))
     if info["delivery"] == "external" and not args.allow_external:
         raise ValueError("Эта среда передаёт данные внешней службе. Для разрешения укажите --allow-external.")
     config = dict(name=args.name, **info, sha256=sha256(source.encode()).hexdigest(),
                   timeout=args.timeout, allow_external=args.allow_external, **options)
-    connections.validate(config)
+    connections.validate(config, root)
     save(path, dict(profile=config, source=source))
     blocked(root, config).unlink(missing_ok=True)
     return config
@@ -267,7 +274,7 @@ def dispatch(task, role, config, source, instructions, context, binding):
     save(path, row)
     start = time.monotonic()
     try:
-        reply = invoke(source, dict(action="run", **data), config["timeout"], config)
+        reply = invoke(source, dict(action="run", **data), config["timeout"], config, task.parents[1])
         result, usage = output(reply, number)
         row.update(status="completed", result=result, usage=usage)
     except (OSError, ValueError) as error:
