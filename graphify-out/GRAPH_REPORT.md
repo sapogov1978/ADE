@@ -4,8 +4,8 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 643 nodes · 1680 edges · 25 communities (20 shown, 5 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 92 edges (avg confidence: 0.89)
+- 643 nodes · 1681 edges · 25 communities (20 shown, 5 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 93 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
@@ -14,7 +14,7 @@
 - sys
 - teams.py
 - TestReleases
-- CHANGELOG.md
+- Бюджет проекта
 - interview.py
 - TestADE
 - TestInterview
@@ -24,13 +24,13 @@
 - TestQualification
 - workspace.py
 - interface
+- CHANGELOG.md
 - Как работает ADE
 - ADE-NNN
 - Работа с ADE в Codex
 - ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта
 - ADR-0002. Управление составом команды и жизненным циклом компетенций
 - ADR-0003. Модель компетенций и квалификационных требований
-- Ledger
 - Как проверить универсальность решения ADE
 - Разработка ADE
 - ADE-NNN
@@ -54,10 +54,10 @@
   docs/usage.md → .agents/skills/ade/scripts/ade.py
 - `Запись` --references--> `source()`  [INFERRED]
   teams/development/methods/interview/interview.md → .agents/skills/ade/scripts/ade.py
+- `2026-12-22` --references--> `qualify()`  [INFERRED]
+  CHANGELOG.md → .agents/skills/ade/scripts/policy/__init__.py
 - `Как передать результат` --references--> `send()`  [INFERRED]
   .agents/skills/ade/references/workspace.md → tests/test_workspace.py
-- `2026-12-22` --references--> `context()`  [INFERRED]
-  CHANGELOG.md → .agents/skills/ade/scripts/policy/__init__.py
 
 ## Import Cycles
 - None detected.
@@ -69,20 +69,20 @@ Cohesion: 0.12
 Nodes (56): active_methods(), add_roles(), agent_brief(), assign(), assignment_lock(), catalog(), check_conflicts(), current_catalog() (+48 more)
 
 ### Community 1 - "__init__.py"
-Cohesion: 0.08
-Nodes (27): commands(), before_brief(), before_result(), check_team_methods(), commands(), latest_methods(), manage_staff(), candidate() (+19 more)
+Cohesion: 0.07
+Nodes (26): amount(), display(), forecast(), Ledger, quantities(), before_brief(), before_result(), check_team_methods() (+18 more)
 
 ### Community 2 - "sys"
 Cohesion: 0.11
 Nodes (11): install(), module_payload(), payload(), archive(), build_agent(), build_core(), build_module(), build_team() (+3 more)
 
 ### Community 3 - "teams.py"
-Cohesion: 0.09
-Nodes (21): validate_team(), digest(), levels(), proof(), read_definition(), read_log(), Registry, failures() (+13 more)
+Cohesion: 0.08
+Nodes (25): commands(), commands(), validate_team(), commands(), digest(), levels(), proof(), read_definition() (+17 more)
 
-### Community 5 - "CHANGELOG.md"
-Cohesion: 0.11
-Nodes (27): 1. Опишите задание, 2. Проведите проверку, 3. Выберите исполнителя, 4. Проверьте изменения, Как проверить квалификацию исполнителя, Основное архитектурное решение, Память проекта, Перед коммитом и отправкой (+19 more)
+### Community 5 - "Бюджет проекта"
+Cohesion: 0.25
+Nodes (8): Бюджет проекта, Действия при дефиците, Подготовьте смету, Примеры смет, Проведите испытание, Сравните кандидатов и откройте резерв, Установите лимиты, Учтите фактические расходы
 
 ### Community 6 - "interview.py"
 Cohesion: 0.13
@@ -97,40 +97,40 @@ Cohesion: 0.07
 Nodes (34): state_transitions, stock_reservation, ade_design_reviewer, ade_game_designer, ade_system_architect, ade_technologist, ade_ui_designer, ade_ux_designer (+26 more)
 
 ### Community 13 - "workspace.py"
-Cohesion: 0.06
-Nodes (49): Изменение состава, Правила формата, Пример команды из одного агента, Свои агенты, экспертизы и команды, Модуль управления, Актуальность, Возврат и снятие экспертизы, Запрос на подбор (+41 more)
+Cohesion: 0.05
+Nodes (52): Изменение состава, Правила формата, Пример команды из одного агента, Свои агенты, экспертизы и команды, Модуль управления, Актуальность, Возврат и снятие экспертизы, Запрос на подбор (+44 more)
 
 ### Community 14 - "interface"
 Cohesion: 0.29
 Nodes (6): interface, default_prompt, display_name, short_description, policy, allow_implicit_invocation
 
-### Community 15 - "Как работает ADE"
+### Community 15 - "CHANGELOG.md"
+Cohesion: 0.11
+Nodes (27): 1. Опишите задание, 2. Проведите проверку, 3. Выберите исполнителя, 4. Проверьте изменения, Как проверить квалификацию исполнителя, Основное архитектурное решение, Память проекта, Перед коммитом и отправкой (+19 more)
+
+### Community 16 - "Как работает ADE"
 Cohesion: 0.15
 Nodes (13): Architecture & Design, Cross-functional services, Engineering, Product & Business, Quality & Documentation, Как работает ADE, Как развивается ADE, Команда разработки (+5 more)
 
-### Community 16 - "ADE-NNN"
+### Community 17 - "ADE-NNN"
 Cohesion: 0.15
 Nodes (12): ADE-NNN, Допуски к заданиям, Интервью и решения пользователя, Исходный запрос, Итог, Команда, Критерии приёмки, Память и передача результатов (+4 more)
 
-### Community 17 - "Работа с ADE в Codex"
+### Community 18 - "Работа с ADE в Codex"
 Cohesion: 0.17
 Nodes (12): Агенты Codex, Выбор установки, Интервью, Интервью прежних версий, Как контролировать бюджет, Как начать и продолжить задачу, Как передать решение и проверить последствия, Как проверить допуск (+4 more)
 
-### Community 18 - "ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта"
+### Community 19 - "ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта"
 Cohesion: 0.20
 Nodes (10): ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта, Действия при дефиците, Как получить первую оценку, Контрольные случаи, Модель ресурсов, Ответственность, Порядок подбора и выдачи задания, Причина (+2 more)
 
-### Community 19 - "ADR-0002. Управление составом команды и жизненным циклом компетенций"
+### Community 20 - "ADR-0002. Управление составом команды и жизненным циклом компетенций"
 Cohesion: 0.22
 Nodes (9): ADR-0002. Управление составом команды и жизненным циклом компетенций, Жизненный цикл компетенции, Как служба выбирает решение, Полномочия, Последствия и границы, Причина, Приёмка, Проверка компетенции (+1 more)
 
-### Community 20 - "ADR-0003. Модель компетенций и квалификационных требований"
+### Community 21 - "ADR-0003. Модель компетенций и квалификационных требований"
 Cohesion: 0.22
 Nodes (9): ADR-0003. Модель компетенций и квалификационных требований, Алгоритм подбора, Зависимости, Как получить требования из замысла, Причина, Решение, Совместимость и приёмка, Состав модели (+1 more)
-
-### Community 21 - "Ledger"
-Cohesion: 0.14
-Nodes (14): Бюджет проекта, Действия при дефиците, Подготовьте смету, Примеры смет, Проведите испытание, Сравните кандидатов и откройте резерв, Установите лимиты, Учтите фактические расходы (+6 more)
 
 ### Community 22 - "Как проверить универсальность решения ADE"
 Cohesion: 0.25
@@ -153,7 +153,7 @@ Nodes (5): ADE-NNN, Запрос и границы задачи, Проверк�
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `entry()` connect `workspace.py` to `ade.py`?**
-  _High betweenness centrality (0.102) - this node is a cross-community bridge._
+  _High betweenness centrality (0.101) - this node is a cross-community bridge._
 - **Are the 26 inferred relationships involving `check_path()` (e.g. with `active_methods()` and `add_roles()`) actually correct?**
   _`check_path()` has 26 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ade_design_reviewer`, `ade_game_designer`, `ade_system_architect` to the rest of the system?**
@@ -163,6 +163,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `Кадровая служба команды` connect `workspace.py` to `CHANGELOG.md`?**
   _High betweenness centrality (0.098) - this node is a cross-community bridge._
 - **Should `__init__.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07067603160667252 - nodes in this community are weakly interconnected._
 - **Why does `TestReleases` connect `TestReleases` to `sys`?**
   _High betweenness centrality (0.091) - this node is a cross-community bridge._

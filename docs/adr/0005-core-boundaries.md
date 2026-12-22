@@ -24,7 +24,7 @@
 flowchart TB
     team["Команда и сценарий"] --> core["ADE Core"]
     core --> memory["Память и версии"]
-    core --> graph["Граф зависимостей"]
+    core --> dependencies["Граф зависимостей"]
     core --> mail["Сообщения"]
     core -. "Проверка действия" .-> rules["Подключаемый модуль правил"]
     rules --> journals["Журналы модуля"]
