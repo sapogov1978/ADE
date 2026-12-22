@@ -34,8 +34,6 @@ flowchart TB
     class workflow,team process
 ```
 
-Например, в [команду разработки](teams/development/development.team) входят менеджер проекта и бизнес-аналитик. [Методику интервью](teams/development/methods/interview/requirements_interview.expertise) получает только аналитик. [Сценарий](teams/development/development.workflow) определяет, когда команда переходит от интервью к проектированию.
-
 В ядре нет обязательных ролей. Чтобы собрать свою команду, добавьте [файлы расширений](.agents/skills/ade/references/extensions.md) в `.ade/extensions/`.
 
 ## Как скачать
