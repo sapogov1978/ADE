@@ -1,4 +1,4 @@
-"""Собрать граф ADE по содержимому индекса Git без локальных данных задач."""
+"""Собрать граф JEBIGA по содержимому индекса Git без локальных данных задач."""
 
 import argparse
 import json
@@ -11,7 +11,7 @@ import tomllib
 
 
 OUTPUTS = ("graph.json", "graph.html", "GRAPH_REPORT.md", "manifest.json")
-SKILL = Path(".agents/skills/ade")
+SKILL = Path(".agents/skills/jebiga")
 
 
 def snapshot(root):
@@ -19,7 +19,7 @@ def snapshot(root):
     selected = []
     for raw in filter(None, files):
         path = Path(os.fsdecode(raw))
-        if (set(path.parts) & {".ade", ".rms-memory", "secrets"} or
+        if (set(path.parts) & {".ade", ".jebiga", ".rms-memory", "secrets"} or
                 path.name.startswith(".env") or ".sqlite" in path.name or
                 path.suffix in {".key", ".pem"} or path.is_relative_to("docs/review")):
             sys.exit(f"Исключите локальные данные из индекса Git — {path}")
@@ -42,7 +42,7 @@ def add_catalog(root):
         source = str(module)
         parent = functions[source, function]
         relative = str(file.relative_to(root))
-        node = "ade_catalog:" + relative
+        node = "jebiga_catalog:" + relative
         graph["nodes"].append(dict(id=node, label=label, source_file=relative,
                                    file_type="document", source_location="L1"))
         graph["links"].append(dict(source=parent, target=node, relation="reads",
@@ -55,7 +55,7 @@ def add_catalog(root):
                                    source_file=str(file.relative_to(root)), confidence="EXTRACTED",
                                    confidence_score=1.0, weight=1.0))
 
-    core = SKILL / "scripts/ade.py"
+    core = SKILL / "scripts/jebiga.py"
     roles = {}
     for file in sorted((root / "roles").rglob("*.toml")):
         role = tomllib.loads(file.read_text(encoding="utf-8"))
@@ -96,7 +96,7 @@ def build(root, test):
     snapshot(root)
     # Хук Git передаёт путь к индексу. Тестовые репозитории работают независимо.
     local = subprocess.check_output(["git", "rev-parse", "--local-env-vars"], text=True).splitlines()
-    env = {k: v for k, v in os.environ.items() if k not in local and k != "ADE_HOME"}
+    env = {k: v for k, v in os.environ.items() if k not in local and k != "JEBIGA_HOME"}
 
     def run(*args):
         subprocess.run(args, cwd=root, env=env, check=True)
@@ -123,6 +123,6 @@ if __name__ == "__main__":
     parser.add_argument("--test", action="store_true", help="Проверить код перед сборкой.")
     args = parser.parse_args()
     if subprocess.check_output(["graphify", "--version"], text=True).strip() != "graphify 0.9.96":
-        sys.exit("Для графа ADE установите graphifyy==0.9.96.")
+        sys.exit("Для графа JEBIGA установите graphifyy==0.9.96.")
     with tempfile.TemporaryDirectory() as tmp:
-        build(Path(tmp).resolve() / "ADE", args.test)
+        build(Path(tmp).resolve() / "JEBIGA", args.test)

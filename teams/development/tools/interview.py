@@ -1,4 +1,4 @@
-"""Память интервью ADE. ПМ передаёт изменения одной версии через стандартный ввод."""
+"""Память интервью JEBIGA. ПМ передаёт изменения одной версии через стандартный ввод."""
 
 import argparse
 import hashlib
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ROLE = re.compile(r"ade_[a-z][a-z0-9_]*")
+ROLE = re.compile(r"jebiga_[a-z][a-z0-9_]*")
 
 
 def check_path(path):
@@ -190,7 +190,7 @@ def amend(graph, change, rules):
             raise ValueError(f"Вопрос {key} уже существует.")
         node = {k: required(change, k) for k in ("question", "decision", "impact", "risk", "owner", "when")}
         if node["owner"] not in ("customer", "project") and not ROLE.fullmatch(node["owner"]):
-            raise ValueError("Укажите заказчика, проект или профиль ADE.")
+            raise ValueError("Укажите заказчика, проект или профиль JEBIGA.")
         node.update(status="open", areas=strings(change, "areas"), depends=strings(change, "depends"))
         if key in node["depends"] or set(node["depends"]) - nodes.keys():
             raise ValueError("Укажите существующие исходные вопросы.")
@@ -369,10 +369,12 @@ def main():
     parser.add_argument("command", choices=["show", "record", "history", "diagram", "profiles"], nargs="?", default="show")
     args = parser.parse_args()
     if args.task is not None:
-        if args.command == "record" or not re.fullmatch(r"ADE-[0-9]{3,}", args.task):
+        prefix = re.fullmatch(r"(JEBIGA|ADE)-[0-9]{3,}", args.task)
+        if args.command == "record" or not prefix:
             raise ValueError("Укажите номер прежней задачи и команду чтения.")
-        task = check_path(check_path(check_path(Path.cwd() / ".ade") / "tasks") / args.task)
-    elif ROOT.name == "team" and re.fullmatch(r"ADE-[0-9]{3,}", ROOT.parent.name):
+        root = ".jebiga" if prefix[1] == "JEBIGA" else ".ade"
+        task = check_path(check_path(check_path(Path.cwd() / root) / "tasks") / args.task)
+    elif ROOT.name == "team" and re.fullmatch(r"JEBIGA-[0-9]{3,}", ROOT.parent.name):
         task = ROOT.parent
     else:
         raise ValueError("Запустите инструмент из копии сценария в каталоге задачи.")

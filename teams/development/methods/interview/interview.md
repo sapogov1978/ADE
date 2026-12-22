@@ -1,6 +1,6 @@
-# Интервью ADE
+# Интервью JEBIGA
 
-Методика опирается на [Deep Interview 0.27.5](https://github.com/Yeachan-Heo/oh-my-codex/blob/v0.27.5/skills/deep-interview/SKILL.md). ADE сохраняет один вопрос за ход, проверку предположений и приоритет цели. Решение о полноте зависит от открытых веток и подтверждений. Через каждые 12 реплик заказчика ПМ подводит итог. Продолжайте ту же задачу и нумерацию.
+Методика опирается на [Deep Interview 0.27.5](https://github.com/Yeachan-Heo/oh-my-codex/blob/v0.27.5/skills/deep-interview/SKILL.md). JEBIGA сохраняет один вопрос за ход, проверку предположений и приоритет цели. Решение о полноте зависит от открытых веток и подтверждений. Через каждые 12 реплик заказчика ПМ подводит итог. Продолжайте ту же задачу и нумерацию.
 
 ## Как выбрать области проверки
 
@@ -24,11 +24,11 @@
 Запускайте из корня целевого проекта. ПМ подставляет текущий номер задачи. Для записи передайте один объект JSON через стандартный ввод. Всегда копируйте актуальные `version` и `method` из результата чтения.
 
 ```sh
-python3 .ade/tasks/ADE-001/team/tools/interview.py profiles
-python3 .ade/tasks/ADE-001/team/tools/interview.py show
-python3 .ade/tasks/ADE-001/team/tools/interview.py record
-python3 .ade/tasks/ADE-001/team/tools/interview.py history
-python3 .ade/tasks/ADE-001/team/tools/interview.py diagram
+python3 .jebiga/tasks/JEBIGA-001/team/tools/interview.py profiles
+python3 .jebiga/tasks/JEBIGA-001/team/tools/interview.py show
+python3 .jebiga/tasks/JEBIGA-001/team/tools/interview.py record
+python3 .jebiga/tasks/JEBIGA-001/team/tools/interview.py history
+python3 .jebiga/tasks/JEBIGA-001/team/tools/interview.py diagram
 ```
 
 Пример пакета изменений для первой записи.

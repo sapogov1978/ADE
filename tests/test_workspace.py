@@ -12,8 +12,8 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TASK = "ADE-001"
-SECOND = "ADE-002"
+TASK = "JEBIGA-001"
+SECOND = "JEBIGA-002"
 
 
 class TestWorkspace(unittest.TestCase):
@@ -21,10 +21,10 @@ class TestWorkspace(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.project = Path(temporary.name)
-        self.state = self.project / ".ade"
-        self.skill = self.project / ".agents/skills/ade"
-        self.cli = self.skill / "scripts/ade.py"
-        self.env = dict(os.environ, PATH="", ADE_HOME="")
+        self.state = self.project / ".jebiga"
+        self.skill = self.project / ".agents/skills/jebiga"
+        self.cli = self.skill / "scripts/jebiga.py"
+        self.env = dict(os.environ, PATH="", JEBIGA_HOME="")
         self.run_cli("--core", ".", script=ROOT / "install.py")
         self.run_cli("new")
         self.db = self.state / "workspace.sqlite"
@@ -44,11 +44,11 @@ class TestWorkspace(unittest.TestCase):
                             "--source", "Карточка", *args, stdin=body, fail=fail)
 
     def roles(self):
-        for name in ("ade_writer", "ade_reader", "ade_other"):
+        for name in ("jebiga_writer", "jebiga_reader", "jebiga_other"):
             (self.state / "extensions" / (name + ".agent")).write_text(
                 f'name="{name}"\ndescription="Участник"\ndeveloper_instructions="Работа {name}"')
         self.run_cli("extend", TASK)
-        self.run_cli("add", TASK, "ade_writer", "ade_reader", "ade_other")
+        self.run_cli("add", TASK, "jebiga_writer", "jebiga_reader", "jebiga_other")
 
     def test_empty_core_and_explicit_policy_install(self):
         self.assertFalse((self.skill / "scripts/policy").exists())
@@ -73,7 +73,7 @@ class TestWorkspace(unittest.TestCase):
         self.roles()
         archive = self.project / "editing.zip"
         code = """NAME, API, TEAM_FIELDS = 'editing', 1, set()
-GUIDE = '.agents/skills/ade/references/editing.md'
+GUIDE = '.agents/skills/jebiga/references/editing.md'
 def connect(core): pass
 def commands(parser, brief): return set()
 def run(repo, args): pass
@@ -82,7 +82,7 @@ def services(team): return []
 def roster(task, team): return None
 def requires_work(task, team): return False
 def before_brief(repo, task, rev, args):
-    if args.role == 'ade_writer':
+    if args.role == 'jebiga_writer':
         raise ValueError('Рукопись уже передана на чтение.')
 def before_result(repo, task, rev): pass
 def context(repo, task, rev, team): print('Проверка рукописи')
@@ -96,8 +96,8 @@ def context(repo, task, rev, team): print('Проверка рукописи')
         for _ in range(2):
             self.run_cli("--core", "--module", archive, ".", script=ROOT / "install.py")
         self.assertIn("Проверка рукописи", self.run_cli("context", TASK))
-        self.assertIn("Рукопись уже", self.run_cli("brief", TASK, "ade_writer", fail=True))
-        self.assertIn("Работа ade_reader", self.run_cli("brief", TASK, "ade_reader"))
+        self.assertIn("Рукопись уже", self.run_cli("brief", TASK, "jebiga_writer", fail=True))
+        self.assertIn("Работа jebiga_reader", self.run_cli("brief", TASK, "jebiga_reader"))
         self.run_cli("budget", "status", fail=True)
         self.put(TASK, "review", "Проверить подписи")
         self.assertIn(TASK + ":review", self.data("graph", TASK))
@@ -128,8 +128,8 @@ def context(repo, task, rev, team): print('Проверка рукописи')
         self.assertEqual(set(impacted), {"project:goal", TASK + ":plan", TASK + ":check"})
         self.assertEqual(impacted[TASK + ":check"]["stale"], [TASK + ":plan"])
         self.assertIn("project:goal@2", self.run_cli("graph", TASK, "--mermaid"))
-        self.assertIn("ADE-001:check", self.run_cli("context", TASK))
-        self.assertNotIn("ADE-001:check", self.run_cli("context", SECOND))
+        self.assertIn("JEBIGA-001:check", self.run_cli("context", TASK))
+        self.assertNotIn("JEBIGA-001:check", self.run_cli("context", SECOND))
         self.assertEqual(len(self.data("memory", "project", "find", "ДОСТАВКИ")), 1)
         first = self.data("memory", "project", "get", "goal", "--version", "1")
         self.assertIn("Посетители", first["body"])
@@ -152,7 +152,7 @@ def context(repo, task, rev, team): print('Проверка рукописи')
         self.assertEqual(len(self.data("memory", TASK, "history", "a")), 1)
         self.assertEqual(self.data("memory", SECOND, "find"), [])
         self.assertEqual(self.data("graph", SECOND), {})
-        self.run_cli("graph", "ADE-404", fail=True)
+        self.run_cli("graph", "JEBIGA-404", fail=True)
         self.put(TASK, "b", "Самостоятельное задание", "--base", "1", "--clear-dependencies")
         self.assertFalse(self.data("graph", TASK)[TASK + ":b"]["dependencies"])
 
@@ -174,10 +174,10 @@ def context(repo, task, rev, team): print('Проверка рукописи')
     def test_concurrent_delivery_per_task(self):
         self.roles()
         self.run_cli("new")
-        self.run_cli("add", SECOND, "ade_writer", "ade_reader")
+        self.run_cli("add", SECOND, "jebiga_writer", "jebiga_reader")
 
         def send(task):
-            return self.data("message", task, "send", "--from", "ade_writer", "--to", "ade_reader",
+            return self.data("message", task, "send", "--from", "jebiga_writer", "--to", "jebiga_reader",
                              "--key", "transfer", stdin="Проверить текст")
 
         with ThreadPoolExecutor(max_workers=6) as pool:
@@ -185,47 +185,47 @@ def context(repo, task, rev, team): print('Проверка рукописи')
         self.assertEqual(len({r["id"] for r in results}), 2)
         self.assertEqual(sum(r["duplicate"] for r in results), 10)
         for task in (TASK, SECOND):
-            self.assertEqual(len(self.data("message", task, "inbox", "ade_reader")), 1)
+            self.assertEqual(len(self.data("message", task, "inbox", "jebiga_reader")), 1)
 
     def test_messages_read_reply_and_acknowledge(self):
         self.roles()
         self.put(TASK, "v", "Согласованный текст")
-        cmd = ("message", TASK, "send", "--from", "ade_writer", "--to", "ade_reader",
+        cmd = ("message", TASK, "send", "--from", "jebiga_writer", "--to", "jebiga_reader",
                "--key", "transfer", "--ref", TASK + ":v@1")
         message = self.data(*cmd, stdin="Проверьте текст")
         self.assertTrue(self.data(*cmd, stdin="Проверьте текст")["duplicate"])
         self.run_cli(*cmd, stdin="Подмена", fail=True)
         self.put(TASK, "v", "Новая редакция", "--base", "1")
         number = str(message["id"])
-        inbox = ("message", TASK, "inbox", "ade_reader")
+        inbox = ("message", TASK, "inbox", "jebiga_reader")
         self.assertEqual(self.data(*inbox)[0]["reference"], TASK + ":v@1")
         self.assertNotIn("Проверьте текст", self.run_cli("context", TASK))
-        self.assertIn("Неподтверждённые", self.run_cli("brief", TASK, "ade_reader"))
-        self.assertNotIn("Неподтверждённые", self.run_cli("brief", TASK, "ade_other"))
-        self.run_cli("message", TASK, "ack", "ade_other", number, fail=True)
-        reply = ("message", TASK, "send", "--from", "ade_reader", "--key", "answer", "--reply-to", number)
-        self.run_cli(*reply, "--to", "ade_other", stdin="Неверный адрес", fail=True)
-        self.run_cli(*reply, "--to", "ade_writer", stdin="Готово")
-        self.assertEqual(self.data("message", TASK, "inbox", "ade_writer")[0]["reply_to"], int(number))
+        self.assertIn("Неподтверждённые", self.run_cli("brief", TASK, "jebiga_reader"))
+        self.assertNotIn("Неподтверждённые", self.run_cli("brief", TASK, "jebiga_other"))
+        self.run_cli("message", TASK, "ack", "jebiga_other", number, fail=True)
+        reply = ("message", TASK, "send", "--from", "jebiga_reader", "--key", "answer", "--reply-to", number)
+        self.run_cli(*reply, "--to", "jebiga_other", stdin="Неверный адрес", fail=True)
+        self.run_cli(*reply, "--to", "jebiga_writer", stdin="Готово")
+        self.assertEqual(self.data("message", TASK, "inbox", "jebiga_writer")[0]["reply_to"], int(number))
         for _ in range(2):
-            self.run_cli("message", TASK, "ack", "ade_reader", number)
+            self.run_cli("message", TASK, "ack", "jebiga_reader", number)
         self.assertEqual(self.data(*inbox), [])
         self.assertEqual(len(self.data(*inbox, "--all")), 1)
-        self.assertTrue(self.data("message", TASK, "sent", "ade_writer")[0]["acknowledged"])
+        self.assertTrue(self.data("message", TASK, "sent", "jebiga_writer")[0]["acknowledged"])
         self.run_cli("new")
-        self.run_cli("add", SECOND, "ade_writer", "ade_reader")
-        self.assertEqual(self.data("message", SECOND, "inbox", "ade_reader", "--all"), [])
-        self.run_cli("message", SECOND, "ack", "ade_reader", number, fail=True)
-        self.run_cli("message", SECOND, "send", "--from", "ade_reader", "--to", "ade_writer",
+        self.run_cli("add", SECOND, "jebiga_writer", "jebiga_reader")
+        self.assertEqual(self.data("message", SECOND, "inbox", "jebiga_reader", "--all"), [])
+        self.run_cli("message", SECOND, "ack", "jebiga_reader", number, fail=True)
+        self.run_cli("message", SECOND, "send", "--from", "jebiga_reader", "--to", "jebiga_writer",
                      "--key", "foreign", "--reply-to", number, stdin="Попытка", fail=True)
 
     def test_invalid_recipients_references_and_storage(self):
         self.roles()
-        cmd = ("message", TASK, "send", "--from", "ade_writer", "--key", "send")
-        for options in (("--to", "ade_missing"), ("--to", "ade_writer"),
-                        ("--to", "ade_reader", "--ref", "project:missing@1")):
+        cmd = ("message", TASK, "send", "--from", "jebiga_writer", "--key", "send")
+        for options in (("--to", "jebiga_missing"), ("--to", "jebiga_writer"),
+                        ("--to", "jebiga_reader", "--ref", "project:missing@1")):
             self.run_cli(*cmd, *options, stdin="Проверка", fail=True)
-        self.assertEqual(self.data("message", TASK, "inbox", "ade_reader"), [])
+        self.assertEqual(self.data("message", TASK, "inbox", "jebiga_reader"), [])
         self.db.unlink(missing_ok=True)
         other = self.project / "external"
         other.write_text("Сохранить")

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples/budget"
 FLIGHT = EXAMPLES / "flight.toml"
 CHEAP = EXAMPLES / "inspection.toml"
-TASK = "ADE-001"
+TASK = "JEBIGA-001"
 
 
 class TestBudget(unittest.TestCase):
@@ -21,13 +21,13 @@ class TestBudget(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.project = Path(tmp.name)
-        self.cli = self.project / ".agents/skills/ade/scripts/ade.py"
-        self.state = self.project / ".ade"
-        self.env = dict(os.environ, PATH="", ADE_HOME="")
+        self.cli = self.project / ".agents/skills/jebiga/scripts/jebiga.py"
+        self.state = self.project / ".jebiga"
+        self.env = dict(os.environ, PATH="", JEBIGA_HOME="")
         self.file = self.project / "cost.toml"
         self.command("--core", "--module", "management", ".", script=ROOT / "install.py")
-        (self.state / "extensions/ade_pilot.agent").write_text(
-            'name="ade_pilot"\ndescription="Испытатель"\ndeveloper_instructions="Составьте протокол"')
+        (self.state / "extensions/jebiga_pilot.agent").write_text(
+            'name="jebiga_pilot"\ndescription="Испытатель"\ndeveloper_instructions="Составьте протокол"')
         self.start(TASK)
 
     def command(self, *args, script=None, fail=False, stdin=None):
@@ -47,12 +47,12 @@ class TestBudget(unittest.TestCase):
 
     def start(self, task):
         self.command("new")
-        self.command("add", task, "ade_pilot")
+        self.command("add", task, "jebiga_pilot")
         self.q("define", EXAMPLES / "flight-work.toml", "--catalog", EXAMPLES / "competencies.toml", task=task)
         (self.state / "tasks" / task / "check.md").write_text("Протокол воспроизведения")
 
     def candidate(self, name, plan=FLIGHT, task=TASK, checked=True):
-        actor = self.q("candidate", "F1", name, "ade_pilot", "--basis", "Испытатель", "--cost", "0", task=task)
+        actor = self.q("candidate", "F1", name, "jebiga_pilot", "--basis", "Испытатель", "--cost", "0", task=task)
         if checked:
             self.q("record", "F1", name, "flight_test", "2", "pass", "--proof", "check.md",
                    "--observed", "Повторено", "--reviewer", "lead", task=task)
@@ -93,7 +93,7 @@ class TestBudget(unittest.TestCase):
         self.limits("500")
         actor = self.candidate("pilot")
         self.admit("pilot")
-        brief = ("brief", TASK, "ade_pilot", "--work", "F1")
+        brief = ("brief", TASK, "jebiga_pilot", "--work", "F1")
         self.command(*brief, fail=True)
         reserve = str(self.b("reserve", TASK, "F1")["id"])
         self.b("reserve", TASK, "F1", fail=True)
@@ -122,21 +122,21 @@ class TestBudget(unittest.TestCase):
 
     def test_contention_and_changed_estimate(self):
         self.limits("500")
-        self.start("ADE-002")
-        for task in (TASK, "ADE-002"):
+        self.start("JEBIGA-002")
+        for task in (TASK, "JEBIGA-002"):
             self.candidate("pilot", task=task)
             self.admit("pilot", task=task)
         processes = [subprocess.Popen([sys.executable, self.cli, "budget", "reserve", task, "F1"],
                                       cwd=self.project, env=self.env, stdout=subprocess.PIPE,
-                                      stderr=subprocess.PIPE, text=True) for task in (TASK, "ADE-002")]
+                                      stderr=subprocess.PIPE, text=True) for task in (TASK, "JEBIGA-002")]
         for proc in processes:
             self.assertNotIn("Traceback", proc.communicate(timeout=20)[1])
         self.assertEqual(sum(p.returncode == 0 for p in processes), 1)
         active, = self.b("status")["active"]
-        loser = "ADE-002" if active["task"] == TASK else TASK
+        loser = "JEBIGA-002" if active["task"] == TASK else TASK
         self.assertIn("over_budget", self.b("reserve", loser, "F1", fail=True))
         self.b("close", str(active["id"]), "--reason", "Остановлено до начала работ")
-        self.command("brief", active["task"], "ade_pilot", "--work", "F1", fail=True)
+        self.command("brief", active["task"], "jebiga_pilot", "--work", "F1", fail=True)
         self.b("estimate", loser, "F1", "pilot", FLIGHT)
         self.assertIn("Смета", self.b("reserve", loser, "F1", fail=True))
         self.admit("pilot", task=loser)
@@ -157,7 +157,7 @@ class TestBudget(unittest.TestCase):
         self.admit("pilot")
         self.b("reserve", TASK, "F1")
         (self.state / "tasks" / TASK / "check.md").write_text("Протокол изменён")
-        self.command("brief", TASK, "ade_pilot", "--work", "F1", fail=True)
+        self.command("brief", TASK, "jebiga_pilot", "--work", "F1", fail=True)
         self.assertEqual(self.b("status")["resources"]["rusk"]["reserved"], "350")
 
     def test_exact_totals_bad_estimates_and_unpriced_units(self):
@@ -215,4 +215,4 @@ class TestBudget(unittest.TestCase):
         journal = self.state / "budget.json"
         journal.write_text(journal.read_text().replace("600", "900"))
         self.b("status", fail=True)
-        self.command("brief", TASK, "ade_pilot", "--work", "F1", fail=True)
+        self.command("brief", TASK, "jebiga_pilot", "--work", "F1", fail=True)

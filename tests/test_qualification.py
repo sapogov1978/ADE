@@ -21,13 +21,13 @@ class TestQualification(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.project = Path(temp.name)
-        self.task = self.project / ".ade/tasks/ADE-001"
+        self.task = self.project / ".jebiga/tasks/JEBIGA-001"
         self.catalog = self.project / "catalog.toml"
         self.profile = self.project / "work.toml"
-        self.cli = self.project / ".agents/skills/ade/scripts/ade.py"
+        self.cli = self.project / ".agents/skills/jebiga/scripts/jebiga.py"
         self.command("--core", "--module", "management", ".", script=ROOT / "install.py")
-        self.extensions = self.project / ".ade/extensions"
-        for role in ("ade_author", "ade_observer", "ade_other"):
+        self.extensions = self.project / ".jebiga/extensions"
+        for role in ("jebiga_author", "jebiga_observer", "jebiga_other"):
             (self.extensions / f"{role}.agent").write_text(
                 f'name="{role}"\ndescription="Исполнитель"\ndeveloper_instructions="Инструкция {role}"')
         self.command("new")
@@ -37,20 +37,20 @@ class TestQualification(unittest.TestCase):
 
     def command(self, *args, script=None, fail=False, stdin=None):
         result = subprocess.run([sys.executable, script or self.cli, *args], cwd=self.project,
-                                env=dict(os.environ, PATH="", ADE_HOME=""), capture_output=True,
+                                env=dict(os.environ, PATH="", JEBIGA_HOME=""), capture_output=True,
                                 text=True, input=stdin)
         self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(result.returncode != 0, fail, result.stderr or result.stdout)
         return result.stderr if fail else result.stdout
 
     def q(self, *args, fail=False):
-        result = self.command("qualify", "ADE-001", *args, fail=fail)
+        result = self.command("qualify", "JEBIGA-001", *args, fail=fail)
         return result if fail else json.loads(result)
 
     def define(self, profile=SHOW, catalog=CATALOG, fail=False):
         return self.q("define", profile, "--catalog", catalog, fail=fail)
 
-    def nominate(self, name, role="ade_author", work="E1", extra=()):
+    def nominate(self, name, role="jebiga_author", work="E1", extra=()):
         return self.q("candidate", work, name, role, "--basis", "Проверены обязанности", *extra)
 
     def record(self, name, skill, level=2, work="E1", outcome="pass", path="proof.md", fail=False):
@@ -61,8 +61,8 @@ class TestQualification(unittest.TestCase):
         return self.q("admit", work, name, "--reason", "Критерии проверены", fail=fail)
 
     def test_profile_before_role_and_no_automatic_qualification(self):
-        self.command("add", "ADE-001", "ade_author")
-        self.assertIn("Инструкция", self.command("brief", "ADE-001", "ade_author"))
+        self.command("add", "JEBIGA-001", "jebiga_author")
+        self.assertIn("Инструкция", self.command("brief", "JEBIGA-001", "jebiga_author"))
         self.assertEqual(self.define()["revision"], 1)
         self.assertEqual(self.define()["revision"], 1)
         self.assertEqual(self.q("compare", "E1")["recommended"], [])
@@ -72,20 +72,20 @@ class TestQualification(unittest.TestCase):
         self.record("alice", "group_activity_design")
         self.record("alice", "observation_planning", 1)
         self.assertIn("ниже", self.admit("alice", fail=True))
-        self.command("brief", "ADE-001", "ade_author", fail=True)
-        self.command("brief", "ADE-001", "ade_author", "--work", "E1", fail=True)
-        self.command("result", "ADE-001", stdin="Итог", fail=True)
+        self.command("brief", "JEBIGA-001", "jebiga_author", fail=True)
+        self.command("brief", "JEBIGA-001", "jebiga_author", "--work", "E1", fail=True)
+        self.command("result", "JEBIGA-001", stdin="Итог", fail=True)
         self.record("alice", "observation_planning")
         self.admit("alice")
-        self.command("brief", "ADE-001", "ade_observer", "--work", "E1", fail=True)
-        self.assertIn("alice", self.command("brief", "ADE-001", "ade_author", "--work", "E1"))
+        self.command("brief", "JEBIGA-001", "jebiga_observer", "--work", "E1", fail=True)
+        self.assertIn("alice", self.command("brief", "JEBIGA-001", "jebiga_author", "--work", "E1"))
         self.command("new")
-        self.assertEqual(json.loads(self.command("qualify", "ADE-002", "status")), [])
+        self.assertEqual(json.loads(self.command("qualify", "JEBIGA-002", "status")), [])
         self.assertEqual(self.q("history", "E1")[-1]["action"], "admit")
 
     def test_untrusted_evidence_and_revocation(self):
         self.define()
-        self.command("add", "ADE-001", "ade_author")
+        self.command("add", "JEBIGA-001", "jebiga_author")
         self.nominate("judge")
         self.record("judge", "observation_planning", fail=True)
         self.nominate("alice")
@@ -102,14 +102,14 @@ class TestQualification(unittest.TestCase):
         self.assertIn("изменился", self.admit("alice", fail=True))
         self.file.write_text("Протокол испытаний с контрольными примерами.")
         self.record("alice", "observation_planning", outcome="fail")
-        self.command("brief", "ADE-001", "ade_author", "--work", "E1", fail=True)
+        self.command("brief", "JEBIGA-001", "jebiga_author", "--work", "E1", fail=True)
         self.assertIn("не пройдена", self.admit("alice", fail=True))
 
     def test_different_goals_and_unavailable_role_do_not_weaken_requirements(self):
         self.define()
         self.profile.write_text(
             'task="E2"\ndecision="R2"\nresult="Оценить исходные данные для доставки груза."\n'
-            'role="ade_researcher"\n[required]\nsource_analysis=2\n')
+            'role="jebiga_researcher"\n[required]\nsource_analysis=2\n')
         self.catalog.write_text(
             '[competencies.source_analysis]\ncategory="Исследование"\n'
             'description="Проверить полноту исходных данных"\n'
@@ -117,8 +117,8 @@ class TestQualification(unittest.TestCase):
         self.define(self.profile, self.catalog)
         self.nominate("a", work="E2")
         self.record("a", "source_analysis", work="E2")
-        self.command("add", "ADE-001", "ade_author")
-        self.assertIn("ade_researcher", self.admit("a", work="E2", fail=True))
+        self.command("add", "JEBIGA-001", "jebiga_author")
+        self.assertIn("jebiga_researcher", self.admit("a", work="E2", fail=True))
         research = self.q("compare", "E2")
         self.assertEqual(research["required"], {"source_analysis": 2})
         self.assertEqual(research["recommended"], [])
@@ -132,9 +132,9 @@ class TestQualification(unittest.TestCase):
     def test_ranking_access_independence_and_optional_skills(self):
         self.profile.write_text('access=["site"]\nindependent_of=["author"]\n' + SHOW.read_text())
         self.define(self.profile)
-        self.command("add", "ADE-001", "ade_author")
+        self.command("add", "JEBIGA-001", "jebiga_author")
         for agent in ("author", "no_access", "a", "b", "outside"):
-            self.nominate(agent, "ade_observer" if agent == "outside" else "ade_author",
+            self.nominate(agent, "jebiga_observer" if agent == "outside" else "jebiga_author",
                           extra=() if agent == "no_access" else ("--access", "site"))
             self.record(agent, "observation_planning")
             self.record(agent, "group_activity_design")
@@ -146,7 +146,7 @@ class TestQualification(unittest.TestCase):
         self.record("b", "exhibition_layout")
         self.assertEqual(self.q("compare", "E1")["recommended"], ["b"])
         self.admit("b")
-        self.assertIn("admitted", self.command("context", "ADE-001"))
+        self.assertIn("admitted", self.command("context", "JEBIGA-001"))
 
     def test_transitive_dependencies_maximum_optional_and_cycles(self):
         self.profile.write_text(API.read_text().replace("fastapi = 2", "fastapi = 2\npython = 1"))
@@ -160,7 +160,7 @@ class TestQualification(unittest.TestCase):
         self.nominate("a", work="Z1")
         self.record("a", "fastapi", work="Z1")
         self.record("a", "postgresql_transactions", level=3, work="Z1")
-        self.command("add", "ADE-001", "ade_author")
+        self.command("add", "JEBIGA-001", "jebiga_author")
         self.assertIn("python", self.admit("a", work="Z1", fail=True))
         self.record("a", "python", work="Z1")
         self.admit("a", work="Z1")
@@ -175,7 +175,7 @@ class TestQualification(unittest.TestCase):
     def test_only_affected_checks_expire_and_explicit_decision_required(self):
         self.define(API)
         self.nominate("a", work="Z1")
-        self.command("add", "ADE-001", "ade_author")
+        self.command("add", "JEBIGA-001", "jebiga_author")
         for skill in ("fastapi", "python", "postgresql_transactions"):
             self.record("a", skill, work="Z1")
         self.admit("a", work="Z1")
@@ -203,7 +203,7 @@ class TestQualification(unittest.TestCase):
             for name, dep in (("a", "b"), ("b", "a"))))
         self.assertIn("Цикл", self.define(self.profile, self.catalog)["errors"]["required.cycle"])
         self.nominate("author", work="B1")
-        self.command("qualify", "ADE-001", "trial", "B1", "author", fail=True)
+        self.command("qualify", "JEBIGA-001", "trial", "B1", "author", fail=True)
         self.assertFalse(self.define()["errors"])
         self.journal.write_text(self.journal.read_text().replace("author", "other"))
         self.assertIn("запись", self.q("status", fail=True))
@@ -211,22 +211,22 @@ class TestQualification(unittest.TestCase):
     def test_manual_team_method_and_finish(self):
         (self.extensions / "observe.expertise").write_text(
             'name="observe"\ndescription="Наблюдение"\ndevelops=["observation_planning"]\n'
-            '[instructions]\nade_author="Фиксируйте подсказки."')
-        self.command("extend", "ADE-001")
-        self.command("add", "ADE-001", "ade_author")
+            '[instructions]\njebiga_author="Фиксируйте подсказки."')
+        self.command("extend", "JEBIGA-001")
+        self.command("add", "JEBIGA-001", "jebiga_author")
         self.define()
         self.nominate("a")
         self.record("a", "group_activity_design")
         self.record("a", "observation_planning")
         self.admit("a")
-        result = self.command("equip", "ADE-001", "ade_author", "observe")
+        result = self.command("equip", "JEBIGA-001", "jebiga_author", "observe")
         self.assertNotIn("Фиксируйте", result)
         self.assertEqual(self.q("status")[0]["status"], "blocked")
         self.record("a", "observation_planning")
         self.admit("a")
-        self.assertIn("Фиксируйте", self.command("brief", "ADE-001", "ade_author", "--work", "E1"))
+        self.assertIn("Фиксируйте", self.command("brief", "JEBIGA-001", "jebiga_author", "--work", "E1"))
         self.q("finish", "E1", "--reason", "Принято", "--proof", "proof.md")
         self.assertEqual(self.q("status")[0]["status"], "finished")
-        self.command("brief", "ADE-001", "ade_author", "--work", "E1", fail=True)
+        self.command("brief", "JEBIGA-001", "jebiga_author", "--work", "E1", fail=True)
         self.file.write_text("Подмена")
-        self.command("result", "ADE-001", stdin="Итог", fail=True)
+        self.command("result", "JEBIGA-001", stdin="Итог", fail=True)

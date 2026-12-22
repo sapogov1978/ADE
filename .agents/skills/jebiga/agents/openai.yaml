@@ -1,0 +1,6 @@
+interface:
+  display_name: "JEBIGA"
+  short_description: "Подключение команд и выполнение задач в Codex"
+  default_prompt: "$jebiga"
+policy:
+  allow_implicit_invocation: true

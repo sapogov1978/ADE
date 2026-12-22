@@ -1,4 +1,4 @@
-"""Установка автономного ADE Core или комплекта со ссылкой на репозиторий."""
+"""Установка автономного JEBIGA Core или комплекта со ссылкой на репозиторий."""
 
 import argparse
 import json
@@ -8,9 +8,9 @@ import sys
 from zipfile import BadZipFile, ZipFile
 
 SOURCE = Path(__file__).resolve().parent
-SKILL = Path(".agents/skills/ade")
+SKILL = Path(".agents/skills/jebiga")
 FILES = (
-    "scripts/ade.py", "scripts/teams.py", "scripts/runtime.py", "scripts/connections.py",
+    "scripts/jebiga.py", "scripts/teams.py", "scripts/runtime.py", "scripts/connections.py",
     "references/runtime.md", "references/providers.json",
     "scripts/adapter_catalog.py", "assets/adapter.py.tmpl", "references/adapters.md",
     "scripts/workspace.py", "assets/task.md", "references/extensions.md", "references/workspace.md",
@@ -61,17 +61,17 @@ def payload(chat=False):
     files = {name: SOURCE / SKILL / name for name in FILES + (CHAT_FILES if chat else ())}
     for path in files.values():
         if path.is_symlink() or not path.is_file():
-            raise ValueError(f"Проверьте исходный файл ADE — {path}")
+            raise ValueError(f"Проверьте исходный файл JEBIGA — {path}")
     return files
 
 
 def install(project, core=False, module=None, chat=None):
     target = project / SKILL
-    state = project / ".ade"
+    state = project / ".jebiga"
     if not project.is_dir():
         raise ValueError("Укажите существующий каталог проекта.")
     if project == SOURCE:
-        print("Базовый комплект уже входит в репозиторий ADE.")
+        print("Базовый комплект уже входит в репозиторий JEBIGA.")
         return
     core = core or (SOURCE / "CORE").is_file()
     files = {k: path.read_bytes() for k, path in payload(not core if chat is None else chat).items()}
@@ -92,12 +92,12 @@ def install(project, core=False, module=None, chat=None):
     elif state.exists() and not target.exists() and (not metadata or metadata["name"] != "management") and (
             (state / "budget.json").exists() or any((state / "tasks").glob("*/qualifications.json"))
             or any((state / "tasks").glob("*/staffing.json"))):
-        raise ValueError("Обнаружены журналы ADE 0.8.0. Подключите модуль management через --module.")
+        raise ValueError("Обнаружены журналы JEBIGA 0.8.0. Подключите модуль management через --module.")
     if extensions.exists() and not extensions.is_dir():
         raise ValueError(f"Ожидался каталог — {extensions}")
     if target.exists():
         if (target / "core").is_symlink() or (target / "core").is_file() != core:
-            raise ValueError("В проекте уже установлен другой вариант ADE. Его файлы сохранены.")
+            raise ValueError("В проекте уже установлен другой вариант JEBIGA. Его файлы сохранены.")
         for name, original in files.items():
             file = target / name
             if (any((target / p).is_symlink() for p in Path(name).parents)
@@ -133,9 +133,9 @@ def install(project, core=False, module=None, chat=None):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(extra[name])
         print(f"Модуль правил — {metadata['name']} {metadata['version']}")
-    print(f"Базовый комплект ADE — {target}")
+    print(f"Базовый комплект JEBIGA — {target}")
     if core:
-        print("ADE Core готов. Для подключения команды см. .agents/skills/ade/references/extensions.md.")
+        print("JEBIGA Core готов. Для подключения команды см. .agents/skills/jebiga/references/extensions.md.")
     else:
         print(f"Источник ролей — {SOURCE}")
 
@@ -143,7 +143,7 @@ def install(project, core=False, module=None, chat=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="Каталог целевого проекта")
-    parser.add_argument("--core", action="store_true", help="Установить автономный ADE Core")
+    parser.add_argument("--core", action="store_true", help="Установить автономный JEBIGA Core")
     parser.add_argument("--chat", action=argparse.BooleanOptionalAction,
                         help="Установить интеграцию чата из исходного репозитория")
     parser.add_argument("--module", help="Имя модуля из комплекта или путь к доверенному архиву")
@@ -151,4 +151,4 @@ if __name__ == "__main__":
     try:
         install(args.project.resolve(), args.core, args.module, args.chat)
     except (ValueError, OSError, BadZipFile) as error:
-        sys.exit(f"Ошибка ADE. {error}")
+        sys.exit(f"Ошибка JEBIGA. {error}")

@@ -1,4 +1,4 @@
-"""Собрать ADE Core и независимые выпуски ролей и экспертиз."""
+"""Собрать JEBIGA Core и независимые выпуски ролей и экспертиз."""
 
 import argparse
 import ast
@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 import install
 
 sys.path.insert(0, str(ROOT / install.SKILL / "scripts"))
-import ade
+import jebiga
 import connections
 import teams
 
@@ -28,22 +28,22 @@ def archive(path, contents):
 
 
 def build_core(output):
-    name = f"ade-core-{ade.CORE_VERSION}"
+    name = f"jebiga-core-{jebiga.CORE_VERSION}"
     contents = {f"{name}/{install.SKILL.as_posix()}/{key}": source.read_bytes()
                 for key, source in install.payload().items()}
     contents[f"{name}/install.py"] = (ROOT / "install.py").read_bytes()
     contents[f"{name}/README.md"] = (ROOT / "docs/core.md").read_bytes()
-    contents[f"{name}/CORE"] = (ade.CORE_VERSION + "\n").encode()
+    contents[f"{name}/CORE"] = (jebiga.CORE_VERSION + "\n").encode()
     archive(output / (name + ".zip"), contents)
 
 
 def build_module(output, name):
     metadata, files = install.module_payload(name)
-    archive(output / f"ade-{metadata['name']}-{metadata['version']}.zip", files)
+    archive(output / f"jebiga-{metadata['name']}-{metadata['version']}.zip", files)
 
 
 def build_adapter(output, name):
-    if not ade.TOPIC.fullmatch(name):
+    if not jebiga.TOPIC.fullmatch(name):
         raise ValueError("Проверьте имя адаптера.")
     source = connections.source_file(ROOT / "adapters" / (name + ".py"))
     entry = connections.providers().get(name)
@@ -55,8 +55,8 @@ def build_adapter(output, name):
                 and any(isinstance(k, ast.Name) and k.id == "VERSION" for k in node.targets)]
     if len(versions) != 1:
         raise ValueError("Укажите одну версию адаптера в VERSION.")
-    ade.version_key(versions[0])
-    path = output / f"ade-adapter-{name}-{versions[0]}.py"
+    jebiga.version_key(versions[0])
+    path = output / f"jebiga-adapter-{name}-{versions[0]}.py"
     if path.exists() and path.read_bytes() != source:
         raise ValueError("Увеличьте версию изменённого адаптера.")
     path.write_bytes(source)
@@ -64,48 +64,48 @@ def build_adapter(output, name):
 
 
 def build_team(output, name):
-    if not ade.TOPIC.fullmatch(name):
+    if not jebiga.TOPIC.fullmatch(name):
         raise ValueError("Проверьте имя команды.")
     team = teams.from_folder(ROOT / "teams" / name, name)
-    roles = ade.local_profiles(ROOT)
-    topics = {key: ("local", ade.parse_expertise(key, raw))
-              for key, raw in ade.local_profiles(ROOT, "expertise").items()}
-    ade.validate_team(team, roles, topics)
+    roles = jebiga.local_profiles(ROOT)
+    topics = {key: ("local", jebiga.parse_expertise(key, raw))
+              for key, raw in jebiga.local_profiles(ROOT, "expertise").items()}
+    jebiga.validate_team(team, roles, topics)
     for role in team.required_roles:
-        ade.describe(role, roles[role])
-    path = output / f"ade-team-{name}-{team.config['version']}.zip"
+        jebiga.describe(role, roles[role])
+    path = output / f"jebiga-team-{name}-{team.config['version']}.zip"
     if path.exists() and teams.from_archive(path).files != team.files:
         raise ValueError("Пакет команды изменился. Увеличьте версию.")
     archive(path, {key: value.encode("utf-8") for key, value in team.files.items()})
 
 
 def build_agent(output, name):
-    roles = ade.local_profiles(ROOT)
+    roles = jebiga.local_profiles(ROOT)
     if name not in roles:
         raise ValueError(f"Не найдена роль {name}.")
-    ade.describe(name, roles[name])
+    jebiga.describe(name, roles[name])
     path = output / (name + ".agent")
     path.write_text(roles[name], encoding="utf-8")
     print(path)
 
 
 def build_catalog(output, version, kind):
-    ade.version_key(version)
-    entries = ade.local_profiles(ROOT, kind)
+    jebiga.version_key(version)
+    entries = jebiga.local_profiles(ROOT, kind)
     if kind == "roles":
         for name, value in entries.items():
-            ade.describe(name, value)
+            jebiga.describe(name, value)
     else:
-        roles = ade.local_profiles(ROOT)
+        roles = jebiga.local_profiles(ROOT)
         for name, value in entries.items():
-            topic = ade.parse_expertise(name, value)
+            topic = jebiga.parse_expertise(name, value)
             unknown = topic["instructions"].keys() - roles.keys()
             if unknown:
                 raise ValueError(f"В экспертизе {name} неизвестны роли {sorted(unknown)}.")
     if not entries:
         raise ValueError("Пустой каталог.")
-    pack = {"format": ade.PACKS[kind][0], "version": version, kind: entries}
-    path = output / f"ade-{kind}-{version}.json"
+    pack = {"format": jebiga.PACKS[kind][0], "version": version, kind: entries}
+    path = output / f"jebiga-{kind}-{version}.json"
     raw = json.dumps(pack, sort_keys=True, ensure_ascii=False, indent=2) + "\n"
     if path.exists() and path.read_text(encoding="utf-8") != raw:
         raise ValueError("Пакет с такой версией уже существует. Увеличьте версию.")
@@ -128,7 +128,7 @@ if __name__ == "__main__":
         parser.error("Укажите --core, --module, --adapter, --roles, --expertise, --agent или --team.")
     try:
         args.output.mkdir(parents=True, exist_ok=True)
-        for kind in ade.PACKS:
+        for kind in jebiga.PACKS:
             if version := getattr(args, kind):
                 build_catalog(args.output, version, kind)
         for name in args.agent:
@@ -142,4 +142,4 @@ if __name__ == "__main__":
         if args.core:
             build_core(args.output)
     except (OSError, ValueError) as exc:
-        sys.exit(f"Ошибка сборки ADE. {exc}")
+        sys.exit(f"Ошибка сборки JEBIGA. {exc}")

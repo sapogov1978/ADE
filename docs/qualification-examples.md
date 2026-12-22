@@ -1,4 +1,4 @@
-# Как проверить универсальность решения ADE
+# Как проверить универсальность решения JEBIGA
 
 Core 0.7.0 проверяет оба профиля по [модели компетенций](adr/0003-competency-model.md). В каталоге [examples/qualification](../examples/qualification) находятся файлы профилей и [критерии для трёх уровней](../examples/qualification/competencies.toml).
 
@@ -72,7 +72,7 @@ exhibition_layout = "План зала поможет выбрать точку 
 
 ## Разработка как частный случай
 
-В [команде разработки](../teams/development/development.workflow) аналитик описывает поведение продукта и критерии приёмки. Если меняются границы систем, архитектор определяет компоненты и ограничения. [Технолог](../roles/architecture/ade_technologist.toml) изучает проект, сравнивает варианты и обосновывает выбор стека. Аналитик сверяет решение с требованиями. ПМ представляет его на согласование.
+В [команде разработки](../teams/development/development.workflow) аналитик описывает поведение продукта и критерии приёмки. Если меняются границы систем, архитектор определяет компоненты и ограничения. [Технолог](../roles/architecture/jebiga_technologist.toml) изучает проект, сравнивает варианты и обосновывает выбор стека. Аналитик сверяет решение с требованиями. ПМ представляет его на согласование.
 
 Если стек ещё неизвестен, первым заданием может быть сравнение вариантов. После согласования технолог определяет требования к исполнителям каждого задания. Профиль ниже показывает требования к результату до подбора конкретной роли.
 
@@ -107,22 +107,22 @@ pytest = "Проект уже использует этот инструмент
 
 Для проверки FastAPI агент Б получает отдельный пример с готовым хранилищем. Он реализует обработчик запроса и проверяет два случая. При допустимом запросе обработчик вызывает хранилище один раз. При ошибке входных данных обработчик возвращает согласованный ответ без обращения к хранилищу. Проверяющий сверяет код и воспроизводит оба случая.
 
-Если другое задание требует Rust, служба проверяет владение Rust. Профили [разработчика серверной части](../roles/engineering/ade_backend.toml) и [разработчика Python](../roles/engineering/ade_python.toml) сами по себе такого подтверждения не дают.
+Если другое задание требует Rust, служба проверяет владение Rust. Профили [разработчика серверной части](../roles/engineering/jebiga_backend.toml) и [разработчика Python](../roles/engineering/jebiga_python.toml) сами по себе такого подтверждения не дают.
 
 Разрешение на подключение роли также не подтверждает владение Rust. Пока нет проверяемых критериев и доказательств, задание останется без допуска.
 
 ## Как проверить оба профиля
 
-Выполните команды в проекте с установленным Core. Используйте новую задачу без команды. Ниже её номер `ADE-001`. Подставьте путь к копии ADE и фактический номер задачи.
+Выполните команды в проекте с установленным Core. Используйте новую задачу без команды. Ниже её номер `JEBIGA-001`. Подставьте путь к копии JEBIGA и фактический номер задачи.
 
 ```sh
-ade=.agents/skills/ade/scripts/ade.py
-examples=~/ADE/examples/qualification
-python3 "$ade" new --no-team
-python3 "$ade" qualify ADE-001 define "$examples/exhibition.toml" --catalog "$examples/competencies.toml"
-python3 "$ade" qualify ADE-001 define "$examples/reservation.toml" --catalog "$examples/competencies.toml"
-python3 "$ade" qualify ADE-001 compare E1
-python3 "$ade" qualify ADE-001 compare Z1
+jebiga=.agents/skills/jebiga/scripts/jebiga.py
+examples=~/JEBIGA/examples/qualification
+python3 "$jebiga" new --no-team
+python3 "$jebiga" qualify JEBIGA-001 define "$examples/exhibition.toml" --catalog "$examples/competencies.toml"
+python3 "$jebiga" qualify JEBIGA-001 define "$examples/reservation.toml" --catalog "$examples/competencies.toml"
+python3 "$jebiga" qualify JEBIGA-001 compare E1
+python3 "$jebiga" qualify JEBIGA-001 compare Z1
 ```
 
-Даже при пустом каталоге ролей для `E1` видны два обязательных умения. Для `Z1` видны три умения и цепочка `fastapi → python`. Пока кандидатов нет, оба списка рекомендаций пусты. Дальнейшие шаги показаны в [инструкции по допуску](../.agents/skills/ade/references/qualification.md).
+Даже при пустом каталоге ролей для `E1` видны два обязательных умения. Для `Z1` видны три умения и цепочка `fastapi → python`. Пока кандидатов нет, оба списка рекомендаций пусты. Дальнейшие шаги показаны в [инструкции по допуску](../.agents/skills/jebiga/references/qualification.md).

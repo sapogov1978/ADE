@@ -12,14 +12,14 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples/budget"
-TASK = "ADE-001"
-ROLE = "ade_pilot"
+TASK = "JEBIGA-001"
+ROLE = "jebiga_pilot"
 FAKE = """
 import json, os, sys, time
 from pathlib import Path
 q = json.load(sys.stdin)
 assert q["api"] == 1 and "SECRET" not in os.environ
-assert not Path(".ade").exists()
+assert not Path(".jebiga").exists()
 home = Path.home()
 model = q["model"]
 if q["action"] == "describe":
@@ -46,16 +46,16 @@ class TestRuntime(unittest.TestCase):
         self.root = Path(folder.name)
         self.project = self.root / "project"
         self.project.mkdir()
-        self.state = self.project / ".ade"
+        self.state = self.project / ".jebiga"
         self.task = self.state / "tasks" / TASK
-        self.cli = self.project / ".agents/skills/ade/scripts/ade.py"
+        self.cli = self.project / ".agents/skills/jebiga/scripts/jebiga.py"
         self.adapter = self.root / "custom adapter.py"
         self.adapter.write_text(FAKE)
         (self.root / "version").write_text("1")
         self.env = dict(PATH="", HOME=str(self.root), SECRET="not for adapters")
         self.command("--core", ".", script=ROOT / "install.py")
         (self.state / "extensions" / (ROLE + ".agent")).write_text(
-            'name="ade_pilot"\ndescription="Испытатель"\ndeveloper_instructions="Составьте протокол"')
+            'name="jebiga_pilot"\ndescription="Испытатель"\ndeveloper_instructions="Составьте протокол"')
         self.command("new")
         self.command("add", TASK, ROLE)
 
@@ -102,7 +102,7 @@ class TestRuntime(unittest.TestCase):
         self.add("reader", "missing", "--replace", fail=True)
         self.adapter.unlink()
         self.assertTrue(self.data("runtime", "check", "reader")["available"])
-        self.command("run", TASK, "ade_unknown", "--runtime", "reader", fail=True, stdin="Тест")
+        self.command("run", TASK, "jebiga_unknown", "--runtime", "reader", fail=True, stdin="Тест")
         self.command("run", TASK, ROLE, "--runtime", "reader", fail=True, stdin="")
         result = json.loads(self.start())
         self.assertEqual(result["result"], "work Проверка")

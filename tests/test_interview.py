@@ -176,7 +176,7 @@ class TestInterview(unittest.TestCase):
         self.assertEqual(interview.run(self.db, history=True)[0]["changes"][1]["answer"], "касание")
 
     def test_no_second_question_and_no_asking_for_research(self):
-        self.commit(question("goal"), question("market", owner="ade_marketing"), ask("goal"))
+        self.commit(question("goal"), question("market", owner="jebiga_marketing"), ask("goal"))
         for changes in [[ask("market")], [question("next"), ask("next")],
                         [dict(op="answer", id="goal", source="guess", answer="x", result="x")]]:
             with self.assertRaises(ValueError):
@@ -185,7 +185,7 @@ class TestInterview(unittest.TestCase):
         self.commit(answer("goal", "Для игры"))
         with self.assertRaises(ValueError):
             self.commit(ask("market"))
-        self.commit(dict(op="delegate", id="market", owner="ade_marketing",
+        self.commit(dict(op="delegate", id="market", owner="jebiga_marketing",
                          reason="Проверить спрос", when="до оценки"))
         self.assertIn("market", self.state["blockers"])
         self.assertEqual(self.state["rounds"], 1)
@@ -229,7 +229,7 @@ class TestInterview(unittest.TestCase):
         self.commit(question("stage", areas=["scope"]), ask("stage"))
         self.commit(dict(op="withdraw", id="stage", feedback="Что такое первый этап?",
                          reason="Предложение готовит команда", when="до согласования",
-                         owner="ade_product_manager"))
+                         owner="jebiga_product_manager"))
         self.assertEqual((self.state["turns"], self.state["rounds"]), (12, 11))
         self.assertTrue(self.state["checkpoint"])
         self.assertIn("scope", self.state["missing"])

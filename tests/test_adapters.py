@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = Path(".agents/skills/ade")
+SKILL = Path(".agents/skills/jebiga")
 KEY = "temporary-offline-value"
 
 
@@ -25,14 +25,14 @@ class AdapterTests(unittest.TestCase):
         self.home = Path(directory.name)
         self.project = self.home / "example project"
         self.project.mkdir()
-        self.state = self.project / ".ade"
-        self.cli = self.project / SKILL / "scripts/ade.py"
+        self.state = self.project / ".jebiga"
+        self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.env = dict(PATH="", HOME=str(self.home))
         self.command("--core", ".", cli=ROOT / "install.py")
         self.source = self.project / "counter.py"
         self.installed = self.state / "extensions/counter.adapter"
         self.create = ("add", "reader", "--adapter", "counter", "--model", "demo")
-        self.run_role = ("run", "ADE-001", "ade_reader", "--runtime", "reader")
+        self.run_role = ("run", "JEBIGA-001", "jebiga_reader", "--runtime", "reader")
 
     def command(self, *args, cli=None, error=False, stdin=""):
         result = subprocess.run([sys.executable, cli or self.cli, *args], cwd=self.project, env=self.env,
@@ -47,19 +47,19 @@ class AdapterTests(unittest.TestCase):
         return result if error else json.loads(result)
 
     def start(self):
-        (self.state / "extensions/ade_reader.agent").write_text(
-            'name="ade_reader"\ndescription="Читатель"\ndeveloper_instructions="Проверьте текст."')
+        (self.state / "extensions/jebiga_reader.agent").write_text(
+            'name="jebiga_reader"\ndescription="Читатель"\ndeveloper_instructions="Проверьте текст."')
         self.command("new", "--no-team")
-        self.command("add", "ADE-001", "ade_reader")
+        self.command("add", "JEBIGA-001", "jebiga_reader")
 
     def test_guide_from_standalone_archive(self):
         self.command("--core", "--output", self.home, cli=ROOT / "tools/build_release.py")
-        archive = next(self.home.glob("ade-core-*.zip"))
+        archive = next(self.home.glob("jebiga-core-*.zip"))
         with ZipFile(archive) as bundle:
             bundle.extractall(self.home)
         self.project = self.home / "archive"
         self.project.mkdir()
-        self.cli = self.project / SKILL / "scripts/ade.py"
+        self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.command(".", cli=self.home / archive.stem / "install.py")
         guide = (self.project / SKILL / "references/adapters.md").read_text()
         blocks = re.findall(r"```sh\n(.*?)```", guide, re.S)
@@ -68,7 +68,7 @@ class AdapterTests(unittest.TestCase):
             if line.startswith("python3"):
                 self.command(*shlex.split(line)[2:])
         role = blocks[3].split("<<'TOML'\n")[1].split("\nTOML")[0]
-        (self.project / ".ade/extensions/ade_reader.agent").write_text(role)
+        (self.project / ".jebiga/extensions/jebiga_reader.agent").write_text(role)
         for line in blocks[3].splitlines():
             if line.startswith("python3"):
                 self.command(*shlex.split(line)[2:])
@@ -115,7 +115,7 @@ class AdapterTests(unittest.TestCase):
         self.rt("uninstall", "counter")
         self.assertTrue(self.source.is_file())
         self.assertTrue((self.state / "runtimes/reader.json").is_file())
-        self.assertEqual(len(list((self.state / "tasks/ADE-001/runs").glob("*.json"))), 1)
+        self.assertEqual(len(list((self.state / "tasks/JEBIGA-001/runs").glob("*.json"))), 1)
         self.assertNotIn("counter", self.rt("discover")["providers"])
         self.rt("check", "reader", error=True)
         self.rt("install", self.source)
@@ -169,29 +169,29 @@ class AdapterTests(unittest.TestCase):
         self.rt("init", "counter")
         code = self.source.read_text().replace('delivery="local"', 'delivery="external"')
         code = code.replace('    words =', '''    import os
-    assert os.environ["ADE_API_KEY"]
-    assert not {"ADE_COUNTER_API_KEY", "XAI_API_KEY"} & os.environ.keys()
+    assert os.environ["JEBIGA_API_KEY"]
+    assert not {"JEBIGA_COUNTER_API_KEY", "XAI_API_KEY"} & os.environ.keys()
     words =''').replace('    info = describe', '''    import os
     if request["action"] == "describe":
-        assert "ADE_API_KEY" not in os.environ
+        assert "JEBIGA_API_KEY" not in os.environ
     info = describe''')
         self.source.write_text(code)
         self.rt("install", self.source)
-        self.rt(*self.create, "--allow-external", "--credential", "env:ADE_COUNTER_API_KEY", error=True)
+        self.rt(*self.create, "--allow-external", "--credential", "env:JEBIGA_COUNTER_API_KEY", error=True)
         self.rt("install", self.source, "--api-key", "--replace")
         self.rt(*self.create, error=True)
         for ref in ["env:XAI_API_KEY", "env:OTHER_API_KEY", KEY]:
             self.rt(*self.create, "--allow-external", "--credential", ref, error=True)
         self.rt(*self.create, "--allow-external")
-        self.assertIn("ADE_COUNTER_API_KEY", self.rt("check", "reader", error=True))
-        self.env.update(ADE_COUNTER_API_KEY=KEY, XAI_API_KEY="irrelevant")
+        self.assertIn("JEBIGA_COUNTER_API_KEY", self.rt("check", "reader", error=True))
+        self.env.update(JEBIGA_COUNTER_API_KEY=KEY, XAI_API_KEY="irrelevant")
         self.assertTrue(self.rt("check", "reader")["available"])
         row = json.loads(self.command(*self.run_role, stdin="Раз два"))
-        self.assertEqual(row["runtime"]["credential"], "env:ADE_COUNTER_API_KEY")
+        self.assertEqual(row["runtime"]["credential"], "env:JEBIGA_COUNTER_API_KEY")
         self.assertEqual(row["usage"]["words"], 2)
         self.rt("install", self.source, "--replace")
         self.command(*self.run_role, stdin="Раз", error=True)
-        self.source.write_text(code.replace('result=f"Количество слов — {words}."', 'result=os.environ["ADE_API_KEY"]'))
+        self.source.write_text(code.replace('result=f"Количество слов — {words}."', 'result=os.environ["JEBIGA_API_KEY"]'))
         self.rt("install", self.source, "--api-key", "--replace")
         self.rt(*self.create, "--allow-external", "--replace")
         self.assertIn("ключ API", self.command(*self.run_role, stdin="Раз", error=True))
@@ -207,13 +207,13 @@ class AdapterTests(unittest.TestCase):
         code = path.read_text()
         code = code[:code.index("def describe")] + snippet + "\n\ndef main()" + code.split("def main()")[1]
         path.write_text(code)
-        self.env["ADE_ATLAS_API_KEY"] = KEY
+        self.env["JEBIGA_ATLAS_API_KEY"] = KEY
         for line in re.findall(r"```sh\n(.*?)```", guide, re.S)[4].splitlines():
             self.command(*shlex.split(line)[2:])
         namespace = {"__name__": "test"}
         exec(compile(code, str(path), "exec"), namespace)
         request = dict(model="text-v1", id="trial", instructions="Роль", context="Пример")
-        with patch("http.client.HTTPSConnection") as client, patch.dict(os.environ, {"ADE_API_KEY": KEY}, clear=True):
+        with patch("http.client.HTTPSConnection") as client, patch.dict(os.environ, {"JEBIGA_API_KEY": KEY}, clear=True):
             response = client.return_value.getresponse.return_value
             response.status = 200
             response.read.return_value = b'{"model":"text-v1","completed":true,"text":"OK"}'
@@ -221,7 +221,7 @@ class AdapterTests(unittest.TestCase):
             headers = client.return_value.request.call_args.kwargs["headers"]
             self.assertEqual(headers["Authorization"], "Bearer " + KEY)
             self.assertNotIn(KEY, str(client.return_value.request.call_args.kwargs["body"]))
-            os.environ["ADE_API_KEY"] = KEY
+            os.environ["JEBIGA_API_KEY"] = KEY
             response.status = 302
             with self.assertRaises(SystemExit):
                 namespace["run"](request)

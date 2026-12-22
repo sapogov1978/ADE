@@ -1,4 +1,5 @@
 /.ade/
+/.jebiga/
 /.githooks/
 /tools/install_git_hooks.sh
 /tests/test_git_hooks.py

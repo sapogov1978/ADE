@@ -1,0 +1,63 @@
+{
+  "codex": {
+    "auth": "cli_login",
+    "cli": "codex",
+    "sha256": "96e21dbe57a331ebb993e8a9b9f9a07cd2727ca2e77b93e10efeef279dcb8abe",
+    "host_flags": [
+      "CODEX_THREAD_ID",
+      "CODEX_CI"
+    ]
+  },
+  "ollama": {
+    "auth": "local",
+    "cli": "ollama",
+    "sha256": "aaf84ed65acab5114412f7585d45b0d1a8bd53f9b859dc67a58bac12b3c18e3b"
+  },
+  "qwen": {
+    "auth": "api_key",
+    "env": "DASHSCOPE_API_KEY",
+    "cli": "qwen",
+    "regions": [
+      "singapore",
+      "beijing",
+      "hong_kong"
+    ],
+    "sha256": "b7691b8da61f6490ac28b9ffc0c84fbc697b8ce4c14eab8e21cb194a26091be6",
+    "host_flags": [
+      "QWEN_CODE"
+    ]
+  },
+  "grok": {
+    "auth": "api_key",
+    "env": "XAI_API_KEY",
+    "cli": "grok",
+    "sha256": "0d499ea541def675d390a9de147ceca10c0898b40ad1c468eccc6de625257a75"
+  },
+  "deepseek": {
+    "auth": "api_key",
+    "env": "DEEPSEEK_API_KEY",
+    "sha256": "6c0daa9096f7b32ccb8816028a99da208d441244facb3e12536c9e9cb5490342"
+  },
+  "claude": {
+    "auth": "api_key",
+    "env": "ANTHROPIC_API_KEY",
+    "cli": "claude",
+    "sha256": "ddf94c5d1a9ec8d9c655775fa5c35dd71792847ff490bdca121d14f77be30f89",
+    "host_flags": [
+      "CLAUDECODE",
+      "CLAUDE_CODE_ENTRYPOINT"
+    ]
+  },
+  "gemini": {
+    "auth": "api_key",
+    "env": "GEMINI_API_KEY",
+    "cli": "gemini",
+    "sha256": "82521136dc529fb87a274daef3c4a933c6fba992d10c1d4575192b0440b5322c",
+    "host_flags": [
+      "GEMINI_CLI"
+    ],
+    "alternative_env": [
+      "GOOGLE_API_KEY"
+    ]
+  }
+}

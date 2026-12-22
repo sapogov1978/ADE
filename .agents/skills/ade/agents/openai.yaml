@@ -1,6 +1,0 @@
-interface:
-  display_name: "ADE"
-  short_description: "Подключение команд и выполнение задач в Codex"
-  default_prompt: "$ade"
-policy:
-  allow_implicit_invocation: true

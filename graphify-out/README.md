@@ -1,11 +1,11 @@
-# Граф репозитория ADE
+# Граф репозитория JEBIGA
 
 Откройте [graph.html](graph.html) в браузере из локальной копии. [Отчёт](GRAPH_REPORT.md) показывает группы связанных файлов и функций. [Граф в JSON](graph.json) содержит узлы и связи. [Опись Graphify](manifest.json) содержит сведения о файлах, которые обработал Graphify.
 
-Для поиска из корня ADE выполните команды ниже.
+Для поиска из корня JEBIGA выполните команды ниже.
 
 ```sh
-graphify query "ade_business_analyst add_roles"
+graphify query "jebiga_business_analyst add_roles"
 graphify explain "stock_reservation"
 graphify query "interview.py profile_catalog"
 ```
@@ -19,4 +19,4 @@ python3 tools/update_graph.py --test
 git add -- graphify-out/GRAPH_REPORT.md graphify-out/graph.json graphify-out/graph.html graphify-out/manifest.json
 ```
 
-Граф показывает структуру ADE. ПМ ведёт граф вопросов и решений каждой задачи отдельно в `interview.sqlite`. См. [методику интервью](../teams/development/methods/interview/interview.md).
+Граф показывает структуру JEBIGA. ПМ ведёт граф вопросов и решений каждой задачи отдельно в `interview.sqlite`. См. [методику интервью](../teams/development/methods/interview/interview.md).

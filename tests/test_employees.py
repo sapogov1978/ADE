@@ -10,8 +10,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples/budget"
-TASK = "ADE-001"
-ROLE = "ade_pilot"
+TASK = "JEBIGA-001"
+ROLE = "jebiga_pilot"
 
 
 class EmployeeTests(unittest.TestCase):
@@ -19,22 +19,22 @@ class EmployeeTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.cli = self.root / ".agents/skills/ade/scripts/ade.py"
-        self.task = self.root / ".ade/tasks" / TASK
+        self.cli = self.root / ".agents/skills/jebiga/scripts/jebiga.py"
+        self.task = self.root / ".jebiga/tasks" / TASK
         self.command("--core", "--module", "management", ".", cli=ROOT / "install.py")
-        folder = self.root / ".ade/extensions"
-        for role in (ROLE, "ade_lead", "ade_staff"):
+        folder = self.root / ".jebiga/extensions"
+        for role in (ROLE, "jebiga_lead", "jebiga_staff"):
             (folder / (role + ".agent")).write_text(
                 f'name="{role}"\ndescription="Описание"\ndeveloper_instructions="Работает {role}"')
         (folder / "flight.team").write_text(
-            'name="flight"\nversion="1.0.0"\ndescription="Стенд"\nentry="ade_lead"\nworkflow="flight"\n'
-            'qualification_required=true\n[staffing]\nservice="ade_staff"\nmax_members=3\n'
+            'name="flight"\nversion="1.0.0"\ndescription="Стенд"\nentry="jebiga_lead"\nworkflow="flight"\n'
+            'qualification_required=true\n[staffing]\nservice="jebiga_staff"\nmax_members=3\n'
             'recruitment="automatic"\ntraining="automatic"')
         (folder / "flight.workflow").write_text(
-            'name="flight"\ndescription="Испытания"\nrequires=["ade_lead"]\ninstructions="Подготовьте протокол."')
+            'name="flight"\ndescription="Испытания"\nrequires=["jebiga_lead"]\ninstructions="Подготовьте протокол."')
         (folder / "rotation.expertise").write_text(
             'name="rotation"\ndescription="Разворот"\ndevelops=["flight_test"]\n[instructions]\n'
-            'ade_pilot="Проверьте угол разворота."')
+            'jebiga_pilot="Проверьте угол разворота."')
         self.command("new", "--team", "flight")
         (self.task / "proof.md").write_text("Протокол испытания.")
         adapter = self.root / "simulator.py"
@@ -104,14 +104,14 @@ print(json.dumps(reply))
         self.register("Ann", fail=True)
         self.command("employee", "register", "empty", ROLE, "--runtime", "", "--basis", "Проверка", fail=True)
         self.propose("", fail=True)
-        self.command("employee", "register", "none", "ade_absent", "--manual", "--basis", "Проверка", fail=True)
+        self.command("employee", "register", "none", "jebiga_absent", "--manual", "--basis", "Проверка", fail=True)
         self.propose()
         self.execute(fail=True)
         actor = self.assign()
         self.assertEqual((actor["runtime"]["name"], actor["access"], actor["cost"]), ("first", ["lab"], "50 в час"))
         self.assertEqual(self.execute()["binding"]["agent"], "ann")
         self.execute("--runtime", "second", fail=True)
-        self.command("run", TASK, "ade_lead", "--work", "F1", stdin="Проверка", fail=True)
+        self.command("run", TASK, "jebiga_lead", "--work", "F1", stdin="Проверка", fail=True)
         self.q("candidate", "F1", "ann", ROLE, "--basis", "Подмена", "--access", "other", fail=True)
         self.q("candidate", "F1", "ann", ROLE, "--basis", "Подмена", "--runtime", "second", fail=True)
         self.define("F2")
@@ -124,9 +124,9 @@ print(json.dumps(reply))
         self.admit(work="F2")
         self.assertEqual(self.execute(work="F2")["runtime"]["model"], "first-v1")
         self.command("new", "--team", "flight")
-        self.define(task="ADE-002")
-        self.nominate(task="ADE-002")
-        self.assertFalse(self.q("compare", "F1", task="ADE-002")["candidates"][0]["member"])
+        self.define(task="JEBIGA-002")
+        self.nominate(task="JEBIGA-002")
+        self.assertFalse(self.q("compare", "F1", task="JEBIGA-002")["candidates"][0]["member"])
         self.assertIn("ann", self.command("staff", TASK, "status"))
         self.assertEqual(json.loads(self.command("employee", "show", "ann"))["version"], 1)
 
@@ -164,7 +164,7 @@ print(json.dumps(reply))
         info = json.loads(self.command("employee", "show", "ann", "--task", TASK))
         self.assertIn("rotation", info["assignment"]["methods"])
         self.assertEqual([r["work"] for r in info["admitted"]], ["F1"])
-        self.command("message", TASK, "send", "--from", "ade_lead", "--to", "@ann", "--key", "m1",
+        self.command("message", TASK, "send", "--from", "jebiga_lead", "--to", "@ann", "--key", "m1",
                      stdin="Ваш протокол")
         self.assertEqual(json.loads(self.command("message", TASK, "inbox", "@bob")), [])
         self.assertIn("Ваш протокол", self.command("message", TASK, "inbox", "@ann"))

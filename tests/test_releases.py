@@ -14,8 +14,8 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = Path(".agents/skills/ade")
-ANALYST = "ade_business_analyst"
+SKILL = Path(".agents/skills/jebiga")
+ANALYST = "jebiga_business_analyst"
 
 
 class TestReleases(unittest.TestCase):
@@ -26,17 +26,17 @@ class TestReleases(unittest.TestCase):
         self.project = self.home / "target project"
         self.project.mkdir()
         self.out = self.home / "dist"
-        self.cli = self.project / SKILL / "scripts/ade.py"
-        self.first = self.project / ".ade/tasks/ADE-001"
+        self.cli = self.project / SKILL / "scripts/jebiga.py"
+        self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.8.0", "--team", "development",
-                     "--agent", ANALYST, "--agent", "ade_project_manager", "--agent", "ade_staffing", "--output", self.out)
-        self.module = self.out / "ade-management-0.3.0.zip"
-        self.team = self.out / "ade-team-development-0.9.0.zip"
-        self.package = self.out / "ade-roles-0.8.0.json"
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.9.0", "--team", "development",
+                     "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
+        self.module = self.out / "jebiga-management-0.4.0.zip"
+        self.team = self.out / "jebiga-team-development-0.10.0.zip"
+        self.package = self.out / "jebiga-roles-0.9.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None):
-        env = dict(os.environ, PATH=str(self.home / "empty"), ADE_HOME=str(self.home / "absent"))
+        env = dict(os.environ, PATH=str(self.home / "empty"), JEBIGA_HOME=str(self.home / "absent"))
         result = subprocess.run([sys.executable, *args], cwd=self.project, env=env,
                                 capture_output=True, text=True, input=stdin)
         if fail:
@@ -47,7 +47,7 @@ class TestReleases(unittest.TestCase):
         return result.stdout
 
     def test_core_archive_runs_without_source_and_keeps_project_settings(self):
-        archive = next(self.out.glob("ade-core-*.zip"))
+        archive = next(self.out.glob("jebiga-core-*.zip"))
         with ZipFile(archive) as bundle:
             for path in bundle.namelist():
                 self.assertNotIn("/scripts/policy/", path)
@@ -55,7 +55,7 @@ class TestReleases(unittest.TestCase):
                 self.assertNotIn(Path(path).name, {"employees.py", "employees.md", "staffing.py", "budget.py", "qualification.py",
                                                    "management.md", "staffing.md", "budget.md", "qualification.md"})
                 self.assertNotIn(Path(path).suffix, {".toml", ".team", ".agent", ".workflow", ".expertise"})
-                for name in (ANALYST, "ade_project_manager", "ade_staffing", "interview.py", "interview.sqlite"):
+                for name in (ANALYST, "jebiga_project_manager", "jebiga_staffing", "interview.py", "interview.sqlite"):
                     self.assertNotIn(name, path)
                     self.assertNotIn(name.encode(), bundle.read(path))
             bundle.extractall(self.home)
@@ -66,26 +66,44 @@ class TestReleases(unittest.TestCase):
         self.run_cli(unpacked / "install.py", ".")
         shutil.rmtree(unpacked)
         self.assertEqual(instructions.read_text(), "LOCAL")
-        self.assertFalse((self.project / ".ade/source").exists())
+        self.assertFalse((self.project / ".jebiga/source").exists())
         self.assertFalse((self.project / ".githooks").exists())
         start = self.run_cli(self.cli, "new")
         self.assertIn("Каталог пуст.", start)
         self.assertFalse((self.first / "team").exists())
-        self.run_cli(self.cli, "add", "ADE-001", ANALYST, fail=True)
+        self.run_cli(self.cli, "add", "JEBIGA-001", ANALYST, fail=True)
         self.run_cli(self.cli, "install-team", self.team, fail=True)
         self.run_cli(self.cli, "install-roles", self.package)
-        self.assertNotIn("ade_qa", self.run_cli(self.cli, "list", "ADE-001"))
-        self.run_cli(self.cli, "extend", "ADE-001")
-        self.run_cli(self.cli, "add", "ADE-001", ANALYST, "ade_qa")
-        self.assertEqual({p.stem for p in (self.first / "roles").iterdir()}, {ANALYST, "ade_qa"})
+        self.assertNotIn("jebiga_qa", self.run_cli(self.cli, "list", "JEBIGA-001"))
+        self.run_cli(self.cli, "extend", "JEBIGA-001")
+        self.run_cli(self.cli, "add", "JEBIGA-001", ANALYST, "jebiga_qa")
+        self.assertEqual({p.stem for p in (self.first / "roles").iterdir()}, {ANALYST, "jebiga_qa"})
         self.assertFalse((self.first / "interview.sqlite").exists())
+
+    def test_legacy_workspace_is_separate_and_read_only(self):
+        old = self.project / ".ade/tasks/ADE-001"
+        old.mkdir(parents=True)
+        (old / "task.md").write_text("Карточка ADE-001")
+        (old / "revision").write_text("local")
+        (old / "result.md").write_text("Итог")
+        self.run_cli(ROOT / "install.py", "--core", ".")
+        self.run_cli(self.cli, "new")
+        self.assertEqual(self.first.name, "JEBIGA-001")
+        self.assertIn(".ade/tasks/ADE-001/result.md", self.run_cli(self.cli, "context", "ADE-001"))
+        self.assertIn(".jebiga/tasks/JEBIGA-001/task.md", self.run_cli(self.cli, "context", self.first.name))
+        self.run_cli(self.cli, "result", "ADE-001", stdin="Другое решение", fail=True)
+        self.run_cli(self.cli, "context", "ADE-001/../../", fail=True)
+        (old / "task.md").rename(old / "original")
+        (old / "task.md").symlink_to(old / "original")
+        self.run_cli(self.cli, "context", "ADE-001", fail=True)
+        self.assertEqual((old / "result.md").read_text(), "Итог")
 
     def editing(self):
         guide = (self.project / SKILL / "references/extensions.md").read_text()
-        folder = self.project / ".ade/extensions"
+        folder = self.project / ".jebiga/extensions"
         files = re.findall(r"```toml\n(.*?)```", guide, re.S)
         self.assertEqual(len(files), 4)
-        for filename, text in zip(("ade_editor.agent", "units.expertise", "review.workflow", "editing.team"), files):
+        for filename, text in zip(("jebiga_editor.agent", "units.expertise", "review.workflow", "editing.team"), files):
             (folder / filename).write_text(text)
         return folder
 
@@ -96,14 +114,14 @@ class TestReleases(unittest.TestCase):
         local = self.editing()
         self.run_cli(self.cli, "use", "editing")
         self.run_cli(self.cli, "new")
-        context = self.run_cli(self.cli, "context", "ADE-001")
+        context = self.run_cli(self.cli, "context", "JEBIGA-001")
         self.assertIn("Найдите числа", context)
         self.assertIn("Прочитайте указанный документ", context)
         self.assertNotIn("интервью", context.lower())
-        self.assertEqual([p.stem for p in (self.first / "roles").iterdir()], ["ade_editor"])
+        self.assertEqual([p.stem for p in (self.first / "roles").iterdir()], ["jebiga_editor"])
         self.assertFalse((self.first / "interview.sqlite").exists())
-        self.run_cli(self.cli, "result", "ADE-001", stdin="Единицы указаны.")
-        self.run_cli(self.cli, "result", "ADE-001", stdin="Повтор.", fail=True)
+        self.run_cli(self.cli, "result", "JEBIGA-001", stdin="Единицы указаны.")
+        self.run_cli(self.cli, "result", "JEBIGA-001", stdin="Повтор.", fail=True)
         self.assertEqual((self.first / "result.md").read_text().strip(), "Единицы указаны.")
         for agent in self.out.glob("*.agent"):
             shutil.copyfile(agent, local / agent.name)
@@ -113,21 +131,21 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.cli, "install-team", self.team)
         self.run_cli(self.cli, "use", "development")
         self.run_cli(self.cli, "new")
-        task = self.first.parent / "ADE-002"
-        self.assertIn("Основной чат — ade_project_manager", self.run_cli(self.cli, "context", task.name))
+        task = self.first.parent / "JEBIGA-002"
+        self.assertIn("Основной чат — jebiga_project_manager", self.run_cli(self.cli, "context", task.name))
         brief = self.run_cli(self.cli, "brief", task.name, ANALYST)
         self.assertIn("интервью", brief)
         self.assertIn("requirements_interview", brief)
         self.assertNotIn("requirements_interview", self.run_cli(self.cli, "list"))
         self.assertNotIn("интервью", (task / "roles" / (ANALYST + ".toml")).read_text())
-        self.assertNotIn("после каждых 12", self.run_cli(self.cli, "brief", task.name, "ade_project_manager").lower())
+        self.assertNotIn("после каждых 12", self.run_cli(self.cli, "brief", task.name, "jebiga_project_manager").lower())
         script = task / "team/tools/interview.py"
         self.assertIn("process", json.loads(self.run_cli(script, "profiles")))
         initial = json.loads(self.run_cli(script))
         batch = dict(version=0, method=initial["method"], changes=[dict(op="profile", name="process")])
         saved = self.run_cli(script, "record", stdin=json.dumps(batch))
         self.run_cli(self.cli, "use", "--none")
-        for folder in (local, self.project / ".ade/teams"):
+        for folder in (local, self.project / ".jebiga/teams"):
             folder.rename(self.home / folder.name)
         self.assertIn("Каталог пуст.", self.run_cli(self.cli, "list"))
         self.assertIn("Каталог пуст.", self.run_cli(self.cli, "new"))
@@ -136,8 +154,15 @@ class TestReleases(unittest.TestCase):
         legacy = ROOT / "teams/development/tools/interview.py"
         self.assertEqual(self.run_cli(legacy, "--task", task.name, "show"), saved)
         self.run_cli(legacy, "--task", task.name, "record", stdin=json.dumps(batch), fail=True)
+        old = self.project / ".ade/tasks/ADE-002"
+        old.mkdir(parents=True)
+        for name in ("revision", "interview.sqlite"):
+            shutil.copyfile(task / name, old / name)
+        self.assertEqual(self.run_cli(legacy, "--task", old.name, "show"), saved)
+        self.run_cli(legacy, "--task", old.name, "record", stdin=json.dumps(batch), fail=True)
+        self.assertEqual((old / "interview.sqlite").read_bytes(), old_db)
         self.assertEqual((task / "interview.sqlite").read_bytes(), old_db)
-        self.assertIn("Найдите числа", self.run_cli(self.cli, "context", "ADE-001"))
+        self.assertIn("Найдите числа", self.run_cli(self.cli, "context", "JEBIGA-001"))
         self.assertEqual(self.cli.read_bytes(), original)
         self.run_cli(self.cli, "install-roles", self.package)
         self.run_cli(self.cli, "install-team", self.team)
@@ -149,7 +174,7 @@ class TestReleases(unittest.TestCase):
         folder = self.editing()
         config = folder / "editing.team"
         original = config.read_text()
-        for invalid in [original.replace("ade_editor", "ade_missing"), original.replace("units", "missing"),
+        for invalid in [original.replace("jebiga_editor", "jebiga_missing"), original.replace("units", "missing"),
                         original.replace("review", "../escape")]:
             config.write_text(invalid)
             self.run_cli(self.cli, "new", "--team", "editing", fail=True)
@@ -162,7 +187,7 @@ class TestReleases(unittest.TestCase):
             z.writestr("../escape", "текст")
         self.run_cli(self.cli, "install-roles", self.package)
         self.run_cli(self.cli, "install-team", self.team, fail=True)
-        self.assertFalse((self.project / ".ade/teams").exists())
+        self.assertFalse((self.project / ".jebiga/teams").exists())
 
     def test_upgrade_adds_roles_without_replacing_existing_task_profiles(self):
         self.run_cli(ROOT / "install.py", "--core", ".")
@@ -170,29 +195,29 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.cli, "install-roles", self.package)
         self.run_cli(self.cli, "new")
         origin = json.loads(self.package.read_text())
-        old = origin["roles"]["ade_python"]
+        old = origin["roles"]["jebiga_python"]
         origin["version"] = "0.10.0"
-        origin["roles"]["ade_python"] = old + "\n# Новая редакция\n"
-        origin["roles"]["ade_extra"] = old.replace("ade_python", "ade_extra")
+        origin["roles"]["jebiga_python"] = old + "\n# Новая редакция\n"
+        origin["roles"]["jebiga_extra"] = old.replace("jebiga_python", "jebiga_extra")
         self.package.write_text(json.dumps(origin))
         self.run_cli(self.cli, "install-roles", self.package)
-        self.assertNotIn("ade_extra", self.run_cli(self.cli, "list", "ADE-001"))
-        self.assertIn("ade_extra", self.run_cli(self.cli, "new"))
-        self.run_cli(self.cli, "extend", "ADE-001")
-        for number in ("ADE-001", "ADE-002"):
-            self.run_cli(self.cli, "add", number, "ade_extra", "ade_python")
-        self.assertEqual((self.first / "roles/ade_python.toml").read_text(), old)
-        self.assertEqual((self.first.parent / "ADE-002/roles/ade_python.toml").read_text(),
-                         origin["roles"]["ade_python"])
+        self.assertNotIn("jebiga_extra", self.run_cli(self.cli, "list", "JEBIGA-001"))
+        self.assertIn("jebiga_extra", self.run_cli(self.cli, "new"))
+        self.run_cli(self.cli, "extend", "JEBIGA-001")
+        for number in ("JEBIGA-001", "JEBIGA-002"):
+            self.run_cli(self.cli, "add", number, "jebiga_extra", "jebiga_python")
+        self.assertEqual((self.first / "roles/jebiga_python.toml").read_text(), old)
+        self.assertEqual((self.first.parent / "JEBIGA-002/roles/jebiga_python.toml").read_text(),
+                         origin["roles"]["jebiga_python"])
         self.run_cli(self.cli, "new", "--local-roles", fail=True)
         self.run_cli(ROOT / "install.py", ".", fail=True)
 
     def build_expertise(self):
         self.run_cli(self.build, "--expertise", "0.1.0", "--output", self.out)
-        return self.out / "ade-expertise-0.1.0.json"
+        return self.out / "jebiga-expertise-0.1.0.json"
 
     def staff(self, *args, **kwargs):
-        return self.run_cli(self.cli, "staff", "ADE-001", *args, **kwargs)
+        return self.run_cli(self.cli, "staff", "JEBIGA-001", *args, **kwargs)
 
     def propose(self, *args, **kwargs):
         return self.staff("propose", *args, "--stage", "Проверка", "--reason", "Два канала заказа",
@@ -209,7 +234,7 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.cli, "install-team", self.team)
         self.run_cli(self.cli, "use", "development")
         self.run_cli(self.cli, "new")
-        self.employee("observer", "ade_qa")
+        self.employee("observer", "jebiga_qa")
         return package
 
     def train_analyst(self, named=False):
@@ -261,11 +286,11 @@ class TestReleases(unittest.TestCase):
         self.staff("policy", "qualification_update", "fixed", "--decision", "Заморозить")
         self.update_reservation(package, "0.4.0", "Опишите судьбу", "Сверьте судьбу")
         self.assertIn("обновление запрещено", self.staff(*review))
-        self.assertIn("Проследите судьбу", self.run_cli(self.cli, "brief", "ADE-001", ANALYST))
+        self.assertIn("Проследите судьбу", self.run_cli(self.cli, "brief", "JEBIGA-001", ANALYST))
 
     def test_staffing_rollback_needs_previous_pass_and_another_trial(self):
         package = self.train_analyst()
-        brief = (self.cli, "brief", "ADE-001", ANALYST)
+        brief = (self.cli, "brief", "JEBIGA-001", ANALYST)
         original = self.run_cli(*brief)
         rollback = ("rollback", ANALYST, "stock_reservation", "--test", "Один резерв на два заказа")
         self.propose(*rollback, fail=True)
@@ -290,12 +315,12 @@ class TestReleases(unittest.TestCase):
         self.propose("retire", ANALYST, "requirements_interview", fail=True)
         self.staff("policy", "training", "approval", "--decision", "Согласовать снятие")
         self.assertIn("#4 pending", self.propose("retire", *method))
-        self.assertIn("stock_reservation", self.run_cli(self.cli, "brief", "ADE-001", ANALYST))
+        self.assertIn("stock_reservation", self.run_cli(self.cli, "brief", "JEBIGA-001", ANALYST))
         self.staff("approve", "4", "--decision", "Завершить назначение")
-        brief = self.run_cli(self.cli, "brief", "ADE-001", ANALYST)
+        brief = self.run_cli(self.cli, "brief", "JEBIGA-001", ANALYST)
         self.assertIn("requirements_interview", brief)
         self.assertNotIn("stock_reservation", brief)
-        self.run_cli(self.cli, "equip", "ADE-001", *method, fail=True)
+        self.run_cli(self.cli, "equip", "JEBIGA-001", *method, fail=True)
         self.propose("retire", *method, fail=True)
         self.staff("policy", "training", "automatic", "--decision", "Разрешить обучение")
         self.update_reservation(package, "0.2.0", "Проследите", "Проверьте")
@@ -304,10 +329,10 @@ class TestReleases(unittest.TestCase):
         self.staff("policy", "qualification_update", "fixed", "--decision", "Запретить обновления")
         self.staff("approve", "6", "--decision", "Закрытая заявка", fail=True)
         self.propose(*learn, fail=True)
-        self.assertEqual(brief, self.run_cli(self.cli, "brief", "ADE-001", ANALYST))
+        self.assertEqual(brief, self.run_cli(self.cli, "brief", "JEBIGA-001", ANALYST))
 
     def test_budget_guide_runs_from_offline_core_zip(self):
-        with ZipFile(next(self.out.glob("ade-core-*.zip"))) as archive:
+        with ZipFile(next(self.out.glob("jebiga-core-*.zip"))) as archive:
             archive.extractall(self.home / "core")
         self.run_cli(next((self.home / "core").glob("*/install.py")), "--module", self.module, ".")
         self.editing()
@@ -320,7 +345,7 @@ class TestReleases(unittest.TestCase):
         plan, = re.findall(r"```toml\n(.*?)```", guide, re.S)
         (self.project / "review.toml").write_text(plan)
         for line in guide.splitlines():
-            if not line.startswith('python3 "$ade" '):
+            if not line.startswith('python3 "$jebiga" '):
                 continue
             if " record " in line:
                 (self.first / "check.md").write_text("Пропуск только у числа 25")
@@ -340,22 +365,22 @@ class TestReleases(unittest.TestCase):
 
     def test_budget_gates_automatic_training_in_installed_team(self):
         self.staffed_project()
-        self.assertIn("ade_financial_analyst", self.run_cli(self.cli, "list", "ADE-001"))
+        self.assertIn("jebiga_financial_analyst", self.run_cli(self.cli, "list", "JEBIGA-001"))
         budget = (self.cli, "budget")
         self.run_cli(*budget, "set", "--limit", "rusk=50", "--capacity", "slot=1", "--decision", "Лимиты")
         self.staff("policy", "training", "automatic", "--decision", "Обучать участников")
         self.propose("training", ANALYST, "stock_reservation", "--test", "Два канала")
         self.staff("trial", "2", fail=True)
         self.staff("check", "2", "pass", "--evidence", "Без испытания", fail=True)
-        result = self.run_cli(*budget, "overhead", "ADE-001", "staff.2", ROOT / "examples/budget/inspection.toml")
+        result = self.run_cli(*budget, "overhead", "JEBIGA-001", "staff.2", ROOT / "examples/budget/inspection.toml")
         self.assertIn("Два канала", self.staff("trial", "2"))
         self.staff("check", "2", "pass", "--evidence", "Один резерв")
         self.run_cli(*budget, "close", str(json.loads(result)["id"]), "--reason", "Без расходов")
-        self.assertIn("Бюджет проекта", self.run_cli(self.cli, "context", "ADE-001"))
+        self.assertIn("Бюджет проекта", self.run_cli(self.cli, "context", "JEBIGA-001"))
 
     def test_qualification_tracks_approved_changes_to_method_scope(self):
         package = self.train_analyst(named=True)
-        q = (self.cli, "qualify", "ADE-001")
+        q = (self.cli, "qualify", "JEBIGA-001")
         folder = self.first / "team/methods/qualification"
         self.run_cli(*q, "define", folder / "discovery.toml", "--catalog", folder / "competencies.toml")
         self.run_cli(*q, "candidate", "DISCOVERY", "ba", ANALYST, "--basis", "Ведёт интервью")
@@ -387,9 +412,9 @@ class TestReleases(unittest.TestCase):
         (self.first / "review.md").write_text("Результат принят.")
         manual, _ = guide.split("## Испытание и допуск")
         for line in manual.splitlines():
-            if line.startswith('python3 "$ade" '):
+            if line.startswith('python3 "$jebiga" '):
                 self.run_cli(self.cli, *shlex.split(line)[2:])
-        self.assertIn("finished", self.run_cli(self.cli, "qualify", "ADE-001", "status"))
+        self.assertIn("finished", self.run_cli(self.cli, "qualify", "JEBIGA-001", "status"))
 
     def test_qualification_runtime_guide_works_offline(self):
         self.staffed_project()
@@ -407,7 +432,7 @@ print(json.dumps(reply))
 """)
         self.run_cli(self.cli, "runtime", "add", "local_reader", "--adapter", adapter, "--model", "test")
         folder = self.first / "team/methods/qualification"
-        self.run_cli(self.cli, "qualify", "ADE-001", "define", folder / "discovery.toml",
+        self.run_cli(self.cli, "qualify", "JEBIGA-001", "define", folder / "discovery.toml",
                      "--catalog", folder / "competencies.toml")
         guide = (self.project / SKILL / "references/qualification.md").read_text()
         _, example = guide.split("## Испытание и допуск")
@@ -416,7 +441,7 @@ print(json.dumps(reply))
         for line in example.splitlines():
             if line.startswith("echo "):
                 body = shlex.split(line)[1]
-            if line.strip().startswith('python3 "$ade" '):
+            if line.strip().startswith('python3 "$jebiga" '):
                 args = shlex.split(line.replace("RUN_ID", trial))[2:]
                 output = self.run_cli(self.cli, *args, stdin=body)
                 if args[0] == "staff":
@@ -431,42 +456,42 @@ print(json.dumps(reply))
 
     def test_recruitment_does_not_replace_admission_or_restore_it_after_release(self):
         self.staffed_project()
-        q = (self.cli, "qualify", "ADE-001")
+        q = (self.cli, "qualify", "JEBIGA-001")
         folder = ROOT / "examples/qualification"
         self.run_cli(*q, "define", folder / "exhibition.toml", "--catalog", folder / "competencies.toml")
-        self.run_cli(*q, "candidate", "E1", "observer", "ade_qa", "--basis", "Проверка сценария")
+        self.run_cli(*q, "candidate", "E1", "observer", "jebiga_qa", "--basis", "Проверка сценария")
         (self.first / "trial.md").write_text("Протокол испытания")
         for skill in ("group_activity_design", "observation_planning"):
             self.run_cli(*q, "record", "E1", "observer", skill, "2", "pass",
                          "--observed", "Выполнено", "--reviewer", "lead", "--proof", "trial.md")
         grant = (*q, "admit", "E1", "observer", "--reason", "Уровни подтверждены")
-        brief = (self.cli, "brief", "ADE-001", "ade_qa", "--work", "E1")
-        self.propose("recruitment", "ade_qa", "--employee", "observer")
+        brief = (self.cli, "brief", "JEBIGA-001", "jebiga_qa", "--work", "E1")
+        self.propose("recruitment", "jebiga_qa", "--employee", "observer")
         self.run_cli(*grant, fail=True)
         self.staff("approve", "1", "--decision", "Подключить")
         self.run_cli(*brief, fail=True)
         self.run_cli(*grant)
         self.assertIn("observer", self.run_cli(*brief))
         self.staff("policy", "recruitment", "automatic", "--decision", "Разрешаю подбор")
-        self.propose("release", "ade_qa")
+        self.propose("release", "jebiga_qa")
         self.run_cli(*brief, fail=True)
-        self.propose("recruitment", "ade_qa", "--employee", "observer")
+        self.propose("recruitment", "jebiga_qa", "--employee", "observer")
         self.run_cli(*brief, fail=True)
         self.run_cli(*grant)
         self.assertIn("observer", self.run_cli(*brief))
 
     def test_message_addresses_follow_staffing_and_do_not_grant_access(self):
         self.staffed_project()
-        send = (self.cli, "message", "ADE-001", "send", "--from", ANALYST, "--to", "ade_qa", "--key", "review")
-        self.propose("recruitment", "ade_qa", "--employee", "observer")
+        send = (self.cli, "message", "JEBIGA-001", "send", "--from", ANALYST, "--to", "jebiga_qa", "--key", "review")
+        self.propose("recruitment", "jebiga_qa", "--employee", "observer")
         self.run_cli(*send, stdin="Проверка", fail=True)
         self.staff("approve", "1", "--decision", "Включить в состав")
         self.run_cli(*send, stdin="Проверка")
-        self.run_cli(self.cli, "brief", "ADE-001", "ade_qa", "--work", "review", fail=True)
-        self.propose("release", "ade_qa")
+        self.run_cli(self.cli, "brief", "JEBIGA-001", "jebiga_qa", "--work", "review", fail=True)
+        self.propose("release", "jebiga_qa")
         self.staff("approve", "2", "--decision", "Работа закончена")
         self.run_cli(*send, stdin="Проверка", fail=True)
-        self.run_cli(self.cli, "message", "ADE-001", "inbox", "ade_qa", fail=True)
+        self.run_cli(self.cli, "message", "JEBIGA-001", "inbox", "jebiga_qa", fail=True)
 
     def test_staffing_approval_release_and_separate_permissions(self):
         self.staffed_project()
@@ -474,43 +499,43 @@ print(json.dumps(reply))
         self.assertIn("Сначала сравните", service)
         self.assertIn(f"Совместимые экспертизы для {ANALYST}", service)
         self.assertIn("recruitment=approval", self.staff("status"))
-        self.run_cli(self.cli, "add", "ADE-001", "ade_qa", fail=True)
-        self.run_cli(self.cli, "equip", "ADE-001", ANALYST, "stock_reservation", fail=True)
-        self.propose("recruitment", "ade_unknown", fail=True)
-        self.propose("recruitment", "ade_staffing", fail=True)
+        self.run_cli(self.cli, "add", "JEBIGA-001", "jebiga_qa", fail=True)
+        self.run_cli(self.cli, "equip", "JEBIGA-001", ANALYST, "stock_reservation", fail=True)
+        self.propose("recruitment", "jebiga_unknown", fail=True)
+        self.propose("recruitment", "jebiga_staffing", fail=True)
         self.propose("release", ANALYST, fail=True)
         self.propose("recruitment", ANALYST, fail=True)
-        self.propose("recruitment", "ade_qa", fail=True)
-        self.assertIn("#1 pending", self.propose("recruitment", "ade_qa", "--employee", "observer"))
-        self.propose("recruitment", "ade_qa", "--employee", "observer", fail=True)
+        self.propose("recruitment", "jebiga_qa", fail=True)
+        self.assertIn("#1 pending", self.propose("recruitment", "jebiga_qa", "--employee", "observer"))
+        self.propose("recruitment", "jebiga_qa", "--employee", "observer", fail=True)
         self.staff("approve", "1", "--decision", " ", fail=True)
-        self.run_cli(self.cli, "brief", "ADE-001", "ade_qa", fail=True)
+        self.run_cli(self.cli, "brief", "JEBIGA-001", "jebiga_qa", fail=True)
         self.staff("reject", "1", "--decision", "Пока достаточно требований")
         self.staff("approve", "1", "--decision", "Поздно", fail=True)
-        self.assertFalse((self.first / "roles/ade_qa.toml").exists())
-        self.propose("recruitment", "ade_qa", "--employee", "observer")
+        self.assertFalse((self.first / "roles/jebiga_qa.toml").exists())
+        self.propose("recruitment", "jebiga_qa", "--employee", "observer")
         self.staff("approve", "2", "--decision", "Нужна независимая проверка")
-        self.run_cli(self.cli, "brief", "ADE-001", "ade_qa")
+        self.run_cli(self.cli, "brief", "JEBIGA-001", "jebiga_qa")
         self.staff("policy", "training", "fixed", "--decision", "Без новых методов")
-        self.propose("training", "ade_qa", "stock_reservation", "--test", "Проверка", fail=True)
-        self.assertIn("pending", self.propose("release", "ade_qa"))
+        self.propose("training", "jebiga_qa", "stock_reservation", "--test", "Проверка", fail=True)
+        self.assertIn("pending", self.propose("release", "jebiga_qa"))
         self.staff("approve", "4", "--decision", "Работа принята")
-        self.run_cli(self.cli, "brief", "ADE-001", "ade_qa", fail=True)
-        self.run_cli(self.cli, "add", "ADE-001", "ade_qa", fail=True)
-        self.assertNotIn("Участник ade_qa", self.staff("status"))
+        self.run_cli(self.cli, "brief", "JEBIGA-001", "jebiga_qa", fail=True)
+        self.run_cli(self.cli, "add", "JEBIGA-001", "jebiga_qa", fail=True)
+        self.assertNotIn("Участник jebiga_qa", self.staff("status"))
         self.assertIn("Пока достаточно требований", self.staff("status"))
         self.run_cli(self.cli, "new")
-        self.assertIn("training=approval", self.run_cli(self.cli, "staff", "ADE-002", "status"))
+        self.assertIn("training=approval", self.run_cli(self.cli, "staff", "JEBIGA-002", "status"))
 
     def test_staffing_automatic_training_and_independent_package_update(self):
         package = self.staffed_project()
-        brief = (self.cli, "brief", "ADE-001", ANALYST)
+        brief = (self.cli, "brief", "JEBIGA-001", ANALYST)
         base = self.run_cli(*brief)
         self.staff("policy", "training", "automatic", "--decision", "Разрешаю обучение")
         method = (ANALYST, "stock_reservation", "--test", "Два заказа. Остаток неотрицательный")
         self.propose("qualification_update", *method, fail=True)
         self.propose("training", ANALYST, "stock_reservation", fail=True)
-        self.propose("training", "ade_project_manager", *method[1:], fail=True)
+        self.propose("training", "jebiga_project_manager", *method[1:], fail=True)
         self.assertIn("#2 testing", self.propose("training", *method))
         self.staff("check", "2", "pass", "--evidence", "Пропуск", fail=True)
         self.assertIn("Проследите судьбу", self.staff("trial", "2"))
@@ -526,7 +551,7 @@ print(json.dumps(reply))
         data["expertise"]["stock_reservation"] = topic.replace("Проследите", "Проверьте")
         package.write_text(json.dumps(data))
         self.run_cli(self.cli, "install-expertise", package)
-        self.assertIn("Проверьте обновление stock_reservation", self.run_cli(self.cli, "context", "ADE-001"))
+        self.assertIn("Проверьте обновление stock_reservation", self.run_cli(self.cli, "context", "JEBIGA-001"))
         self.assertIn("#3 pending", self.propose("qualification_update", *method))
         self.staff("trial", "3", fail=True)
         self.staff("approve", "3", "--decision", "Проверить обновление")
@@ -543,7 +568,7 @@ print(json.dumps(reply))
         self.assertNotIn("Проследите судьбу", current)
         self.assertNotIn("Проверьте обновление", self.staff("status"))
         self.assertEqual((self.first / "expertise-revision").read_text().strip(), "0.1.0")
-        self.assertIn("pending", self.propose("recruitment", "ade_qa", "--employee", "observer"))
+        self.assertIn("pending", self.propose("recruitment", "jebiga_qa", "--employee", "observer"))
 
     def test_staffing_custom_team_limits_and_fixed_rule(self):
         self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
@@ -551,24 +576,24 @@ print(json.dumps(reply))
         self.run_cli(self.cli, "install-roles", self.package)
         config = folder / "editing.team"
         original = config.read_text()
-        section = '\n[staffing]\nservice = "ade_resources"\n'
+        section = '\n[staffing]\nservice = "jebiga_resources"\n'
         for invalid in ['max_members = true', 'max_members = 0', 'training = "yes"', 'other = 1']:
             config.write_text(original + section + invalid)
             self.run_cli(self.cli, "new", "--team", "editing", fail=True)
-        config.write_text(original + section.replace("ade_resources", "ade_missing"))
+        config.write_text(original + section.replace("jebiga_resources", "jebiga_missing"))
         self.run_cli(self.cli, "new", "--team", "editing", fail=True)
         self.assertFalse(self.first.exists())
         config.write_text(original + section + 'max_members = 2\ntraining = "fixed"\nrecruitment = "automatic"')
         self.run_cli(self.cli, "new", "--team", "editing")
         self.staff("policy", "training", "automatic", "--decision", "Смена", fail=True)
-        self.assertIn("applied", self.propose("recruitment", "ade_qa"))
-        self.propose("recruitment", "ade_python", fail=True)
-        self.assertIn("applied", self.propose("release", "ade_qa"))
-        self.assertIn("applied", self.propose("recruitment", "ade_python"))
-        self.assertIn("Участник ade_python", self.staff("status"))
+        self.assertIn("applied", self.propose("recruitment", "jebiga_qa"))
+        self.propose("recruitment", "jebiga_python", fail=True)
+        self.assertIn("applied", self.propose("release", "jebiga_qa"))
+        self.assertIn("applied", self.propose("recruitment", "jebiga_python"))
+        self.assertIn("Участник jebiga_python", self.staff("status"))
 
     def test_core_examples_work_offline_and_send_distinct_instructions(self):
-        archive = next(self.out.glob("ade-core-*.zip"))
+        archive = next(self.out.glob("jebiga-core-*.zip"))
         with ZipFile(archive) as bundle:
             bundle.extractall(self.home)
         unpacked = self.home / archive.stem
@@ -576,31 +601,31 @@ print(json.dumps(reply))
         shutil.rmtree(unpacked)
         examples = ROOT / "examples"
         self.run_cli(self.cli, "install-roles", self.package)
-        folder = self.project / ".ade/extensions"
+        folder = self.project / ".jebiga/extensions"
         self.assertEqual(list(folder.iterdir()), [])
         topic = folder / "order_pickup.expertise"
-        agent = folder / "ade_logistics.agent"
+        agent = folder / "jebiga_logistics.agent"
         shutil.copyfile(examples / topic.name, topic)
         self.assertIn("order_pickup", self.run_cli(self.cli, "list"))
         self.assertNotIn(agent.stem, self.run_cli(self.cli, "new"))
-        self.run_cli(self.cli, "add", "ADE-001", ANALYST)
-        original = self.run_cli(self.cli, "equip", "ADE-001", ANALYST, topic.stem)
+        self.run_cli(self.cli, "add", "JEBIGA-001", ANALYST)
+        original = self.run_cli(self.cli, "equip", "JEBIGA-001", ANALYST, topic.stem)
         self.assertIn("Разберите один заказ", original)
         shutil.copyfile(examples / agent.name, agent)
         topic.write_text(topic.read_text().replace("Разберите", "Проверьте") +
-                         '\nade_logistics = "Проверьте возврат со склада."\n')
-        self.run_cli(self.cli, "extend", "ADE-001")
-        self.run_cli(self.cli, "add", "ADE-001", agent.stem)
-        self.run_cli(self.cli, "equip", "ADE-001", agent.stem, topic.stem, fail=True)
-        self.assertEqual(self.run_cli(self.cli, "brief", "ADE-001", ANALYST), original)
-        self.assertIn("ade_business_analyst, ade_logistics", self.run_cli(self.cli, "new"))
+                         '\njebiga_logistics = "Проверьте возврат со склада."\n')
+        self.run_cli(self.cli, "extend", "JEBIGA-001")
+        self.run_cli(self.cli, "add", "JEBIGA-001", agent.stem)
+        self.run_cli(self.cli, "equip", "JEBIGA-001", agent.stem, topic.stem, fail=True)
+        self.assertEqual(self.run_cli(self.cli, "brief", "JEBIGA-001", ANALYST), original)
+        self.assertIn("jebiga_business_analyst, jebiga_logistics", self.run_cli(self.cli, "new"))
         agent.unlink()
         topic.unlink()
         self.assertNotIn("order_pickup", self.run_cli(self.cli, "list"))
-        self.run_cli(self.cli, "extend", "ADE-002")
-        self.run_cli(self.cli, "add", "ADE-002", ANALYST, agent.stem)
-        analyst = self.run_cli(self.cli, "equip", "ADE-002", ANALYST, topic.stem)
-        logistics = self.run_cli(self.cli, "equip", "ADE-002", agent.stem, topic.stem)
+        self.run_cli(self.cli, "extend", "JEBIGA-002")
+        self.run_cli(self.cli, "add", "JEBIGA-002", ANALYST, agent.stem)
+        analyst = self.run_cli(self.cli, "equip", "JEBIGA-002", ANALYST, topic.stem)
+        logistics = self.run_cli(self.cli, "equip", "JEBIGA-002", agent.stem, topic.stem)
         self.assertIn("Проверьте один заказ", analyst)
         self.assertNotIn("возврат со склада", analyst)
         self.assertIn("Проследите путь", logistics)
@@ -609,56 +634,56 @@ print(json.dumps(reply))
 
     def test_invalid_extensions_cannot_change_an_open_task(self):
         self.run_cli(ROOT / "install.py", "--core", ".")
-        folder = self.project / ".ade/extensions"
+        folder = self.project / ".jebiga/extensions"
         self.run_cli(self.cli, "new")
         self.run_cli(self.cli, "install-roles", self.package)
         self.run_cli(self.cli, "install-expertise", self.build_expertise())
         role = 'name = "{}"\ndescription = "Описание"\ndeveloper_instructions = "Метод"'
         method = 'name = "{}"\ndescription = "Описание"\n[instructions]\n{} = "Метод"'
         for filename, content in [
-                ("ade_business_analyst.agent", role.format(ANALYST)),
-                ("ade_python.agent", role.format("ade_python")),
-                ("ade_other.agent", role.format("ade_typo")),
+                ("jebiga_business_analyst.agent", role.format(ANALYST)),
+                ("jebiga_python.agent", role.format("jebiga_python")),
+                ("jebiga_other.agent", role.format("jebiga_typo")),
                 ("bad.agent", role.format("bad")),
                 ("broken.expertise", "name ="),
-                ("unknown.expertise", method.format("unknown", "ade_typo")),
+                ("unknown.expertise", method.format("unknown", "jebiga_typo")),
                 ("stock_reservation.expertise", method.format("stock_reservation", ANALYST))]:
             with self.subTest(filename=filename):
                 path = folder / filename
                 path.write_text(content)
                 self.run_cli(self.cli, "list", fail=True)
                 self.run_cli(self.cli, "new", fail=True)
-                self.run_cli(self.cli, "extend", "ADE-001", fail=True)
+                self.run_cli(self.cli, "extend", "JEBIGA-001", fail=True)
                 path.unlink()
-        link = folder / "ade_other.agent"
+        link = folder / "jebiga_other.agent"
         external = self.home / "outside"
-        external.write_text(role.format("ade_other"))
+        external.write_text(role.format("jebiga_other"))
         link.symlink_to(external)
         self.run_cli(self.cli, "new", fail=True)
-        self.assertNotIn("ade_qa", self.run_cli(self.cli, "list", "ADE-001"))
+        self.assertNotIn("jebiga_qa", self.run_cli(self.cli, "list", "JEBIGA-001"))
         self.assertFalse((self.first / "expertise-revision").exists())
         self.assertFalse((self.first / "extensions.json").exists())
-        self.assertFalse((self.first.parent / "ADE-002").exists())
+        self.assertFalse((self.first.parent / "JEBIGA-002").exists())
 
     def test_local_profiles_and_packages_do_not_shadow_each_other(self):
         self.run_cli(ROOT / "install.py", "--core", ".")
-        folder = self.project / ".ade/extensions"
-        local = folder / "ade_python.agent"
-        local.write_text(json.loads(self.package.read_text())["roles"]["ade_python"])
+        folder = self.project / ".jebiga/extensions"
+        local = folder / "jebiga_python.agent"
+        local.write_text(json.loads(self.package.read_text())["roles"]["jebiga_python"])
         self.run_cli(self.cli, "new")
         self.run_cli(self.cli, "install-roles", self.package, fail=True)
-        self.assertFalse((self.project / ".ade/catalogs").exists())
+        self.assertFalse((self.project / ".jebiga/catalogs").exists())
         local.unlink()
         self.run_cli(self.cli, "install-roles", self.package)
-        self.run_cli(self.cli, "extend", "ADE-001", fail=True)
-        self.assertIn("проект ", self.run_cli(self.cli, "list", "ADE-001"))
+        self.run_cli(self.cli, "extend", "JEBIGA-001", fail=True)
+        self.assertIn("проект ", self.run_cli(self.cli, "list", "JEBIGA-001"))
         self.assertNotIn("проект ", self.run_cli(self.cli, "list"))
         example = ROOT / "examples/order_pickup.expertise"
         shutil.copyfile(example, folder / example.name)
         self.run_cli(self.cli, "install-expertise", self.build_expertise())
         self.run_cli(self.cli, "new")
-        self.run_cli(self.cli, "add", "ADE-002", ANALYST)
-        both = self.run_cli(self.cli, "equip", "ADE-002", ANALYST, "order_pickup", "stock_reservation")
+        self.run_cli(self.cli, "add", "JEBIGA-002", ANALYST)
+        both = self.run_cli(self.cli, "equip", "JEBIGA-002", ANALYST, "order_pickup", "stock_reservation")
         self.assertIn("order_pickup (проект ", both)
         self.assertIn("stock_reservation (0.1.0)", both)
 
@@ -668,12 +693,12 @@ print(json.dumps(reply))
         package = self.build_expertise()
         self.assertNotIn("stock_reservation", self.run_cli(self.cli, "new"))
         self.run_cli(self.cli, "install-expertise", package)
-        self.run_cli(self.cli, "add", "ADE-001", ANALYST)
+        self.run_cli(self.cli, "add", "JEBIGA-001", ANALYST)
         base = (self.first / "roles" / (ANALYST + ".toml")).read_bytes()
-        equip = [self.cli, "equip", "ADE-001"]
+        equip = [self.cli, "equip", "JEBIGA-001"]
         self.run_cli(*equip, ANALYST, "stock_reservation", fail=True)
-        self.run_cli(self.cli, "extend", "ADE-001")
-        self.run_cli(*equip, "ade_qa", "stock_reservation", fail=True)
+        self.run_cli(self.cli, "extend", "JEBIGA-001")
+        self.run_cli(*equip, "jebiga_qa", "stock_reservation", fail=True)
         self.run_cli(*equip, ANALYST, "stock_reservation", "missing", fail=True)
         self.assertFalse((self.first / "expertise").exists())
         self.run_cli(*equip, ANALYST, "stock_reservation")
@@ -683,18 +708,18 @@ print(json.dumps(reply))
         self.assertIn("Проследите судьбу", brief)
         self.assertNotIn("Одновременно оформите", brief)
         self.run_cli(self.cli, "install-roles", self.package)
-        self.run_cli(self.cli, "extend", "ADE-001")
-        self.run_cli(self.cli, "add", "ADE-001", "ade_qa", "ade_backend")
-        qa = self.run_cli(*equip, "ade_qa", "stock_reservation")
+        self.run_cli(self.cli, "extend", "JEBIGA-001")
+        self.run_cli(self.cli, "add", "JEBIGA-001", "jebiga_qa", "jebiga_backend")
+        qa = self.run_cli(*equip, "jebiga_qa", "stock_reservation")
         self.assertIn("Одновременно оформите", qa)
         self.assertNotIn("Проследите судьбу", qa)
-        self.run_cli(*equip, "ade_backend", "stock_reservation", fail=True)
+        self.run_cli(*equip, "jebiga_backend", "stock_reservation", fail=True)
         self.run_cli(*equip, "../invalid", "stock_reservation", fail=True)
         self.assertEqual((self.first / "roles" / (ANALYST + ".toml")).read_bytes(), base)
-        self.assertEqual(self.run_cli(self.cli, "brief", "ADE-001", ANALYST), brief)
+        self.assertEqual(self.run_cli(self.cli, "brief", "JEBIGA-001", ANALYST), brief)
         self.run_cli(self.cli, "new")
-        self.run_cli(self.cli, "add", "ADE-002", ANALYST)
-        self.assertNotIn("Экспертиза stock_reservation", self.run_cli(self.cli, "brief", "ADE-002", ANALYST))
+        self.run_cli(self.cli, "add", "JEBIGA-002", ANALYST)
+        self.assertNotIn("Экспертиза stock_reservation", self.run_cli(self.cli, "brief", "JEBIGA-002", ANALYST))
 
     def test_expertise_release_is_pinned_and_validated(self):
         self.run_cli(ROOT / "install.py", "--core", ".")
@@ -713,9 +738,9 @@ print(json.dumps(reply))
         topics["extra"] = topics["state_transitions"].replace("state_transitions", "extra")
         package.write_text(json.dumps(data))
         self.run_cli(self.cli, "install-expertise", package)
-        self.run_cli(self.cli, "extend", "ADE-001")
+        self.run_cli(self.cli, "extend", "JEBIGA-001")
         self.run_cli(self.cli, "new")
-        for task, expected in [("ADE-001", "Проследите судьбу"), ("ADE-002", "НОВАЯ ВЕРСИЯ")]:
+        for task, expected in [("JEBIGA-001", "Проследите судьбу"), ("JEBIGA-002", "НОВАЯ ВЕРСИЯ")]:
             self.run_cli(self.cli, "add", task, ANALYST)
             brief = self.run_cli(self.cli, "equip", task, ANALYST, "stock_reservation", "extra")
             self.assertIn(expected, brief)
@@ -727,12 +752,12 @@ print(json.dumps(reply))
         expected = self.run_cli(self.cli, "list")
         package = json.loads(self.package.read_text())
         roles = package["roles"]
-        changed = dict(roles, ade_qa=roles["ade_qa"] + "\n# Изменение\n")
-        for edits in (dict(format="ade-roles/2"), dict(version="../unsafe"), dict(version="0.0.1"),
-                      dict(roles=changed), dict(version="0.9.0", roles=dict(roles, ade_qa="invalid")),
-                      dict(version="0.9.0", roles={"ade_qa": roles["ade_qa"]}),
-                      dict(version="0.9.0", roles=dict(roles, ade_business_analyst="invalid"))):
+        changed = dict(roles, jebiga_qa=roles["jebiga_qa"] + "\n# Изменение\n")
+        for edits in (dict(format="jebiga-roles/2"), dict(version="../unsafe"), dict(version="0.0.1"),
+                      dict(roles=changed), dict(version="0.10.0", roles=dict(roles, jebiga_qa="invalid")),
+                      dict(version="0.10.0", roles={"jebiga_qa": roles["jebiga_qa"]}),
+                      dict(version="0.10.0", roles=dict(roles, jebiga_business_analyst="invalid"))):
             self.package.write_text(json.dumps({**package, **edits}))
             self.run_cli(self.cli, "install-roles", self.package, fail=True)
         self.assertEqual(self.run_cli(self.cli, "list"), expected)
-        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.8.0.json"])
+        self.assertEqual([p.name for p in (self.project / ".jebiga/catalogs").iterdir()], ["0.9.0.json"])

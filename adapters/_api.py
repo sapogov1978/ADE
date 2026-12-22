@@ -59,7 +59,7 @@ def serve(name, version, endpoint, build, parse):
             return
         if request["action"] != "run":
             sys.exit(45)
-        key = os.environ.pop("ADE_API_KEY", "")
+        key = os.environ.pop("JEBIGA_API_KEY", "")
         if not key:
             sys.exit(40)
         headers, body = build(request, key)

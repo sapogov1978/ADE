@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = Path(".agents/skills/ade/scripts")
+SCRIPTS = Path(".agents/skills/jebiga/scripts")
 sys.path.insert(0, str(ROOT / SCRIPTS))
 import connections
 import runtime
@@ -34,8 +34,8 @@ class ProviderTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.state = self.root / ".ade"
-        self.cli = self.root / SCRIPTS / "ade.py"
+        self.state = self.root / ".jebiga"
+        self.cli = self.root / SCRIPTS / "jebiga.py"
         self.env = dict(PATH="", HOME=str(self.root))
         self.cli_call(".", cli=ROOT / "install.py")
 
@@ -125,14 +125,14 @@ class ProviderTests(unittest.TestCase):
         self.cli_call("--core", *args, "--output", out, cli=ROOT / "tools/build_release.py")
         with ZipFile(next(out.glob("*.zip"))) as bundle:
             bundle.extractall(out)
-        core = next(out.glob("ade-core-*/install.py"))
+        core = next(out.glob("jebiga-core-*/install.py"))
         project = self.root / "clean"
         project.mkdir()
         self.cli_call(project, cli=core)
-        self.cli = project / SCRIPTS / "ade.py"
+        self.cli = project / SCRIPTS / "jebiga.py"
         self.assertEqual(json.loads(self.cli_call("runtime", "discover"))["providers"]["grok"]["adapter"], "separate")
         for name in sorted(CLOUD):
-            path = next(out.glob("ade-adapter-" + name + "-*.py"))
+            path = next(out.glob("jebiga-adapter-" + name + "-*.py"))
             self.assertEqual(sha256(path.read_bytes()).hexdigest(), connections.providers()[name]["sha256"])
             self.cli_call("runtime", "add", name, "--adapter", path, "--allow-external", "--model", "demo",
                           *(["--region", "singapore"] if name == "qwen" else []))
@@ -145,7 +145,7 @@ class ProviderTests(unittest.TestCase):
             run.assert_not_called()
             run.return_value.stdout = (KEY + "\n").encode()
             self.assertEqual(connections.get_key(config), KEY)
-            self.assertEqual(run.call_args.args[0][-5:], ["-s", "ADE.grok", "-a", "work", "-w"])
+            self.assertEqual(run.call_args.args[0][-5:], ["-s", "JEBIGA.grok", "-a", "work", "-w"])
             run.side_effect = subprocess.CalledProcessError(1, "security", stderr=KEY)
             with self.assertRaisesRegex(ValueError, "Связке ключей") as error:
                 connections.get_key(config)
@@ -156,8 +156,8 @@ class ProviderTests(unittest.TestCase):
         self.env.update(TEAM_API_KEY=KEY, OTHER_API_KEY="unrelated")
         self.register("grok", "--credential", "env:TEAM_API_KEY")
         self.cli_call("new", "--no-team", "--local-roles")
-        self.cli_call("add", "ADE-001", "ade_qa")
-        run = ("run", "ADE-001", "ade_qa", "--runtime", "grok_qa")
+        self.cli_call("add", "JEBIGA-001", "jebiga_qa")
+        run = ("run", "JEBIGA-001", "jebiga_qa", "--runtime", "grok_qa")
         del self.env["TEAM_API_KEY"]
         self.assertIn("TEAM_API_KEY", self.cli_call(*run, stdin=PROMPT, error=True))
         self.env.update(TEAM_API_KEY=KEY)
@@ -166,9 +166,9 @@ class ProviderTests(unittest.TestCase):
         skills = self.root / "skills.toml"
         skills.write_text('[competencies.boundary]\ncategory="Контроль"\ndescription="Проверить диапазон."\n'
                           'levels=["Назвать значения по обе стороны каждой границы.", "Написать тест.", "Проверить тесты."]')
-        qualify = ("qualify", "ADE-001")
+        qualify = ("qualify", "JEBIGA-001")
         self.cli_call(*qualify, "define", work, "--catalog", skills)
-        self.cli_call(*qualify, "candidate", "QA", "tester", "ade_qa", "--runtime", "grok_qa",
+        self.cli_call(*qualify, "candidate", "QA", "tester", "jebiga_qa", "--runtime", "grok_qa",
                       "--basis", "Граничные проверки")
         run += ("--work", "QA")
         helper = self.root / "offline.py"
@@ -178,7 +178,7 @@ class Offline:
     status = 200
     def __init__(self, host, timeout):
         assert host == 'api.grok.com'
-        assert all(k not in os.environ for k in ['OTHER_API_KEY','TEAM_API_KEY', 'ADE_API_KEY'])
+        assert all(k not in os.environ for k in ['OTHER_API_KEY','TEAM_API_KEY', 'JEBIGA_API_KEY'])
     def request(self, method, path, body, headers):
         assert (method,path) == ('POST','/v1/responses')
         assert headers['Authorization'] == 'Bearer ' + %r
@@ -197,7 +197,7 @@ import runpy, sys, subprocess
 real = subprocess.Popen
 def offline(cmd, **kw):
     if cmd[0] == sys.executable and cmd[1] == "-I":
-        if "ADE_API_KEY" in kw["env"]:
+        if "JEBIGA_API_KEY" in kw["env"]:
             cmd = cmd[:2] + ["-c", %r] + cmd[2:]
         else:
             assert "TEAM_API_KEY" not in kw["env"]
@@ -209,13 +209,13 @@ runpy.run_path(%r, run_name='__main__')
         self.cli_call(*run, stdin=PROMPT, cli=helper, error=True)
         trial = json.loads(self.cli_call(*run, "--trial", "tester", stdin=PROMPT, cli=helper))
         self.assertEqual(trial["binding"]["purpose"], "trial")
-        (self.state / "tasks/ADE-001/check.md").write_text("Проверены границы 0, 1, 9 и 10.")
+        (self.state / "tasks/JEBIGA-001/check.md").write_text("Проверены границы 0, 1, 9 и 10.")
         self.cli_call(*qualify, "record", "QA", "tester", "boundary", "1", "pass", "--run-id", trial["id"],
                       "--observed", "Проверены обе границы", "--proof", "check.md", "--reviewer", "lead")
         self.cli_call(*qualify, "admit", "QA", "tester", "--reason", "Получен ожидаемый результат")
         row = json.loads(self.cli_call(*run, stdin=PROMPT, cli=helper))
         self.assertEqual(row["binding"]["purpose"], "work")
-        self.assertEqual(row["role"], "ade_qa")
+        self.assertEqual(row["role"], "jebiga_qa")
         self.assertEqual(row["result"], "Проверьте 0, 1, 9 и 10.")
         self.assertEqual(row["usage"], GROK["usage"])
         self.env["XAI_API_KEY"] = KEY
@@ -234,7 +234,7 @@ class TransportTests(unittest.TestCase):
         if name == "qwen":
             data.update(region="hong_kong")
         result = StringIO()
-        with (patch.dict(os.environ, {"ADE_API_KEY": KEY}, clear=True),
+        with (patch.dict(os.environ, {"JEBIGA_API_KEY": KEY}, clear=True),
               patch("http.client.HTTPSConnection") as client, patch("sys.stdin", StringIO(json.dumps(data))),
               redirect_stdout(result)):
             response = client.return_value.getresponse.return_value

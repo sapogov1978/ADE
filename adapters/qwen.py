@@ -2,7 +2,7 @@
 
 from _api import chat_answer, chat_request, serve
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def endpoint(region, model):
