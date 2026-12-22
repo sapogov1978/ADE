@@ -49,7 +49,7 @@ python3 .agents/skills/ade/scripts/ade.py list
 python3 .agents/skills/ade/scripts/ade.py use editing
 ```
 
-Теперь можно написать в Codex «ADE Проверьте единицы измерения в README». Для одной задачи можно указать команду через `new --team editing`. Команда `use --none` отключает автоматический выбор. Команда `new --no-team` создаёт карточку без сценария.
+Создайте задачу через `new`. Передайте задание редактору по [инструкции для среды исполнения](runtime.md). Для одной задачи можно указать команду через `new --team editing`. Команда `use --none` отключает автоматический выбор. Команда `new --no-team` создаёт карточку без сценария.
 
 ## Правила формата
 
@@ -77,4 +77,4 @@ python3 .agents/skills/ade/scripts/ade.py equip ADE-001 ade_editor units
 python3 .agents/skills/ade/scripts/ade.py brief ADE-001 ade_editor
 ```
 
-После `add` можно назначить несколько методов через пробел. Команды `brief` и `context` выводят инструкции. Отдельных агентов запускает Codex по правилам сценария.
+После `add` можно назначить несколько методов через пробел. Команды `brief` и `context` выводят инструкции. Команда `run` передаёт задание выбранному адаптеру.

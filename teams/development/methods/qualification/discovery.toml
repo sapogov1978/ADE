@@ -1,5 +1,5 @@
 task = "DISCOVERY"
-decision = "development-0.6.0"
+decision = "development-0.7.0"
 result = "Выяснить цель и согласовать проверяемые требования с заказчиком."
 
 [required]

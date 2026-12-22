@@ -154,20 +154,23 @@ def manage_budget(repo, args):
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
+def trial(repo, task, rev, state, agent):
+    role, criteria = state.trial(agent)
+    state.ledger.require_overhead(task.name, f"trial.{state.candidates[agent]['id']}")
+    print("Только для контрольного задания. Рабочего допуска нет.")
+    print(json.dumps(criteria, ensure_ascii=False, indent=2))
+    if state.identity(role)["member"]:
+        api.agent_brief(repo, task, rev, role)
+    else:
+        raw = api.profiles(repo, task, rev, [role])[role]
+        print(tomllib.loads(raw)["developer_instructions"].strip())
+
+
 def qualify(repo, task, rev, args):
     state = registry(repo, task, rev)
     if args.action == "trial":
         state.select(args.work)
-        role, criteria = state.trial(args.agent)
-        state.ledger.require_overhead(task.name, f"trial.{state.candidates[args.agent]['id']}")
-        print("Только для контрольного задания. Рабочего допуска нет.")
-        print(json.dumps(criteria, ensure_ascii=False, indent=2))
-        if state.identity(role)["member"]:
-            api.agent_brief(repo, task, rev, role)
-        else:
-            raw = api.profiles(repo, task, rev, [role])[role]
-            print(tomllib.loads(raw)["developer_instructions"].strip())
-        return
+        return trial(repo, task, rev, state, args.agent)
     count = len(state.log)
     result = state.run(args)
     if len(state.log) != count:
@@ -175,7 +178,28 @@ def qualify(repo, task, rev, args):
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
-def before_brief(repo, task, rev, args):
+def run_options(parser):
+    parser.add_argument("--work", help="Профиль задания")
+    parser.add_argument("--trial", help="Испытать кандидата без рабочего допуска")
+
+
+def prepare_run(repo, task, rev, args, config):
+    if args.trial is not None:
+        state = registry(repo, task, rev)
+        state.select(args.work)
+        actor = state.candidates.get(args.trial)
+        if not actor or actor["role"] != args.role or actor.get("runtime") != config:
+            raise ValueError("Проверьте кандидата, роль и среду контрольного запуска.")
+        trial(repo, task, rev, state, args.trial)
+        return state.binding(actor)
+    if not args.work and requires_work(task, teams.snapshot(task)):
+        raise ValueError("Для запуска нужен допуск. Укажите --work.")
+    binding = before_brief(repo, task, rev, args, config)
+    api.agent_brief(repo, task, rev, args.role)
+    return binding or {}
+
+
+def before_brief(repo, task, rev, args, config=None):
     role, work = args.role, args.work
     state = registry(repo, task, rev)
     if not work:
@@ -191,6 +215,8 @@ def before_brief(repo, task, rev, args):
         grant = state.authorized()
         if grant["role"] != role:
             raise ValueError("Для задания выбран другой исполнитель.")
+        if grant.get("runtime") != config:
+            raise ValueError("Для запуска нужна среда из допуска. Проверьте run --runtime и qualify status.")
         reservation = state.ledger.require_funding(task.name, work, grant)
         if reservation:
             print(f"Резерв #{reservation}")
@@ -199,6 +225,8 @@ def before_brief(repo, task, rev, args):
         print("Решение — " + state.req.profile["decision"])
         if state.req.profile.get("conditions"):
             print("Условия — " + json.dumps(state.req.profile["conditions"], ensure_ascii=False))
+        return dict(purpose="work", work=work, revision=state.rev, agent=grant["agent"],
+                    admission=grant["id"], candidate=grant["candidate"], reservation=reservation)
 
 
 def latest_methods(repo, rev, task, team):

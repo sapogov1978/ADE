@@ -1,7 +1,8 @@
 """Карточки задач, каталоги ADE и расширения проекта."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
+from io import StringIO
 from hashlib import sha256
 import importlib.util
 import json
@@ -14,6 +15,7 @@ import tempfile
 import time
 import tomllib
 
+import runtime
 import workspace
 import teams
 from teams import ROLE, NAME as TOPIC, VERSION, checked as check_path
@@ -22,7 +24,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".ade"
 TASK = re.compile(r"ADE-[0-9]{3,}")
-CORE_VERSION = "0.9.0"
+CORE_VERSION = "0.10.0"
 PACKS = {"roles": ("ade-roles/1", "catalogs", ROLE),
          "expertise": ("ade-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -697,6 +699,36 @@ def record_result(task, text):
     print(path.relative_to(PROJECT))
 
 
+def execute(repo, args):
+    task, rev = open_task(args.task)
+    context = sys.stdin.read().strip()
+    if not context:
+        raise ValueError("Передайте задание и разрешённый контекст через стандартный ввод.")
+    instructions = StringIO()
+    with assignment_lock(STATE, "project.lock"), assignment_lock(task), redirect_stdout(instructions):
+        if check_path(task / "result.md").exists():
+            raise ValueError("Задача уже завершена.")
+        config, source_code = runtime.read_profile(STATE, args.runtime)
+        runtime.require_available(STATE, config)
+        if policy and hasattr(policy, "prepare_run"):
+            binding = policy.prepare_run(repo, task, rev, args, config)
+        else:
+            if policy:
+                args.work = getattr(args, "work", None)
+                if policy.requires_work(task, teams.snapshot(task)):
+                    raise ValueError("Для этой проверки модуль должен поддерживать запуск через адаптер.")
+                policy.before_brief(repo, task, rev, args)
+            agent_brief(repo, task, rev, args.role)
+            binding = {}
+        if (not isinstance(binding, dict) or binding.get("purpose", "work") not in ("trial", "work")
+                or not instructions.getvalue().strip()):
+            raise ValueError("Модуль не подготовил инструкции и назначение для запуска.")
+        # Не допускаем замены среды, участника или резерва во время проверки.
+        runtime.verify(STATE, config, source_code)
+    # Во время ответа модели другие участники могут работать с проектом.
+    return runtime.dispatch(task, args.role, config, source_code, instructions.getvalue().strip(), context, binding)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -725,9 +757,19 @@ def main():
         if action == "brief":
             brief = sub
     workspace.commands(commands)
+    runner = runtime.commands(commands)
     extra = policy.commands(commands, brief) if policy else set()
+    if policy and hasattr(policy, "run_options"):
+        policy.run_options(runner)
     args = parser.parse_args()
     repo = source()
+    if args.command == "runtime":
+        STATE.mkdir(exist_ok=True)
+        with assignment_lock(STATE, "project.lock"):
+            info = runtime.manage(STATE, args)
+        return print(json.dumps(info, ensure_ascii=False, indent=2))
+    if args.command == "run":
+        return print(json.dumps(execute(repo, args), ensure_ascii=False, indent=2))
     if args.command in extra:
         return policy.run(repo, args)
     if args.command in workspace.COMMANDS:

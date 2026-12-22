@@ -1,11 +1,12 @@
-![ADE — платформа для команд ИИ-агентов в Codex](docs/ade.svg)
+![ADE — платформа для команд ИИ-агентов](docs/ade.svg)
 
-<p align="center"><strong>29&nbsp;ролей</strong> &nbsp;·&nbsp; <strong>2&nbsp;общие&nbsp;экспертизы</strong> &nbsp;·&nbsp; <strong>4&nbsp;профиля&nbsp;интервью</strong></p>
+<p align="center"><strong>2&nbsp;адаптера</strong> &nbsp;·&nbsp; <strong>29&nbsp;ролей</strong> &nbsp;·&nbsp; <strong>2&nbsp;общие&nbsp;экспертизы</strong> &nbsp;·&nbsp; <strong>4&nbsp;профиля&nbsp;интервью</strong></p>
 
-**ADE — платформа для команд ИИ-агентов в Codex.** Опишите, чего хотите добиться. Подключите [готовую команду разработки](CONCEPT.md#команда-разработки) или соберите свою.
+**ADE — платформа для команд ИИ-агентов.** Опишите, чего хотите добиться. Подключите [готовую команду разработки](CONCEPT.md#команда-разработки) или соберите свою.
 
 ## Что даёт ADE
 
+- **Выбирайте модель для каждого задания.** Сравните результаты испытаний и сметы. Подключите [Codex CLI, Ollama или свой адаптер](.agents/skills/ade/references/runtime.md).
 - **Начните с идеи.** Команда уточнит цель и предложит [следующий шаг](docs/qualification-examples.md). Заранее перечислять специалистов не нужно.
 - **Договоритесь о результате.** Определите вместе с командой, как проверить успех. Если требования изменятся, пересмотрите зависимые решения.
 - **Узнайте, кому поручить работу.** ADE [сравнит кандидатов](.agents/skills/ade/references/qualification.md) по результатам проверок и покажет, какие умения ещё нужно подтвердить.
@@ -21,6 +22,8 @@ ADE Core хранит задачи, [решения, связи и сообще�
 flowchart TB
     core(["ADE Core"]) --- team("Команда<br/>.team")
     team -->|Состав команды| agent("Агенты<br/>.agent")
+    core -->|Запуск задания| adapter("Адаптер исполнения")
+    adapter --> modelNode("Модель")
     core -.->|По выбору проекта| rules("Модуль управления")
     team -.->|По запросу| service("Кадровая служба")
     service -.->|Подбор и обучение| agent
@@ -31,7 +34,7 @@ flowchart TB
     classDef component fill:#E6FBF5,stroke:#21AC90,color:#103C39
     classDef process fill:#F0ECFF,stroke:#9981E7,color:#31245B
     class core platform
-    class agent,expertise,service,rules component
+    class agent,expertise,service,rules,adapter,modelNode component
     class workflow,team process
 ```
 
@@ -39,7 +42,7 @@ flowchart TB
 
 ## Как скачать
 
-Понадобятся Git, Python 3.11+, Codex с поддержкой отдельных агентов и доступ к закрытому репозиторию.
+Понадобятся Git, Python 3.11+ и доступ к закрытому репозиторию.
 
 ```sh
 git clone https://github.com/sapogov1978/ADE.git ~/ADE
@@ -47,7 +50,7 @@ git clone https://github.com/sapogov1978/ADE.git ~/ADE
 
 ## Как запустить
 
-В корне своего проекта подключите готовую команду разработки.
+**В Codex** подключите готовую команду разработки из корня проекта.
 
 ```sh
 python3 ~/ADE/install.py .
@@ -58,6 +61,13 @@ python3 ~/ADE/install.py .
 > ADE Мы дважды продаём последний экземпляр товара через сайт и по телефону. Хочу это исправить.
 
 Аналитик уточнит, какой заказ получает последний экземпляр. Менеджер предложит способ проверки и объяснит, кому поручить работу. По умолчанию каждое изменение состава или методики требует вашего согласия.
+
+**Без Codex** подключите тот же каталог через командную строку. Для [выбора модели](.agents/skills/ade/references/runtime.md) используйте `runtime add`.
+
+```sh
+python3 ~/ADE/install.py --no-chat .
+python3 .agents/skills/ade/scripts/ade.py list
+```
 
 ## Подробнее
 

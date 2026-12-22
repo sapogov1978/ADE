@@ -10,9 +10,10 @@ from zipfile import BadZipFile, ZipFile
 SOURCE = Path(__file__).resolve().parent
 SKILL = Path(".agents/skills/ade")
 FILES = (
-    "SKILL.md", "agents/openai.yaml", "scripts/ade.py", "scripts/teams.py",
+    "scripts/ade.py", "scripts/teams.py", "scripts/runtime.py", "references/runtime.md",
     "scripts/workspace.py", "assets/task.md", "references/extensions.md", "references/workspace.md",
 )
+CHAT_FILES = ("SKILL.md", "agents/openai.yaml")
 MANIFEST = "scripts/policy/module.json"
 
 
@@ -41,7 +42,7 @@ def module_payload(module):
         raise ValueError("Проверьте имя модуля, версию и версию интерфейса.")
     paths = data.get("files")
     if (not isinstance(paths, list) or "scripts/policy/__init__.py" not in paths
-            or any(not isinstance(k, str) or k in FILES or not re.fullmatch(
+            or any(not isinstance(k, str) or k in FILES + CHAT_FILES or not re.fullmatch(
                 r"(scripts/policy/[a-z_][a-z0-9_]*[.]py|references/[a-z_][a-z0-9_]*[.]md)", k) for k in paths)
             or len(set(paths)) != len(paths)):
         raise ValueError("Проверьте пути модуля.")
@@ -54,15 +55,15 @@ def module_payload(module):
     return data, files
 
 
-def payload():
-    files = {name: SOURCE / SKILL / name for name in FILES}
+def payload(chat=False):
+    files = {name: SOURCE / SKILL / name for name in FILES + (CHAT_FILES if chat else ())}
     for path in files.values():
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"Проверьте исходный файл ADE — {path}")
     return files
 
 
-def install(project, core=False, module=None):
+def install(project, core=False, module=None, chat=None):
     target = project / SKILL
     state = project / ".ade"
     if not project.is_dir():
@@ -71,7 +72,7 @@ def install(project, core=False, module=None):
         print("Базовый комплект уже входит в репозиторий ADE.")
         return
     core = core or (SOURCE / "CORE").is_file()
-    files = {k: path.read_bytes() for k, path in payload().items()}
+    files = {k: path.read_bytes() for k, path in payload(not core if chat is None else chat).items()}
     if not core and not module and (SOURCE / SKILL / MANIFEST).is_file():
         module = json.loads((SOURCE / SKILL / MANIFEST).read_bytes())["name"]
     metadata, extra = module_payload(module)
@@ -141,9 +142,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="Каталог целевого проекта")
     parser.add_argument("--core", action="store_true", help="Установить автономный ADE Core")
+    parser.add_argument("--chat", action=argparse.BooleanOptionalAction,
+                        help="Установить интеграцию чата из исходного репозитория")
     parser.add_argument("--module", help="Имя модуля из комплекта или путь к доверенному архиву")
     args = parser.parse_args()
     try:
-        install(args.project.resolve(), args.core, args.module)
+        install(args.project.resolve(), args.core, args.module, args.chat)
     except (ValueError, OSError, BadZipFile) as error:
         sys.exit(f"Ошибка ADE. {error}")

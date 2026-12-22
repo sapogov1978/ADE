@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import tomllib
 
+import runtime
 from teams import NAME, ROLE, checked, relative, strings
 
 
@@ -29,11 +30,13 @@ def commands(parser):
             sub.add_argument("agent")
         if action == "candidate":
             sub.add_argument("role")
+            sub.add_argument("--runtime", help="Проверяемый профиль среды и модели")
             sub.add_argument("--basis", required=True, help="Основание выбора и границы ответственности")
             sub.add_argument("--access", action="append", default=[])
             sub.add_argument("--availability")
             sub.add_argument("--cost")
         if action == "record":
+            sub.add_argument("--run-id", help="Номер контрольного запуска в выбранной среде")
             sub.add_argument("skill")
             sub.add_argument("level", type=int, choices=(1, 2, 3))
             sub.add_argument("outcome", choices=("pass", "fail"))
@@ -76,7 +79,7 @@ def proof(task, file):
 def read_definition(path, catalog_path):
     profile = tomllib.loads(checked(path).read_text(encoding="utf-8"))
     allowed = {"task", "decision", "result", "role", "required", "preferred", "conditions",
-               "reasons", "access", "independent_of"}
+               "reasons", "access", "independent_of", "runtime"}
     if profile.keys() - allowed:
         raise ValueError("Неизвестные поля профиля — " + ", ".join(sorted(profile.keys() - allowed)))
     text(profile.get("task"), "task", IDENT)
@@ -86,6 +89,13 @@ def read_definition(path, catalog_path):
         text(profile["role"], "role", ROLE)
     strings(profile, "access", NAME)
     strings(profile, "independent_of", IDENT)
+    if "runtime" in profile:
+        rule = profile["runtime"]
+        if (not isinstance(rule, dict) or rule.keys() - {"tools", "local_only", "max_trial_ms"}
+                or type(rule.get("local_only", False)) is not bool
+                or type(rule.get("max_trial_ms", 1)) is not int or rule.get("max_trial_ms", 1) < 1):
+            raise ValueError("Проверьте требования к среде исполнения.")
+        strings(rule, "tools", NAME)
     if not levels(profile.get("required")):
         raise ValueError("Задайте хотя бы одну обязательную компетенцию.")
     levels(profile.get("preferred", {}))
@@ -281,14 +291,38 @@ class Registry:
         if any(row.get("agent") == agent and row.get("role") != role for row in self.log):
             raise ValueError("В этой задаче идентификатор агента уже связан с другой ролью.")
         access = strings({"access": args.access}, "access", NAME)
+        config = runtime.profile(self.task.parents[1], args.runtime) if args.runtime else None
         return self.event("candidate", self.work, revision=self.rev, agent=agent, role=role,
-                          basis=text(args.basis, "basis"), access=access,
+                          basis=text(args.basis, "basis"), access=access, runtime=config,
                           availability=args.availability, cost=args.cost)
+
+    def check_runtime(self, actor):
+        config = actor.get("runtime")
+        rule = self.req.profile.get("runtime")
+        if config is None:
+            if rule is not None:
+                raise ValueError("Для этого задания нужен профиль среды исполнения.")
+            return
+        if runtime.profile(self.task.parents[1], config["name"]) != config:
+            raise ValueError("Среда или модель изменилась. Повторите подбор и испытание.")
+        if rule:
+            if rule.get("local_only") and config["delivery"] != "local":
+                raise ValueError("Условие задания запрещает передачу данных внешней службе.")
+            missing = set(rule.get("tools", [])) - set(config["tools"])
+            if missing:
+                raise ValueError("В среде отсутствуют инструменты — " + ", ".join(sorted(missing)))
+
+    def binding(self, actor):
+        identity = self.identity(actor["role"])
+        return dict(purpose="trial", work=self.work, revision=self.rev, agent=actor["agent"],
+                    candidate=actor["id"], role=actor["role"], role_version=identity["version"],
+                    methods=identity["methods"])
 
     def trial(self, agent):
         if agent not in self.candidates or self.finished:
             raise ValueError("Нужен кандидат для текущей версии открытого задания.")
         role = self.candidates[agent]["role"]
+        self.check_runtime(self.candidates[agent])
         if any(key.startswith("required.") for key in self.req.errors):
             raise ValueError("Исправьте обязательные требования перед испытанием.")
         criteria = {}
@@ -297,6 +331,7 @@ class Registry:
                           max((needs.get(name, 0) for needs in self.req.preferred.values()), default=0))
             criteria[name] = self.req.catalog[name]["levels"][:minimum]
         return role, dict(work=self.work, revision=self.rev, agent=agent, criteria=criteria,
+                          runtime=self.candidates[agent].get("runtime"),
                           conditions=self.req.profile.get("conditions", {}), **self.req.report())
 
     @staticmethod
@@ -309,6 +344,16 @@ class Registry:
 
     def record(self, args):
         actor = self.candidates[args.agent]
+        self.check_runtime(actor)
+        config = actor.get("runtime")
+        run = None
+        if config:
+            if not args.run_id:
+                raise ValueError("Для этой среды укажите --run-id контрольного запуска.")
+            row = runtime.receipt(self.task, args.run_id, config, self.binding(actor))
+            run = dict(id=args.run_id, digest=digest(row), elapsed_ms=row["elapsed_ms"], usage=row["usage"])
+        elif args.run_id:
+            raise ValueError("У кандидата не указана среда исполнения.")
         reviewer = text(args.reviewer, "reviewer", IDENT)
         if reviewer.casefold() == args.agent.casefold():
             raise ValueError("Самооценка не подтверждает квалификацию.")
@@ -321,6 +366,7 @@ class Registry:
         identity = self.identity(role)
         methods = self.methods(identity, skill, args.method)
         return self.event("record", self.work, revision=self.rev, agent=args.agent, role=role,
+                          runtime=config, run=run,
                           role_version=identity["version"], skill=skill, level=args.level,
                           conditions=definitions[skill]["conditions"], criteria=definitions[skill]["criteria"],
                           signatures=signatures, method=args.method, methods=methods,
@@ -332,6 +378,8 @@ class Registry:
         check = self.records.get((actor["agent"], name))
         if not check:
             return "нет доказательства"
+        if actor.get("runtime") != check.get("runtime"):
+            return "испытание относится к другой конфигурации исполнителя"
         if check["outcome"] != "pass":
             return "последняя проверка не пройдена"
         if check["level"] < minimum:
@@ -339,6 +387,14 @@ class Registry:
         if actor["role"] != check["role"] or identity["version"] != check["role_version"]:
             return "роль изменилась"
         try:
+            if actor.get("runtime"):
+                run = check["run"]
+                file = runtime.receipt_path(self.task, run["id"])
+                if digest(json.loads(file.read_text(encoding="utf-8"))) != run["digest"]:
+                    return "результат контрольного запуска изменился"
+                limit = self.req.profile.get("runtime", {}).get("max_trial_ms")
+                if limit and run["elapsed_ms"] > limit:
+                    return "превышено время контрольного запуска"
             if check["methods"] != self.methods(identity, name, check["method"]):
                 return "методика изменилась"
             if check["signatures"][str(minimum)] != digest(self.req.expand(name, minimum)[2]):
@@ -354,6 +410,10 @@ class Registry:
         identity = self.identity(role)
         profile = self.req.profile
         gaps = {key: error for key, error in self.req.errors.items() if key.startswith("required.")}
+        try:
+            self.check_runtime(actor)
+        except (ValueError, OSError) as error:
+            gaps["runtime"] = str(error)
         if profile.get("role", role) != role:
             gaps["role"] = "нужна роль " + profile["role"]
         if agent.casefold() in {a.casefold() for a in profile.get("independent_of", [])}:
@@ -370,9 +430,11 @@ class Registry:
         if required_gaps:
             gaps["competencies"] = required_gaps
         preferred = {key: failures(needs) for key, needs in self.req.preferred.items()}
-        evidence = {name: dict(id=row["id"], level=row["level"], proof=row["proof"], outcome=row["outcome"])
+        evidence = {name: dict(id=row["id"], level=row["level"], proof=row["proof"], outcome=row["outcome"],
+                               run=row.get("run"))
                     for name in sorted(self.req.skills()) if (row := self.records.get((agent, name)))}
         return dict(agent=agent, role=role, candidate=actor["id"], member=identity["member"],
+                    runtime=actor.get("runtime"),
                     term=identity["term"], basis=actor["basis"], availability=actor["availability"],
                     cost=actor["cost"], gaps=gaps, evidence=evidence, eligible=not gaps,
                     preferred_gaps=preferred, score=sum(not v for v in preferred.values()) if not gaps else 0)
@@ -385,6 +447,7 @@ class Registry:
         best = self.ledger.shortlist(people)
         profile = self.req.profile
         return dict(work=self.work, revision=self.rev, decision=profile["decision"], result=profile["result"],
+                    runtime_requirements=profile.get("runtime"),
                     role=profile.get("role"), access=profile.get("access", []),
                     independent_of=profile.get("independent_of", []), conditions=profile.get("conditions", {}),
                     candidates=people, recommended=best, budget_version=self.ledger.version, **self.req.report())
@@ -403,6 +466,7 @@ class Registry:
         if args.agent not in report["recommended"]:
             raise ValueError("Проверьте рекомендации по квалификации и смете.")
         return self.event("admit", self.work, revision=self.rev, agent=args.agent, role=chosen["role"],
+                          runtime=chosen["runtime"],
                           estimate=chosen["budget"]["estimate"],
                           candidate=chosen["candidate"], term=chosen["term"], reason=text(args.reason, "reason"),
                           evidence={k: chosen["evidence"][k]["id"] for k in self.req.required}, report=report)
@@ -431,7 +495,8 @@ class Registry:
                     row.update(status="finished", proof=self.finished["proof"])
                 else:
                     grant = self.authorized()
-                    row.update(status="admitted", agent=grant["agent"], role=grant["role"])
+                    row.update(status="admitted", agent=grant["agent"], role=grant["role"],
+                               runtime=grant.get("runtime"))
                     if self.ledger.limits:
                         try:
                             row["reservation"] = self.ledger.require_funding(self.task.name, name, grant)

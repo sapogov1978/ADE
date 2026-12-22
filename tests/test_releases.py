@@ -29,11 +29,11 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/ade.py"
         self.first = self.project / ".ade/tasks/ADE-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.6.0", "--team", "development",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.7.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "ade_project_manager", "--agent", "ade_staffing", "--output", self.out)
-        self.module = self.out / "ade-management-0.1.0.zip"
-        self.team = self.out / "ade-team-development-0.6.0.zip"
-        self.package = self.out / "ade-roles-0.6.0.json"
+        self.module = self.out / "ade-management-0.2.0.zip"
+        self.team = self.out / "ade-team-development-0.7.0.zip"
+        self.package = self.out / "ade-roles-0.7.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), ADE_HOME=str(self.home / "absent"))
@@ -51,6 +51,7 @@ class TestReleases(unittest.TestCase):
         with ZipFile(archive) as bundle:
             for path in bundle.namelist():
                 self.assertNotIn("/scripts/policy/", path)
+                self.assertNotIn(Path(path).name, {"SKILL.md", "openai.yaml", "codex.py", "ollama.py"})
                 self.assertNotIn(Path(path).name, {"staffing.py", "budget.py", "qualification.py",
                                                    "management.md", "staffing.md", "budget.md", "qualification.md"})
                 self.assertNotIn(Path(path).suffix, {".toml", ".team", ".agent", ".workflow", ".expertise"})
@@ -375,10 +376,46 @@ class TestReleases(unittest.TestCase):
         (self.project / "work.toml").write_text(profile)
         (self.first / "check.md").write_text("Раздел 3. Замечание только к длине 25.")
         (self.first / "review.md").write_text("Результат принят.")
-        for line in guide.splitlines():
+        manual, _ = guide.split("## Испытание и допуск")
+        for line in manual.splitlines():
             if line.startswith('python3 "$ade" '):
                 self.run_cli(self.cli, *shlex.split(line)[2:])
         self.assertIn("finished", self.run_cli(self.cli, "qualify", "ADE-001", "status"))
+
+    def test_qualification_runtime_guide_works_offline(self):
+        self.staffed_project()
+        adapter = self.home / "reader.py"
+        adapter.write_text("""
+import json, sys
+r = json.load(sys.stdin)
+reply = dict(api=1, model=r["model"])
+if r["action"] == "describe":
+    reply.update(adapter="reader", engine="test", version="1.0.0", available=True, delivery="local", tools=[])
+else:
+    assert "requirements_interview" in r["instructions"]
+    reply.update(id=r["id"], usage={}, result=r["purpose"] + " " + r["context"])
+print(json.dumps(reply))
+""")
+        self.run_cli(self.cli, "runtime", "add", "local_reader", "--adapter", adapter, "--model", "test")
+        folder = self.first / "team/methods/qualification"
+        self.run_cli(self.cli, "qualify", "ADE-001", "define", folder / "discovery.toml",
+                     "--catalog", folder / "competencies.toml")
+        guide = (self.project / SKILL / "references/qualification.md").read_text()
+        _, example = guide.split("## Испытание и допуск")
+        (self.first / "check.md").write_text("Протокол демонстрационной проверки.")
+        trial, body = "", None
+        for line in example.splitlines():
+            if line.startswith("echo "):
+                body = shlex.split(line)[1]
+            if line.strip().startswith('python3 "$ade" '):
+                args = shlex.split(line.replace("RUN_ID", trial))[2:]
+                report = json.loads(self.run_cli(self.cli, *args, stdin=body))
+                body = None
+                if "--trial" in args:
+                    trial = report["id"]
+        self.assertTrue(trial)
+        self.assertEqual(report["binding"]["agent"], "analyst_a")
+        self.assertIn("work Запрос заказчика", report["result"])
 
     def test_recruitment_does_not_replace_admission_or_restore_it_after_release(self):
         self.staffed_project()
@@ -679,10 +716,10 @@ class TestReleases(unittest.TestCase):
         roles = package["roles"]
         changed = dict(roles, ade_qa=roles["ade_qa"] + "\n# Изменение\n")
         for edits in (dict(format="ade-roles/2"), dict(version="../unsafe"), dict(version="0.0.1"),
-                      dict(roles=changed), dict(version="0.7.0", roles=dict(roles, ade_qa="invalid")),
-                      dict(version="0.7.0", roles={"ade_qa": roles["ade_qa"]}),
-                      dict(version="0.7.0", roles=dict(roles, ade_business_analyst="invalid"))):
+                      dict(roles=changed), dict(version="0.8.0", roles=dict(roles, ade_qa="invalid")),
+                      dict(version="0.8.0", roles={"ade_qa": roles["ade_qa"]}),
+                      dict(version="0.8.0", roles=dict(roles, ade_business_analyst="invalid"))):
             self.package.write_text(json.dumps({**package, **edits}))
             self.run_cli(self.cli, "install-roles", self.package, fail=True)
         self.assertEqual(self.run_cli(self.cli, "list"), expected)
-        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.6.0.json"])
+        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.7.0.json"])

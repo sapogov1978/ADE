@@ -1,6 +1,7 @@
 """Собрать ADE Core и независимые выпуски ролей и экспертиз."""
 
 import argparse
+import ast
 import json
 from pathlib import Path
 import sys
@@ -38,6 +39,23 @@ def build_core(output):
 def build_module(output, name):
     metadata, files = install.module_payload(name)
     archive(output / f"ade-{metadata['name']}-{metadata['version']}.zip", files)
+
+
+def build_adapter(output, name):
+    if not ade.TOPIC.fullmatch(name):
+        raise ValueError("Проверьте имя адаптера.")
+    source = teams.checked(ROOT / "adapters" / (name + ".py")).read_bytes()
+    versions = [node.value.value for node in ast.parse(source).body
+                if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+                and any(isinstance(k, ast.Name) and k.id == "VERSION" for k in node.targets)]
+    if len(versions) != 1:
+        raise ValueError("Укажите одну версию адаптера в VERSION.")
+    ade.version_key(versions[0])
+    path = output / f"ade-adapter-{name}-{versions[0]}.py"
+    if path.exists() and path.read_bytes() != source:
+        raise ValueError("Увеличьте версию изменённого адаптера.")
+    path.write_bytes(source)
+    print(path)
 
 
 def build_team(output, name):
@@ -94,14 +112,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core", action="store_true", help="Собрать архив Core")
     parser.add_argument("--module", help="Собрать отдельный модуль правил")
+    parser.add_argument("--adapter", action="append", default=[], help="Собрать адаптер исполнения")
     parser.add_argument("--team", action="append", default=[], help="Собрать команду и её сценарий")
     parser.add_argument("--agent", action="append", default=[], help="Сохранить роль как файл .agent")
     parser.add_argument("--roles", metavar="X.Y.Z", help="Собрать каталог указанной версии")
     parser.add_argument("--expertise", metavar="X.Y.Z", help="Собрать каталог экспертиз")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
-    if not any((args.core, args.module, args.roles, args.expertise, args.team, args.agent)):
-        parser.error("Укажите --core, --module, --roles, --expertise, --agent или --team.")
+    if not any((args.core, args.module, args.roles, args.expertise, args.team, args.agent, args.adapter)):
+        parser.error("Укажите --core, --module, --adapter, --roles, --expertise, --agent или --team.")
     try:
         args.output.mkdir(parents=True, exist_ok=True)
         for kind in ade.PACKS:
@@ -109,6 +128,8 @@ if __name__ == "__main__":
                 build_catalog(args.output, version, kind)
         for name in args.agent:
             build_agent(args.output, name)
+        for name in args.adapter:
+            build_adapter(args.output, name)
         for name in args.team:
             build_team(args.output, name)
         if args.module:
