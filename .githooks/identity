@@ -30,7 +30,7 @@ check_identity() {
     account=${account##*/}
     case "$(git config --local --get user.email || true)" in
         *+"$account"@users.noreply.github.com)
-            echo "Проверьте автора после старой установки ADE. См. раздел README «Проверка автора коммитов»." >&2
+            echo "Проверьте автора после старой установки ADE. См. раздел «Проверка автора коммитов» в docs/development.md." >&2
             exit 1 ;;
     esac
 }

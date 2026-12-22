@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 164" width="1000" height="164" role="img" aria-labelledby="title">
+  <title id="title">ADE — команда агентов в Codex</title>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".25">
+      <stop stop-color="#0c1628"/>
+      <stop offset=".55" stop-color="#102640"/>
+      <stop offset="1" stop-color="#201f45"/>
+    </linearGradient>
+    <linearGradient id="line" gradientUnits="userSpaceOnUse" x1="369" x2="907">
+      <stop stop-color="#55f0c4"/>
+      <stop offset=".48" stop-color="#62ceff"/>
+      <stop offset="1" stop-color="#b29aff"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse" x="6" y="5">
+      <circle cx="11" cy="11" r="1.2" fill="#a6c6ff" opacity=".21"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1000" height="164" rx="20"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1000" height="164" fill="url(#bg)"/>
+    <rect x="334" width="666" height="164" fill="url(#dots)"/>
+    <g fill="none" stroke="#93b5fb" stroke-width="1.5" opacity=".19">
+      <path d="M324 38h71c44 0 38-66 96-66M324 126h71c44 0 38 66 96 66"/>
+      <path d="M620-8h116c66 0 49 46 107 46h180M620 172h116c66 0 49-46 107-46h180"/>
+      <path d="M907 82h117"/>
+    </g>
+    <g fill="#f6fbff" fill-rule="evenodd">
+      <path d="M50 118 82 46h21l32 72h-20L92.5 64 70 118Z"/>
+      <path d="M146 46h30c25 0 41 14 41 36s-16 36-41 36h-30Zm18 16v40h12c14 0 22-7 22-20s-8-20-22-20Z"/>
+      <path d="M231 46h57v15h-39v13h35v15h-35v14h40v15h-58Z"/>
+    </g>
+    <path d="m92.5 91 10 10-10 10-10-10Z" fill="#59f0c3"/>
+    <g fill="none" stroke="url(#line)" stroke-width="3" stroke-linecap="round">
+      <path d="M369 82h538"/>
+      <path d="M369 82h48c40 0 41-44 82-44h221c49 0 49 44 98 44h89"/>
+      <path d="M369 82h48c40 0 41 44 82 44h221c49 0 49-44 98-44h89"/>
+    </g>
+    <g fill="#102640" stroke-width="3">
+      <circle cx="369" cy="82" r="19" stroke="#55f0c4"/>
+      <circle cx="369" cy="82" r="8" fill="#55f0c4"/>
+      <g stroke="#64dfff">
+        <circle cx="523" cy="38" r="9"/>
+        <circle cx="523" cy="126" r="9"/>
+      </g>
+      <g stroke="#91b7ff">
+        <circle cx="699" cy="38" r="9"/>
+        <circle cx="699" cy="126" r="9"/>
+      </g>
+      <rect x="596" y="67" width="30" height="30" rx="7" transform="rotate(45 611 82)" stroke="#65d5ff"/>
+      <circle cx="611" cy="82" r="5" fill="#65d5ff"/>
+      <circle cx="907" cy="82" r="31" stroke="#b49aff" opacity=".26"/>
+      <circle cx="907" cy="82" r="21" fill="#bba5ff"/>
+      <path d="m898 82 6 6 12-13" fill="none" stroke="#201f45" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>
