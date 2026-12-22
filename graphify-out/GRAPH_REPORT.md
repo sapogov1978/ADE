@@ -4,7 +4,7 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 918 nodes · 2480 edges · 45 communities (34 shown, 11 thin omitted)
+- 919 nodes · 2481 edges · 45 communities (34 shown, 11 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 122 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
@@ -31,12 +31,12 @@
 - adapter_catalog.py
 - AdapterTests
 - ProviderTests
-- qualification.py
+- CHANGELOG.md
 - interface
 - TransportTests
-- CHANGELOG.md
 - context
 - Работа с JEBIGA
+- qualification.py
 - Как работает JEBIGA
 - JEBIGA-NNN
 - ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта
@@ -44,16 +44,16 @@
 - ADR-0002. Управление составом команды и жизненным циклом компетенций
 - ADR-0003. Модель компетенций и квалификационных требований
 - Как создать и подключить свой адаптер
-- Среды исполнения и модели
 - Сотрудники проекта и назначения в команду
-- ADR-0006. Независимость JEBIGA от модели и среды исполнения
 - Как проверить универсальность решения JEBIGA
 - ADR-0005. Границы Core, общая память и обмен данными
+- Разработка JEBIGA
 - JEBIGA-NNN
+- Среды исполнения и модели
 - JEBIGA
 - До переименования
-- codex.py
 - Как передать результат
+- codex.py
 
 ## God Nodes (most connected - your core abstractions)
 1. `checked()` - 62 edges
@@ -70,12 +70,12 @@
 ## Surprising Connections (you probably didn't know these)
 - `Что получает проект` --references--> `revision()`  [INFERRED]
   docs/usage.md → .agents/skills/jebiga/scripts/jebiga.py
+- `Как читать прежние задачи` --references--> `context()`  [INFERRED]
+  docs/usage.md → .agents/skills/jebiga/scripts/policy/__init__.py
 - `Формат архива` --references--> `api()`  [INFERRED]
   docs/policy-module.md → adapters/ollama.py
 - `Как выбрать области проверки` --references--> `profile()`  [INFERRED]
   teams/development/methods/interview/interview.md → .agents/skills/jebiga/scripts/runtime.py
-- `Как читать прежние задачи` --references--> `context()`  [INFERRED]
-  docs/usage.md → .agents/skills/jebiga/scripts/policy/__init__.py
 - `Запуск через адаптер` --references--> `agent_brief()`  [INFERRED]
   docs/policy-module.md → .agents/skills/jebiga/scripts/jebiga.py
 
@@ -136,25 +136,25 @@ Nodes (43): profiles(), field(), from_archive(), read(), from_folder(), load(), 
 Cohesion: 0.27
 Nodes (9): commands(), discover(), entry(), load(), manage(), metadata(), path_for(), commands() (+1 more)
 
-### Community 22 - "qualification.py"
-Cohesion: 0.24
-Nodes (4): levels(), read_definition(), strings(), add_catalog()
+### Community 22 - "CHANGELOG.md"
+Cohesion: 0.07
+Nodes (42): 1. Опишите задание, 2. Проведите проверку, 3. Выберите исполнителя, 4. Проверьте изменения, Испытание и допуск, Как проверить квалификацию исполнителя, Основное архитектурное решение, Память проекта (+34 more)
 
 ### Community 23 - "interface"
 Cohesion: 0.29
 Nodes (6): interface, default_prompt, display_name, short_description, policy, allow_implicit_invocation
 
-### Community 25 - "CHANGELOG.md"
-Cohesion: 0.08
-Nodes (40): 1. Опишите задание, 2. Проведите проверку, 3. Выберите исполнителя, 4. Проверьте изменения, Испытание и допуск, Как проверить квалификацию исполнителя, Основное архитектурное решение, Память проекта (+32 more)
-
-### Community 26 - "context"
+### Community 25 - "context"
 Cohesion: 0.14
 Nodes (18): Изменение состава, Правила формата, Пример команды из одного агента, Свои агенты, экспертизы и команды, Модуль управления, context(), JEBIGA Core 0.16.0, Выпуски ролей (+10 more)
 
-### Community 27 - "Работа с JEBIGA"
+### Community 26 - "Работа с JEBIGA"
 Cohesion: 0.11
 Nodes (18): Агенты Codex, Выбор установки, Интервью, Интервью прежних версий, Как контролировать бюджет, Как начать и продолжить задачу, Как передать решение и проверить последствия, Как перенести расширения (+10 more)
+
+### Community 27 - "qualification.py"
+Cohesion: 0.24
+Nodes (4): levels(), read_definition(), strings(), add_catalog()
 
 ### Community 28 - "Как работает JEBIGA"
 Cohesion: 0.15
@@ -184,29 +184,29 @@ Nodes (9): ADR-0003. Модель компетенций и квалификац
 Cohesion: 0.25
 Nodes (8): Если подключение не работает, Как создать и подключить свой адаптер, Обновление и удаление, Подключение модели, Подключение своего API, Пробное задание, Создание, Установка
 
-### Community 35 - "Среды исполнения и модели"
-Cohesion: 0.33
-Nodes (6): Как выполнить задание, Как настроить Grok для сотрудника, Как подключить среду, Как узнать, что доступно, Когда нужен ключ API, Среды исполнения и модели
-
-### Community 36 - "Сотрудники проекта и назначения в команду"
+### Community 35 - "Сотрудники проекта и назначения в команду"
 Cohesion: 0.25
 Nodes (8): 1. Найдите сотрудника, 2. Зарегистрируйте профиль, 3. Назначьте сотрудника, 4. Проверьте квалификацию для задания, 5. Выдайте работу, Изменение профиля и завершение назначения, Несколько сотрудников одной роли, Сотрудники проекта и назначения в команду
 
-### Community 37 - "ADR-0006. Независимость JEBIGA от модели и среды исполнения"
-Cohesion: 0.25
-Nodes (8): ADR-0006. Независимость JEBIGA от модели и среды исполнения, Два способа выдачи, Первые адаптеры, Причина, Проверка конфигурации, Проверка решения, Результаты и границы доверия, Решение
-
-### Community 38 - "Как проверить универсальность решения JEBIGA"
+### Community 36 - "Как проверить универсальность решения JEBIGA"
 Cohesion: 0.25
 Nodes (8): Знакомая проблема, неизвестная причина, Известная задача без исследования, Как проверить оба профиля, Как проверить универсальность решения JEBIGA, Одна фраза, разные цели, Ответ А. «Хочу, чтобы посетители выставки почувствовали себя экипажем», Ответ Б. «Хочу понять, осуществима ли доставка груза к исследовательской станции», Разработка как частный случай
 
-### Community 39 - "ADR-0005. Границы Core, общая память и обмен данными"
+### Community 37 - "ADR-0005. Границы Core, общая память и обмен данными"
 Cohesion: 0.29
 Nodes (7): ADR-0005. Границы Core, общая память и обмен данными, Независимая поставка, Общие данные, Причина, Проверка, Решение, Существующие данные и ограничения
 
-### Community 40 - "JEBIGA-NNN"
+### Community 38 - "Разработка JEBIGA"
+Cohesion: 0.29
+Nodes (7): Как добавить команду, Как добавить экспертизу, Локальные хуки Git, Проверка автора коммитов, Проверка универсальности, Разработка JEBIGA, Сборка выпусков
+
+### Community 39 - "JEBIGA-NNN"
 Cohesion: 0.33
 Nodes (5): JEBIGA-NNN, Запрос и границы задачи, Проверки и результаты, Состав команды и назначения, Состояние, решения и следующие действия
+
+### Community 40 - "Среды исполнения и модели"
+Cohesion: 0.33
+Nodes (6): Как выполнить задание, Как настроить Grok для сотрудника, Как подключить среду, Как узнать, что доступно, Когда нужен ключ API, Среды исполнения и модели
 
 ### Community 41 - "JEBIGA"
 Cohesion: 0.33
@@ -216,19 +216,19 @@ Nodes (6): JEBIGA, Выбор команды, Выбор подключения,
 Cohesion: 0.40
 Nodes (5): 2026-12-21, 2026-12-22, 2026-12-23, До переименования, Журнал изменений JEBIGA
 
-### Community 44 - "Как передать результат"
+### Community 43 - "Как передать результат"
 Cohesion: 0.50
 Nodes (4): Две области памяти, Как передать результат, Память проекта, зависимости и сообщения, Что изменит новое решение
 
 ## Knowledge Gaps
 - **29 isolated node(s):** `jebiga_design_reviewer`, `jebiga_game_designer`, `jebiga_system_architect`, `jebiga_technologist`, `jebiga_ui_designer` (+24 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 277 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 278 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `context()` connect `context` to `jebiga.py`, `Ledger`, `Как создать и подключить свой адаптер`, `__init__.py`, `JEBIGA`, `До переименования`, `Как передать результат`, `workspace.py`, `Работа с JEBIGA`, `Кадровая служба команды`?**
+- **Why does `context()` connect `context` to `jebiga.py`, `Ledger`, `__init__.py`, `Как создать и подключить свой адаптер`, `JEBIGA`, `До переименования`, `Как передать результат`, `workspace.py`, `Работа с JEBIGA`, `Кадровая служба команды`?**
   _High betweenness centrality (0.108) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `main()` (e.g. with `open_task()` and `participants()`) actually correct?**
   _`main()` has 3 INFERRED edges - model-reasoned connections that need verification._
