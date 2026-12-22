@@ -95,6 +95,67 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.cli, "new", "--local-roles", fail=True)
         self.run_cli(ROOT / "install.py", ".", fail=True)
 
+    def build_expertise(self):
+        self.run_cli(self.build, "--expertise", "0.1.0", "--output", self.out)
+        return self.out / "ade-expertise-0.1.0.json"
+
+    def test_optional_expertise_is_scoped_to_each_agent_and_task(self):
+        self.run_cli(ROOT / "install.py", "--core", ".")
+        package = self.build_expertise()
+        self.assertNotIn("stock_reservation", self.run_cli(self.cli, "new"))
+        self.run_cli(self.cli, "install-expertise", package)
+        self.run_cli(self.cli, "add", "ADE-001", ANALYST)
+        base = (self.first / "roles" / (ANALYST + ".toml")).read_bytes()
+        equip = [self.cli, "equip", "ADE-001"]
+        self.run_cli(*equip, ANALYST, "stock_reservation", fail=True)
+        self.run_cli(self.cli, "extend", "ADE-001")
+        self.run_cli(*equip, "ade_qa", "stock_reservation", fail=True)
+        self.run_cli(*equip, ANALYST, "stock_reservation", "missing", fail=True)
+        self.assertFalse((self.first / "expertise").exists())
+        self.run_cli(*equip, ANALYST, "stock_reservation")
+        brief = self.run_cli(*equip, ANALYST, "state_transitions", "stock_reservation")
+        self.assertEqual(brief.count("Экспертиза stock_reservation"), 1)
+        self.assertIn("Экспертиза state_transitions", brief)
+        self.assertIn("Проследите судьбу", brief)
+        self.assertNotIn("Одновременно оформите", brief)
+        self.run_cli(self.cli, "install-roles", self.package)
+        self.run_cli(self.cli, "extend", "ADE-001")
+        self.run_cli(self.cli, "add", "ADE-001", "ade_qa", "ade_backend")
+        qa = self.run_cli(*equip, "ade_qa", "stock_reservation")
+        self.assertIn("Одновременно оформите", qa)
+        self.assertNotIn("Проследите судьбу", qa)
+        self.run_cli(*equip, "ade_backend", "stock_reservation", fail=True)
+        self.run_cli(*equip, "../invalid", "stock_reservation", fail=True)
+        self.assertEqual((self.first / "roles" / (ANALYST + ".toml")).read_bytes(), base)
+        self.assertEqual(self.run_cli(self.cli, "brief", "ADE-001", ANALYST), brief)
+        self.run_cli(self.cli, "new")
+        self.run_cli(self.cli, "add", "ADE-002", ANALYST)
+        self.assertNotIn("Экспертиза stock_reservation", self.run_cli(self.cli, "brief", "ADE-002", ANALYST))
+
+    def test_expertise_release_is_pinned_and_validated(self):
+        self.run_cli(ROOT / "install.py", "--core", ".")
+        package = self.build_expertise()
+        self.run_cli(self.cli, "install-roles", package, fail=True)
+        self.run_cli(self.cli, "install-expertise", self.package, fail=True)
+        self.run_cli(self.cli, "install-expertise", package)
+        self.run_cli(self.cli, "new")
+        data = json.loads(package.read_text())
+        topics = data["expertise"]
+        topics["stock_reservation"] = topics["stock_reservation"].replace("Проследите", "НОВАЯ ВЕРСИЯ")
+        package.write_text(json.dumps(data))
+        self.run_cli(self.cli, "install-expertise", package, fail=True)
+        data["version"] = "0.2.0"
+        topics["extra"] = topics["state_transitions"].replace("state_transitions", "extra")
+        package.write_text(json.dumps(data))
+        self.run_cli(self.cli, "install-expertise", package)
+        self.run_cli(self.cli, "extend", "ADE-001")
+        self.run_cli(self.cli, "new")
+        for task, expected in [("ADE-001", "Проследите судьбу"), ("ADE-002", "НОВАЯ ВЕРСИЯ")]:
+            self.run_cli(self.cli, "add", task, ANALYST)
+            brief = self.run_cli(self.cli, "equip", task, ANALYST, "stock_reservation", "extra")
+            self.assertIn(expected, brief)
+            self.assertIn("Экспертиза extra (0.2.0)", brief)
+
     def test_rejected_packages_leave_active_catalog_intact(self):
         self.run_cli(ROOT / "install.py", "--core", ".")
         self.run_cli(self.cli, "install-roles", self.package)

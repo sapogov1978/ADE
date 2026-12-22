@@ -15,10 +15,12 @@ PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".ade"
 ROLE = re.compile(r"ade_[a-z][a-z0-9_]*")
 TASK = re.compile(r"ADE-[0-9]{3,}")
-CORE_VERSION = "0.1.0"
+CORE_VERSION = "0.2.0"
 ANALYST = "ade_business_analyst"
 CORE_ROLE = SKILL / "assets" / f"{ANALYST}.toml"
-PACK_FORMAT = "ade-roles/1"
+TOPIC = re.compile(r"[a-z][a-z0-9_]*")
+PACKS = {"roles": ("ade-roles/1", "catalogs", ROLE),
+         "expertise": ("ade-expertise/1", "expertise-catalogs", TOPIC)}
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
@@ -60,9 +62,8 @@ def git(repo, *args):
 
 def revision(repo):
     if standalone():
-        versions = [p.stem for p in check_path(STATE / "catalogs").glob("*.json")
-                    if VERSION.fullmatch(p.stem)]
-        return "roles-" + max(versions, key=version_key) if versions else "core"
+        version = latest_version("roles")
+        return "roles-" + version if version else "core"
     return git(repo, "rev-parse", "--verify", "HEAD^{commit}").strip()
 
 
@@ -82,59 +83,81 @@ def standalone():
 
 def version_key(value):
     if not isinstance(value, str) or not VERSION.fullmatch(value):
-        raise ValueError("Укажите версию ролей в формате X.Y.Z.")
+        raise ValueError("Укажите версию каталога в формате X.Y.Z.")
     return tuple(map(int, value.split(".")))
 
 
 def unique_fields(items):
     fields = dict(items)
     if len(fields) != len(items):
-        raise ValueError("Повтор поля или имени роли в пакете.")
+        raise ValueError("Повтор поля или имени в пакете.")
     return fields
 
 
-def read_pack(path):
-    data = json.loads(check_path(path).read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
-    if not isinstance(data, dict) or data.get("format") != PACK_FORMAT:
-        raise ValueError(f"Эта версия Core поддерживает формат {PACK_FORMAT}.")
-    version_key(data.get("version"))
-    roles = data.get("roles")
-    if not isinstance(roles, dict) or not roles:
-        raise ValueError("В пакете нет ролей.")
-    for name, raw in roles.items():
-        if name == ANALYST or not ROLE.fullmatch(name) or not isinstance(raw, str):
-            raise ValueError(f"Недопустимая роль в пакете — {name}.")
-        describe(name, raw)
+def parse_expertise(name, raw):
+    data = tomllib.loads(raw)
+    instructions = data.get("instructions")
+    if (not TOPIC.fullmatch(name) or data.get("name") != name
+            or not isinstance(data.get("description"), str) or not data["description"].strip()
+            or not isinstance(instructions, dict) or not instructions):
+        raise ValueError(f"Проверьте описание экспертизы {name}.")
+    for role, text in instructions.items():
+        if not ROLE.fullmatch(role) or not isinstance(text, str) or not text.strip():
+            raise ValueError(f"Проверьте инструкции {name} для {role}.")
     return data
 
 
-def installed_roles(version):
+def latest_version(kind):
+    folder = check_path(STATE / PACKS[kind][1])
+    versions = (p.stem for p in folder.glob("*.json") if VERSION.fullmatch(p.stem))
+    return max(versions, key=version_key, default=None)
+
+
+def read_pack(path, kind):
+    data = json.loads(check_path(path).read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+    fmt, _, pattern = PACKS[kind]
+    if not isinstance(data, dict) or data.get("format") != fmt:
+        raise ValueError(f"Ожидался формат {fmt}.")
+    version_key(data.get("version"))
+    entries = data.get(kind)
+    if not isinstance(entries, dict) or not entries:
+        raise ValueError("В пакете нет профилей.")
+    for name, raw in entries.items():
+        if name == ANALYST or not pattern.fullmatch(name) or not isinstance(raw, str):
+            raise ValueError(f"Недопустимый профиль в пакете — {name}.")
+        if kind == "roles":
+            describe(name, raw)
+        else:
+            parse_expertise(name, raw)
+    return data
+
+
+def installed_entries(kind, version):
     version_key(version)
-    pack = read_pack(check_path(STATE / "catalogs") / f"{version}.json")
+    pack = read_pack(check_path(STATE / PACKS[kind][1]) / f"{version}.json", kind)
     if pack["version"] != version:
         raise ValueError("Версия файла ролей не совпадает с версией задачи.")
-    return pack["roles"]
+    return pack[kind]
 
 
-def install_roles(path):
+def install_pack(path, kind):
     if not standalone():
         raise ValueError("Пакеты предназначены для автономного Core. В режиме Git обновите источник ролей.")
-    pack = read_pack(path)
+    pack = read_pack(path, kind)
     version = pack["version"]
-    current = revision(PROJECT)
-    directory = check_path(STATE / "catalogs")
-    if current != "core":
-        previous = current.removeprefix("roles-")
+    previous = latest_version(kind)
+    directory = check_path(STATE / PACKS[kind][1])
+    if previous:
         if version_key(version) < version_key(previous):
             raise ValueError(f"Уже установлен более новый выпуск {previous}.")
-        old = installed_roles(previous)
-        removed = old.keys() - pack["roles"].keys()
+        old = installed_entries(kind, previous)
+        removed = old.keys() - pack[kind].keys()
         if removed:
-            raise ValueError("В новом каталоге отсутствуют роли — " + ", ".join(sorted(removed)))
+            raise ValueError("В новом каталоге отсутствуют профили — " + ", ".join(sorted(removed)))
         if version == previous:
-            if old != pack["roles"]:
+            if old != pack[kind]:
                 raise ValueError("Версия уже существует с другим составом. Выпустите новую версию.")
-            print(f"Роли {version} уже установлены.")
+            print(f"Каталог {kind} {version} уже установлен.")
             return
     directory.mkdir(exist_ok=True)
     # Пока запись не завершена, каталог не виден командам new и list.
@@ -142,37 +165,37 @@ def install_roles(path):
         tmp = Path(temp) / "pack"
         tmp.write_text(json.dumps(pack, ensure_ascii=False), encoding="utf-8")
         os.link(tmp, directory / f"{version}.json")
-    print(f"Установлены роли {version}. Новые задачи получат {len(pack['roles'])} дополнительных ролей.")
+    print(f"Установлен каталог {kind} {version}. Профилей в выпуске — {len(pack[kind])}.")
 
 
-def index(repo, rev):
-    entries = git(repo, "ls-tree", "-rz", rev, "roles/").split("\0")
-    roles = {}
+def index(repo, rev, kind="roles"):
+    entries = git(repo, "ls-tree", "-rz", rev, kind + "/").split("\0")
+    profiles = {}
     for entry in entries:
         if not entry.endswith(".toml"):
             continue
         metadata, path = entry.split("\t", 1)
-        mode, kind, blob = metadata.split()
-        if kind != "blob" or mode not in ("100644", "100755"):
+        mode, object_type, blob = metadata.split()
+        if object_type != "blob" or mode not in ("100644", "100755"):
             raise ValueError(f"Ожидался обычный файл — {path}")
         name = Path(path).stem
-        if not ROLE.fullmatch(name) or name in roles:
-            raise ValueError(f"Недопустимое или повторное имя роли — {path}")
-        roles[name] = blob
-    if not roles:
+        if not PACKS[kind][2].fullmatch(name) or name in profiles:
+            raise ValueError(f"Недопустимое или повторное имя профиля — {path}")
+        profiles[name] = blob
+    if not profiles and kind == "roles":
         raise ValueError("В версии каталога нет профилей.")
-    return roles
+    return profiles
 
 
-def local_profiles(repo):
+def local_profiles(repo, kind="roles"):
     """Снимок для испытания ролей до коммита. Не меняет индекс Git."""
     result = {}
-    for path in check_path(repo / "roles").rglob("*.toml"):
+    for path in check_path(repo / kind).rglob("*.toml"):
         name = path.stem
-        if not ROLE.fullmatch(name) or name in result:
-            raise ValueError(f"Недопустимое или повторное имя роли — {path}")
+        if not PACKS[kind][2].fullmatch(name) or name in result:
+            raise ValueError(f"Недопустимое или повторное имя профиля — {path}")
         result[name] = check_path(path).read_text(encoding="utf-8")
-    if not result:
+    if not result and kind == "roles":
         raise ValueError("В каталоге нет профилей.")
     return result
 
@@ -184,7 +207,7 @@ def role_sources(repo, rev, task):
         roles = {ANALYST: CORE_ROLE.read_text(encoding="utf-8")}
         if rev != "core":
             for version in rev.removeprefix("roles-").split("+"):
-                for name, raw in installed_roles(version).items():
+                for name, raw in installed_entries("roles", version).items():
                     roles.setdefault(name, raw)
         return roles
     if rev == "local":
@@ -203,12 +226,43 @@ def catalog(repo, rev, entries):
     return {name: describe(name, read_profile(repo, rev, value)) for name, value in entries.items()}
 
 
+def topic_catalog(repo, rev, task=None):
+    """Прочитать экспертизы из тех же источников, что и роли."""
+    if rev == "local":
+        path = check_path(task / "local-expertise.json")
+        entries = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    elif rev == "core" or rev.startswith("roles-"):
+        if task is None:
+            versions = latest_version("expertise")
+        else:
+            path = check_path(task / "expertise-revision")
+            versions = path.read_text(encoding="utf-8").strip() if path.exists() else None
+        topics = {}
+        for version in (versions.split("+") if versions else ()):
+            for name, raw in installed_entries("expertise", version).items():
+                topics.setdefault(name, (version, parse_expertise(name, raw)))
+        return topics
+    else:
+        entries = index(repo, rev, "expertise")
+    return {key: (rev, parse_expertise(key, read_profile(repo, rev, raw)))
+            for key, raw in entries.items()}
+
+
 def new_task(repo, local=False):
     if local and standalone():
         raise ValueError("Испытания --local-roles доступны в режиме Git.")
     rev = "local" if local else revision(repo)
     entries = local_profiles(repo) if local else role_sources(repo, rev, None)
     roles = catalog(repo, rev, entries)
+    if local:
+        topics = local_profiles(repo, "expertise")
+        for name, raw in topics.items():
+            parse_expertise(name, raw)
+    elif not standalone():
+        topic_catalog(repo, rev)
+    version = latest_version("expertise") if standalone() else None
+    if version:
+        installed_entries("expertise", version)
     template = (SKILL / "assets/task.md").read_text(encoding="utf-8")
     tasks = check_path(STATE / "tasks")
     tasks.mkdir(parents=True, exist_ok=True)
@@ -224,10 +278,13 @@ def new_task(repo, local=False):
     (task / "roles").mkdir()
     if local:
         (task / "local-catalog.json").write_text(json.dumps(entries, ensure_ascii=False), encoding="utf-8")
+        (task / "local-expertise.json").write_text(json.dumps(topics, ensure_ascii=False), encoding="utf-8")
+    if version:
+        (task / "expertise-revision").write_text(version + "\n", encoding="utf-8")
     (task / "revision").write_text(rev + "\n", encoding="utf-8")
     (task / "task.md").write_text(template.replace("ADE-NNN", task.name), encoding="utf-8")
     print((task / "task.md").relative_to(PROJECT))
-    return rev, roles
+    return task, rev, roles
 
 
 def open_task(task_id):
@@ -245,21 +302,32 @@ def open_task(task_id):
     return task, rev
 
 
+def write_atomic(path, text):
+    check_path(path)
+    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
+        updated = Path(temp) / "new"
+        updated.write_text(text, encoding="utf-8")
+        updated.replace(path)
+
+
 def extend_task(repo, task, rev):
     if not standalone() or not (rev == "core" or rev.startswith("roles-")):
         raise ValueError("Дополнение каталога задачи доступно в ADE Core.")
     latest = revision(repo)
     current = role_sources(repo, rev, task)
     additions = role_sources(repo, latest, None).keys() - current.keys()
-    if not additions:
-        print("Новых ролей для этой задачи нет.")
-        return
-    extended = latest if rev == "core" else rev + "+" + latest.removeprefix("roles-")
-    with tempfile.TemporaryDirectory(dir=task) as temp:
-        updated = Path(temp) / "revision"
-        updated.write_text(extended + "\n", encoding="utf-8")
-        updated.replace(task / "revision")
-    print("Доступны дополнительные роли — " + ", ".join(sorted(additions)))
+    topics = topic_catalog(repo, latest).keys() - topic_catalog(repo, rev, task).keys()
+    if topics:
+        path = check_path(task / "expertise-revision")
+        old = path.read_text(encoding="utf-8").strip() if path.exists() else ""
+        write_atomic(path, (old + "+" if old else "") + latest_version("expertise") + "\n")
+        print("Доступны дополнительные экспертизы — " + ", ".join(sorted(topics)))
+    if additions:
+        extended = latest if rev == "core" else rev + "+" + latest.removeprefix("roles-")
+        write_atomic(task / "revision", extended + "\n")
+        print("Доступны дополнительные роли — " + ", ".join(sorted(additions)))
+    if not additions and not topics:
+        print("Новых ролей и экспертиз для этой задачи нет.")
 
 
 def add_roles(repo, task, rev, names):
@@ -281,6 +349,36 @@ def add_roles(repo, task, rev, names):
         print(path.relative_to(PROJECT))
 
 
+def agent_brief(repo, task, rev, role, names=()):
+    """Собрать инструкции для одного агента. Базовый профиль остаётся неизменным."""
+    if not ROLE.fullmatch(role):
+        raise ValueError("Недопустимое имя роли.")
+    profile = check_path(task / "roles" / f"{role}.toml")
+    if not profile.is_file():
+        raise ValueError(f"Сначала подключите роль {role} через add.")
+    base = profile.read_text(encoding="utf-8")
+    describe(role, base)
+    folder = check_path(task / "expertise")
+    path = check_path(folder / f"{role}.json")
+    active = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    if not isinstance(active, list) or not all(isinstance(n, str) for n in active):
+        raise ValueError(f"Проверьте назначения в {path}.")
+    selected = list(dict.fromkeys([*active, *names]))
+    topics = topic_catalog(repo, rev, task) if selected else {}
+    lines = [tomllib.loads(base)["developer_instructions"].strip()]
+    for name in selected:
+        if name not in topics:
+            raise ValueError(f"В задаче нет экспертизы {name}.")
+        version, topic = topics[name]
+        if role not in topic["instructions"]:
+            raise ValueError(f"Экспертиза {name} не предназначена для {role}.")
+        lines.append(f"Экспертиза {name} ({version})\n" + topic["instructions"][role].strip())
+    if names and selected != active:
+        folder.mkdir(exist_ok=True)
+        write_atomic(path, json.dumps(selected) + "\n")
+    print("\n\n".join(lines))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -289,21 +387,31 @@ def main():
     commands.add_parser("list", help="Показать роли").add_argument("task", nargs="?")
     update = commands.add_parser("install-roles", help="Добавить выпуск ролей в ADE Core")
     update.add_argument("package", type=Path)
+    commands.add_parser("install-expertise", help="Добавить выпуск экспертиз в ADE Core").add_argument("package", type=Path)
+    for action, help_text in (("equip", "Назначить экспертизы"), ("brief", "Получить инструкции агента")):
+        sub = commands.add_parser(action, help=help_text)
+        sub.add_argument("task")
+        sub.add_argument("role")
+        if action == "equip":
+            sub.add_argument("topics", nargs="+")
     commands.add_parser("extend", help="Добавить в каталог задачи только новые роли").add_argument("task")
     add = commands.add_parser("add", help="Подключить роли к задаче")
     add.add_argument("task")
     add.add_argument("names", nargs="+")
     args = parser.parse_args()
     repo = source()
-    if args.command == "install-roles":
-        install_roles(args.package)
+    if args.command in ("install-roles", "install-expertise"):
+        install_pack(args.package, args.command.removeprefix("install-"))
         return
     if args.command == "new":
-        rev, roles = new_task(repo, args.local_roles)
+        task, rev, roles = new_task(repo, args.local_roles)
     else:
         task = None
         if args.task:
             task, rev = open_task(args.task)
+            if args.command in ("equip", "brief"):
+                agent_brief(repo, task, rev, args.role, getattr(args, "topics", ()))
+                return
             if args.command == "extend":
                 extend_task(repo, task, rev)
                 return
@@ -319,6 +427,10 @@ def main():
         print(f"Версия ADE — {rev}")
     for name, description in roles.items():
         print(f"{name} — {description}")
+    for name, (version, topic) in topic_catalog(repo, rev, task).items():
+        eligible = sorted(topic["instructions"].keys() & roles.keys())
+        if eligible:
+            print(f"Экспертиза {name} ({version}) для {', '.join(eligible)} — {topic['description']}")
 
 
 if __name__ == "__main__":

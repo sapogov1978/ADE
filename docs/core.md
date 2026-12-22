@@ -39,3 +39,25 @@ python3 .agents/skills/ade/scripts/ade.py list ADE-001
 Команда `extend` сохраняет прежние инструкции, карточку и историю интервью. Состав команды выбирает ПМ. В каталог `roles/` задачи он копирует только назначенные профили. Храните прежние версии в `.ade/catalogs/`, пока есть связанные задачи.
 
 В другой копии проекта установите нужный выпуск ролей отдельно. Каталоги ролей и история задач не передаются через Git.
+
+## Экспертизы агентов
+
+Начиная с Core 0.2.0, экспертизы можно установить отдельно от ролей. Бизнес-аналитик из Core может применять их без дополнительного пакета ролей. ПМ выбирает методы по задаче и назначает их конкретному агенту. Устанавливайте инструкции только из доверенного источника.
+
+```sh
+python3 .agents/skills/ade/scripts/ade.py install-expertise /path/to/ade-expertise-0.1.0.json
+python3 .agents/skills/ade/scripts/ade.py list
+```
+
+Для начатой задачи расширьте каталог командой `extend`. Ниже приведены команды ПМ для задачи о резервировании товара.
+
+```sh
+python3 .agents/skills/ade/scripts/ade.py extend ADE-001
+python3 .agents/skills/ade/scripts/ade.py add ADE-001 ade_business_analyst
+python3 .agents/skills/ade/scripts/ade.py equip ADE-001 ade_business_analyst stock_reservation state_transitions
+python3 .agents/skills/ade/scripts/ade.py brief ADE-001 ade_business_analyst
+```
+
+Команда `equip` добавляет одну или несколько совместимых экспертиз. Команда `brief` выводит базовые инструкции и дополнения для указанного агента. ПМ передаёт их агенту при запуске и при изменении назначения.
+
+Выпуски находятся в `.ade/expertise-catalogs/`. Задача хранит версии в `expertise-revision` и назначения в `expertise/`. Установка следующего выпуска сохраняет инструкции открытых задач. Команда `extend` добавляет только отсутствующие имена.

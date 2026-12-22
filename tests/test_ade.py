@@ -173,6 +173,25 @@ class TestADE(unittest.TestCase):
             self.assertEqual(path.stem, data["name"])
             self.assertEqual((self.first / "roles" / path.name).read_bytes(), path.read_bytes())
 
+    def test_expertise_uses_task_commit_and_local_trial_snapshot(self):
+        self.install()
+        self.ade("new")
+        shutil.copytree(ROOT / "expertise", self.repo / "expertise")
+        self.commit()
+        self.assertNotIn("stock_reservation", self.ade("list", "ADE-001"))
+        self.assertIn("stock_reservation", self.ade("new"))
+        topic = self.repo / "expertise/stock_reservation.toml"
+        topic.write_text(topic.read_text().replace("Проследите", "ЛОКАЛЬНО проследите"))
+        self.ade("new", "--local-roles")
+        topic.write_text(topic.read_text().replace("ЛОКАЛЬНО", "ПОЗЖЕ"))
+        self.commit()
+        self.ade("new")
+        for task, marker in [("ADE-002", "Проследите"), ("ADE-003", "ЛОКАЛЬНО"), ("ADE-004", "ПОЗЖЕ")]:
+            self.ade("add", task, "ade_business_analyst")
+            instructions = self.ade("equip", task, "ade_business_analyst", "stock_reservation")
+            self.assertIn(marker, instructions.split("Экспертиза stock_reservation")[1])
+            self.assertEqual(instructions, self.ade("brief", task, "ade_business_analyst"))
+
     def test_duplicate_role(self):
         self.install()
         shutil.copy(self.repo / "roles/quality/ade_qa.toml", self.repo / "roles/services")

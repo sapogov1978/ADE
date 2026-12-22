@@ -48,10 +48,21 @@ def add_catalog(root):
         graph["links"].append(dict(source=parent, target=node, relation="reads",
                                    source_file=source, confidence="EXTRACTED",
                                    confidence_score=1.0, weight=1.0))
+        return node
 
+    roles = {}
     for file in sorted((root / "roles").rglob("*.toml")):
         role = tomllib.loads(file.read_text(encoding="utf-8"))
-        link(file, role["name"], "ade.py", "add_roles()")
+        roles[role["name"]] = link(file, role["name"], "ade.py", "add_roles()")
+    for file in sorted((root / "expertise").rglob("*.toml")):
+        topic = tomllib.loads(file.read_text(encoding="utf-8"))
+        node = link(file, file.stem, "ade.py", "agent_brief()")
+        for name in topic["instructions"]:
+            if name not in roles:
+                sys.exit(f"В экспертизе {file.stem} не найдена роль {name}.")
+            graph["links"].append(dict(source=node, target=roles[name], relation="supports",
+                                       source_file=str(file.relative_to(root)), confidence="EXTRACTED",
+                                       confidence_score=1.0, weight=1.0))
     refs = root / SKILL / "references"
     link(refs / "coverage.json", "core", "interview.py", "method()")
     for file in sorted((refs / "profiles").glob("*.json")):
