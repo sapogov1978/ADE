@@ -103,7 +103,10 @@ def load(name, read):
         return data
 
     config = manifest(name + ".team", name, {
-        "name", "version", "description", "entry", "members", "workflow", "expertise", "staffing"})
+        "name", "version", "description", "entry", "members", "workflow", "expertise", "staffing",
+        "qualification_required"})
+    if type(config.get("qualification_required", False)) is not bool:
+        raise ValueError("Поле qualification_required принимает true или false.")
     field(config, "version", VERSION)
     entry = field(config, "entry", ROLE)
     members = strings(config, "members", ROLE)

@@ -1,0 +1,456 @@
+"""Требования к заданиям, проверка доказательств и допуск исполнителей по ADR-0003."""
+
+from datetime import datetime, timezone
+from graphlib import CycleError, TopologicalSorter
+from hashlib import file_digest, sha256
+import json
+from pathlib import Path
+import re
+import tomllib
+
+from teams import NAME, ROLE, checked, relative, strings
+
+
+IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+
+
+def commands(parser):
+    cmd = parser.add_parser("qualify", help="Проверить квалификацию для отдельного задания")
+    cmd.add_argument("task")
+    actions = cmd.add_subparsers(dest="action", required=True)
+    define = actions.add_parser("define", help="Сохранить профиль задания и редакцию каталога")
+    define.add_argument("profile", type=Path)
+    define.add_argument("--catalog", type=Path, required=True)
+    actions.add_parser("status", help="Показать допуски по всем заданиям")
+    for action in ("candidate", "trial", "record", "compare", "admit", "finish", "history"):
+        sub = actions.add_parser(action)
+        sub.add_argument("work")
+        if action in ("candidate", "trial", "record", "admit"):
+            sub.add_argument("agent")
+        if action == "candidate":
+            sub.add_argument("role")
+            sub.add_argument("--basis", required=True, help="Основание выбора и границы ответственности")
+            sub.add_argument("--access", action="append", default=[])
+            sub.add_argument("--availability")
+            sub.add_argument("--cost")
+        if action == "record":
+            sub.add_argument("skill")
+            sub.add_argument("level", type=int, choices=(1, 2, 3))
+            sub.add_argument("outcome", choices=("pass", "fail"))
+            sub.add_argument("--observed", required=True)
+            sub.add_argument("--reviewer", required=True)
+            sub.add_argument("--method", help="Дополнительная связь с назначенной экспертизой")
+        if action in ("record", "finish"):
+            sub.add_argument("--proof", required=True, help="Путь к файлу доказательства внутри задачи")
+        if action in ("admit", "finish"):
+            sub.add_argument("--reason", required=True)
+
+
+def text(value, field, pattern=None):
+    if not isinstance(value, str) or not value.strip() or (pattern and not pattern.fullmatch(value)):
+        raise ValueError(f"Проверьте поле {field}.")
+    return value.strip()
+
+
+def levels(data):
+    if not isinstance(data, dict) or any(not NAME.fullmatch(k) or type(v) is not int or v not in (1, 2, 3)
+                                         for k, v in data.items()):
+        raise ValueError("Укажите имена компетенций и уровни от 1 до 3.")
+    return data
+
+
+def digest(value):
+    return sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def proof(task, file):
+    path = task
+    for part in relative(file).split("/"):
+        path = checked(path / part)
+    if not path.is_file() or not path.stat().st_size or path.name == "qualifications.json":
+        raise ValueError(f"Нужен непустой файл доказательства в задаче — {file}")
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def read_definition(path, catalog_path):
+    profile = tomllib.loads(checked(path).read_text(encoding="utf-8"))
+    allowed = {"task", "decision", "result", "role", "required", "preferred", "conditions",
+               "reasons", "access", "independent_of"}
+    if profile.keys() - allowed:
+        raise ValueError("Неизвестные поля профиля — " + ", ".join(sorted(profile.keys() - allowed)))
+    text(profile.get("task"), "task", IDENT)
+    text(profile.get("decision"), "decision")
+    text(profile.get("result"), "result")
+    if "role" in profile:
+        text(profile["role"], "role", ROLE)
+    strings(profile, "access", NAME)
+    strings(profile, "independent_of", IDENT)
+    if not levels(profile.get("required")):
+        raise ValueError("Задайте хотя бы одну обязательную компетенцию.")
+    levels(profile.get("preferred", {}))
+    for key in ("conditions", "reasons"):
+        entries = profile.get(key, {})
+        if not isinstance(entries, dict):
+            raise ValueError(f"Проверьте раздел {key}.")
+        for name, value in entries.items():
+            text(name, key, NAME)
+            text(value, name)
+    data = tomllib.loads(checked(catalog_path).read_text(encoding="utf-8"))
+    if set(data) != {"competencies"} or not isinstance(data["competencies"], dict):
+        raise ValueError("В каталоге нужен раздел competencies.")
+    catalog = data["competencies"]
+    used = {}
+    pending = set(profile["required"]) | set(profile.get("preferred", {}))
+    while pending:
+        name = pending.pop()
+        if name in used or name not in catalog:
+            continue
+        item = used[name] = catalog[name]
+        deps = item.get("requires") if isinstance(item, dict) else None
+        if isinstance(deps, dict):
+            for group in deps.values():
+                if isinstance(group, dict):
+                    pending.update(group)
+    try:
+        json.dumps(used, allow_nan=False)
+    except (TypeError, ValueError) as error:
+        raise ValueError("Проверьте типы значений в каталоге компетенций.") from error
+    return profile, used
+
+
+class Requirements:
+    """Раскрыть каждый корень отдельно. Ошибка предпочтения не блокирует обязательный минимум."""
+
+    def __init__(self, profile, catalog):
+        self.profile = profile
+        self.catalog = catalog
+        self.required = {}
+        self.preferred = {}
+        self.errors = {}
+        self.paths = {}
+        self.reasons = {}
+        edges = {}
+        for group in ("required", "preferred"):
+            for name, level in profile.get(group, {}).items():
+                key = group + "." + name
+                self.reasons[key] = profile.get("reasons", {}).get(name, profile["result"])
+                try:
+                    needs, paths, definitions = self.expand(name, level)
+                except ValueError as error:
+                    self.errors[key] = str(error)
+                    continue
+                self.paths[key] = paths
+                if group == "preferred":
+                    self.preferred[name] = needs
+                else:
+                    for skill, minimum in needs.items():
+                        self.required[skill] = max(minimum, self.required.get(skill, 0))
+                        edges.setdefault(skill, set()).update(definitions[skill]["dependencies"])
+        try:
+            TopologicalSorter(edges).prepare()
+        except CycleError as error:
+            self.errors["required.cycle"] = "Цикл зависимостей — " + " → ".join(error.args[1])
+
+    def expand(self, root, level):
+        needs, paths, definitions = {}, {}, {}
+
+        def visit(name, minimum, trail):
+            chain = (*trail, name)
+            route = " → ".join(chain)
+            if name in trail:
+                raise ValueError("Цикл зависимостей — " + route)
+            if needs.get(name, 0) >= minimum:
+                return
+            item = self.catalog.get(name)
+            if not isinstance(item, dict):
+                raise ValueError("Неизвестная компетенция — " + route)
+            if item.keys() - {"category", "description", "levels", "requires"}:
+                raise ValueError("Неизвестные поля компетенции — " + route)
+            for key in ("category", "description"):
+                text(item.get(key), name + "." + key)
+            criteria = item.get("levels")
+            if not isinstance(criteria, list) or len(criteria) != 3:
+                raise ValueError("Задайте критерии трёх уровней — " + route)
+            for criterion in criteria:
+                text(criterion, name + ".levels")
+            by_level = item.get("requires", {})
+            if not isinstance(by_level, dict) or by_level.keys() - {"1", "2", "3"}:
+                raise ValueError("Проверьте зависимости — " + route)
+            deps = {}
+            for number in range(1, minimum + 1):
+                for dep, value in levels(by_level.get(str(number), {})).items():
+                    deps[dep] = max(value, deps.get(dep, 0))
+            needs[name], paths[name] = minimum, route
+            conditions = self.profile.get("conditions", {}).get(name)
+            if conditions is None:
+                conditions = [self.profile["decision"], self.profile["result"]]
+            definitions[name] = dict(description=item["description"], criteria=criteria[:minimum],
+                                     dependencies=deps, conditions=conditions)
+            for dep, value in deps.items():
+                visit(dep, value, chain)
+
+        try:
+            visit(root, level, ())
+            TopologicalSorter({name: item["dependencies"] for name, item in definitions.items()}).prepare()
+        except CycleError as error:
+            raise ValueError("Цикл зависимостей — " + " → ".join(error.args[1])) from error
+        except RecursionError as error:
+            raise ValueError(f"Слишком глубокая цепочка зависимостей — {root}") from error
+        return needs, paths, definitions
+
+    def report(self):
+        return dict(required=self.required, preferred=self.preferred, paths=self.paths,
+                    reasons=self.reasons, errors=self.errors)
+
+    def skills(self):
+        return set(self.required).union(*self.preferred.values())
+
+
+def read_log(task):
+    path = checked(task / "qualifications.json")
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list) or not data:
+        raise ValueError("Проверьте журнал квалификации.")
+    for i, row in enumerate(data, 1):
+        if (not isinstance(row, dict) or row.get("id") != i or row.get("task") != task.name
+                or row.get("action") not in ("define", "candidate", "record", "admit", "finish")
+                or not row.get("work") or not row.get("revision")
+                or row.get("digest") != digest({k: v for k, v in row.items() if k != "digest"})):
+            raise ValueError(f"Проверьте запись {i} в журнале квалификации.")
+    return data
+
+
+class Registry:
+    """Журнал одной задачи. Для каждого задания действует последний профиль."""
+
+    def __init__(self, task, identity):
+        self.task = task
+        self.identity = identity
+        self.log = read_log(task)
+        self.profiles = {e["work"]: e for e in self.log if e["action"] == "define"}
+
+    def event(self, action, work, **values):
+        item = dict(id=len(self.log) + 1, task=self.task.name, work=work, action=action,
+                    at=datetime.now(timezone.utc).isoformat(timespec="seconds"), **values)
+        item["digest"] = digest(item)
+        self.log.append(item)
+        return item
+
+    def define(self, path, catalog_path):
+        profile, catalog = read_definition(path, catalog_path)
+        work = profile["task"]
+        req = Requirements(profile, catalog)
+        old = self.profiles.get(work)
+        if old and old["profile"] == profile and old["catalog"] == catalog:
+            row = old
+        else:
+            row = self.event("define", work, revision=old["revision"] + 1 if old else 1,
+                             profile=profile, catalog=catalog)
+        return dict(work=work, revision=row["revision"], **req.report())
+
+    def select(self, work):
+        if work not in self.profiles:
+            raise ValueError(f"Нет профиля задания {work}.")
+        row = self.profiles[work]
+        self.work, self.rev = work, row["revision"]
+        self.req = Requirements(row["profile"], row["catalog"])
+        self.candidates, self.records = {}, {}
+        self.admission = self.finished = None
+        for event in self.log:
+            if event["work"] != work:
+                continue
+            if event["action"] == "record":
+                self.records[event["agent"], event["skill"]] = event
+            if event["revision"] != self.rev:
+                continue
+            if event["action"] == "candidate":
+                self.candidates[event["agent"]] = event
+            elif event["action"] == "admit":
+                self.admission = event
+            elif event["action"] == "finish":
+                self.finished = event
+
+    def candidate(self, args):
+        agent = text(args.agent, "agent", IDENT)
+        role = text(args.role, "role", ROLE)
+        self.identity(role)
+        if any(row.get("agent") == agent and row.get("role") != role for row in self.log):
+            raise ValueError("В этой задаче идентификатор агента уже связан с другой ролью.")
+        access = strings({"access": args.access}, "access", NAME)
+        return self.event("candidate", self.work, revision=self.rev, agent=agent, role=role,
+                          basis=text(args.basis, "basis"), access=access,
+                          availability=args.availability, cost=args.cost)
+
+    def trial(self, agent):
+        if agent not in self.candidates or self.finished:
+            raise ValueError("Нужен кандидат для текущей версии открытого задания.")
+        role = self.candidates[agent]["role"]
+        if any(key.startswith("required.") for key in self.req.errors):
+            raise ValueError("Исправьте обязательные требования перед испытанием.")
+        criteria = {}
+        for name in sorted(self.req.skills()):
+            minimum = max(self.req.required.get(name, 0),
+                          max((needs.get(name, 0) for needs in self.req.preferred.values()), default=0))
+            criteria[name] = self.req.catalog[name]["levels"][:minimum]
+        return role, dict(work=self.work, revision=self.rev, agent=agent, criteria=criteria,
+                          conditions=self.req.profile.get("conditions", {}), **self.req.report())
+
+    @staticmethod
+    def methods(identity, skill, explicit):
+        methods = identity["methods"]
+        if explicit and explicit not in methods:
+            raise ValueError(f"Экспертиза {explicit} не назначена.")
+        return {name: method for name, method in methods.items()
+                if name == explicit or skill in method["develops"]}
+
+    def record(self, args):
+        actor = self.candidates[args.agent]
+        reviewer = text(args.reviewer, "reviewer", IDENT)
+        if reviewer.casefold() == args.agent.casefold():
+            raise ValueError("Самооценка не подтверждает квалификацию.")
+        skill = args.skill
+        if skill not in self.req.skills():
+            raise ValueError("Компетенция отсутствует в требованиях или её зависимости не определены.")
+        _, _, definitions = self.req.expand(skill, args.level)
+        signatures = {str(n): digest(self.req.expand(skill, n)[2]) for n in range(1, args.level + 1)}
+        role = actor["role"]
+        identity = self.identity(role)
+        methods = self.methods(identity, skill, args.method)
+        return self.event("record", self.work, revision=self.rev, agent=args.agent, role=role,
+                          role_version=identity["version"], skill=skill, level=args.level,
+                          conditions=definitions[skill]["conditions"], criteria=definitions[skill]["criteria"],
+                          signatures=signatures, method=args.method, methods=methods,
+                          reviewer=reviewer, outcome=args.outcome,
+                          observed=text(args.observed, "observed"), proof=args.proof,
+                          checksum=proof(self.task, args.proof))
+
+    def gap(self, actor, identity, name, minimum):
+        check = self.records.get((actor["agent"], name))
+        if not check:
+            return "нет доказательства"
+        if check["outcome"] != "pass":
+            return "последняя проверка не пройдена"
+        if check["level"] < minimum:
+            return f"уровень {check['level']} ниже {minimum}"
+        if actor["role"] != check["role"] or identity["version"] != check["role_version"]:
+            return "роль изменилась"
+        try:
+            if check["methods"] != self.methods(identity, name, check["method"]):
+                return "методика изменилась"
+            if check["signatures"][str(minimum)] != digest(self.req.expand(name, minimum)[2]):
+                return "условия, критерии или зависимости изменились"
+            if proof(self.task, check["proof"]) != check["checksum"]:
+                return "файл доказательства изменился"
+        except (OSError, ValueError) as error:
+            return str(error)
+        return None
+
+    def assess(self, actor):
+        agent, role = actor["agent"], actor["role"]
+        identity = self.identity(role)
+        profile = self.req.profile
+        gaps = {key: error for key, error in self.req.errors.items() if key.startswith("required.")}
+        if profile.get("role", role) != role:
+            gaps["role"] = "нужна роль " + profile["role"]
+        if agent.casefold() in {a.casefold() for a in profile.get("independent_of", [])}:
+            gaps["independent_of"] = "нужен независимый исполнитель"
+        missing = set(profile.get("access", [])) - set(actor["access"])
+        if missing:
+            gaps["access"] = "нет подтверждения доступа — " + ", ".join(sorted(missing))
+
+        def failures(needs):
+            return {name: gap for name, minimum in needs.items()
+                    if (gap := self.gap(actor, identity, name, minimum))}
+
+        required_gaps = failures(self.req.required)
+        if required_gaps:
+            gaps["competencies"] = required_gaps
+        preferred = {key: failures(needs) for key, needs in self.req.preferred.items()}
+        evidence = {name: dict(id=row["id"], level=row["level"], proof=row["proof"], outcome=row["outcome"])
+                    for name in sorted(self.req.skills()) if (row := self.records.get((agent, name)))}
+        return dict(agent=agent, role=role, candidate=actor["id"], member=identity["member"],
+                    term=identity["term"], basis=actor["basis"], availability=actor["availability"],
+                    cost=actor["cost"], gaps=gaps, evidence=evidence, eligible=not gaps,
+                    preferred_gaps=preferred, score=sum(not v for v in preferred.values()) if not gaps else 0)
+
+    def compare(self):
+        people = [self.assess(person) for person in self.candidates.values()]
+        people.sort(key=lambda p: (not p["eligible"], not p["member"], -p["score"], p["agent"]))
+        best = [p["agent"] for p in people if p["eligible"] and
+                (p["member"], p["score"]) == (people[0]["member"], people[0]["score"])]
+        profile = self.req.profile
+        return dict(work=self.work, revision=self.rev, decision=profile["decision"], result=profile["result"],
+                    role=profile.get("role"), access=profile.get("access", []),
+                    independent_of=profile.get("independent_of", []), conditions=profile.get("conditions", {}),
+                    candidates=people, recommended=best, **self.req.report())
+
+    def admit(self, args):
+        report = self.compare()
+        chosen = next(p for p in report["candidates"] if p["agent"] == args.agent)
+        if not chosen["eligible"]:
+            raise ValueError("Допуск запрещён. " + json.dumps(chosen["gaps"], ensure_ascii=False))
+        if not chosen["member"]:
+            raise ValueError("Сначала подключите исполнителя по правилам команды.")
+        if args.agent not in report["recommended"]:
+            raise ValueError("Есть участник с большим числом подтверждённых желательных компетенций.")
+        return self.event("admit", self.work, revision=self.rev, agent=args.agent, role=chosen["role"],
+                          candidate=chosen["candidate"], term=chosen["term"], reason=text(args.reason, "reason"),
+                          evidence={k: chosen["evidence"][k]["id"] for k in self.req.required}, report=report)
+
+    def authorized(self):
+        grant = self.admission
+        if not grant:
+            raise ValueError(f"Для {self.work} нет допуска. Выполните compare и admit.")
+        actor = self.candidates[grant["agent"]]
+        chosen = self.assess(actor)
+        if (not chosen["member"] or chosen["term"] != grant["term"] or not chosen["eligible"]
+                or actor["id"] != grant["candidate"] or any(
+                    chosen["evidence"][name]["id"] != grant["evidence"].get(name) for name in self.req.required)):
+            raise ValueError(f"Допуск для {self.work} утратил силу. Повторите compare и admit.")
+        return grant
+
+    def status(self):
+        result = []
+        for name in self.profiles:
+            self.select(name)
+            row = dict(work=name, revision=self.rev)
+            try:
+                if self.finished:
+                    if proof(self.task, self.finished["proof"]) != self.finished["checksum"]:
+                        raise ValueError(f"Изменился результат {name}. Нужна новая версия задания.")
+                    row.update(status="finished", proof=self.finished["proof"])
+                else:
+                    grant = self.authorized()
+                    row.update(status="admitted", agent=grant["agent"], role=grant["role"])
+            except (ValueError, OSError) as error:
+                row.update(status="blocked", reason=str(error))
+            result.append(row)
+        return result
+
+    def run(self, args):
+        if args.action == "define":
+            return self.define(args.profile, args.catalog)
+        if args.action == "status":
+            return self.status()
+        self.select(args.work)
+        if args.action == "history":
+            return [entry for entry in self.log if entry["work"] == self.work]
+        if args.action == "compare":
+            return self.compare()
+        if self.finished:
+            raise ValueError("Задание завершено. Для новых работ создайте новую версию профиля.")
+        if args.action == "candidate":
+            return self.candidate(args)
+        if args.action == "finish":
+            grant = self.authorized()
+            return self.event("finish", self.work, revision=self.rev, admission=grant["id"],
+                              reason=text(args.reason, "reason"), proof=args.proof,
+                              checksum=proof(self.task, args.proof))
+        if args.agent not in self.candidates:
+            raise ValueError("Укажите кандидата для текущей версии задания.")
+        if args.action == "record":
+            return self.record(args)
+        return self.admit(args)

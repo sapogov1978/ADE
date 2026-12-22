@@ -2,7 +2,7 @@
 
 При разработке Core и подключаемых компонентов сверяйтесь с [ADR-0001 и критериями приёмки](adr/0001-independent-core.md). Для подбора и управления компетенциями соблюдайте [ADR-0002](adr/0002-staffing.md). Проверяйте запуск с пустым каталогом и смену команды на одной сборке Core.
 
-[ADR-0003](adr/0003-competency-model.md) задаёт модель квалификации. При реализации подбора используйте [критерии приёмки](adr/0003-competency-model.md#совместимость-и-приёмка). [Пример профиля](qualification-examples.md#разработка-как-частный-случай) описывает требования к заданию. Установщик Core 0.6.0 такой профиль ещё не обрабатывает.
+[ADR-0003](adr/0003-competency-model.md) задаёт модель квалификации. При изменении подбора используйте [критерии приёмки](adr/0003-competency-model.md#совместимость-и-приёмка). Проверьте [профили из разных областей](qualification-examples.md) через [команду qualify](../.agents/skills/ade/references/qualification.md). Для проверки механизма выполните `python3 -m unittest discover -s tests -p test_qualification.py -v`. Полный набор тестов дополнительно проверяет допуск при установке из Git и архива.
 
 Для разработки самого ADE используйте личный репозиторий [sapogov1978/ADE](https://github.com/sapogov1978/ADE). Понадобятся доступ к репозиторию, `graphifyy==0.9.96` и RMS Memory. Проверенная версия RMS Memory — `1.3.1`. Установщик ADE сохраняет настройки Git и хуки целевого проекта.
 
@@ -97,7 +97,7 @@ git config --local user.email "dev@example.org"
 Запускайте сборку из чистой копии проверенного коммита. Сценарий читает файлы рабочего каталога. Версию Core задаёт `CORE_VERSION` в `scripts/ade.py` навыка. Версию каталога задаёт параметр `--roles`. Артефакты помещаются в `dist/`.
 
 ```sh
-python3 tools/build_release.py --core --roles 0.4.0 --expertise 0.1.0 --team development
+python3 tools/build_release.py --core --roles 0.5.0 --expertise 0.1.0 --team development
 python3 tools/build_release.py --agent ade_project_manager --agent ade_business_analyst --agent ade_staffing
 ```
 

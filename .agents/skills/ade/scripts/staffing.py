@@ -6,6 +6,12 @@ import json
 from teams import checked, MODES, PERMISSIONS, ROLE
 
 
+def same_method(left, right):
+    """Версия пакета может измениться без изменения методики для этой роли."""
+    return (left["instructions"] == right["instructions"]
+            and set(left.get("develops", ())) == set(right.get("develops", ())))
+
+
 def commands(parser):
     staff = parser.add_parser("staff", help="Управлять назначениями в задаче")
     staff.add_argument("task")
@@ -185,7 +191,7 @@ class Roster:
         if previous and "candidate" in item:
             item["previous_version"] = previous["version"]
             # Снятие и повторное назначение не должны обходить запрет на обновление.
-            if change == "training" and previous["candidate"]["instructions"] != item["candidate"]["instructions"]:
+            if change == "training" and not same_method(previous["candidate"], item["candidate"]):
                 permissions.append("qualification_update")
         modes = {self.modes[key] for key in permissions}
         if "fixed" in modes:
@@ -224,7 +230,7 @@ class Roster:
             if entry.get("role") != role or entry.get("expertise") != name:
                 continue
             if entry["status"] in ("failed", "rejected", "applied") and "candidate" in entry:
-                if entry["candidate"]["instructions"] == latest["instructions"]:
+                if same_method(entry["candidate"], latest):
                     return True
         return False
 

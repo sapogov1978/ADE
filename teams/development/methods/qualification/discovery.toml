@@ -1,0 +1,9 @@
+task = "DISCOVERY"
+decision = "development-0.4.0"
+result = "Выяснить цель и согласовать проверяемые требования с заказчиком."
+
+[required]
+discovery = 2
+
+[reasons]
+discovery = "Преждевременный выбор решения может изменить цель проекта."

@@ -1,0 +1,18 @@
+task = "Z1"
+decision = "R1"
+result = "Обеспечить один резерв последнего товара при двух одновременных запросах."
+
+[required]
+fastapi = 2
+postgresql_transactions = 2
+
+[preferred]
+pytest = 1
+
+[conditions]
+postgresql_transactions = "Два соединения с одной базой PostgreSQL и один остаток."
+
+[reasons]
+fastapi = "Сервис принимает запрос через существующий API."
+postgresql_transactions = "Оба запроса могут изменить один остаток."
+pytest = "Проект уже использует этот инструмент."

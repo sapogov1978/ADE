@@ -1,6 +1,8 @@
 """Карточки задач, каталоги ADE и расширения проекта."""
 
 import argparse
+from contextlib import contextmanager
+from functools import lru_cache
 from hashlib import sha256
 import json
 import os
@@ -11,6 +13,7 @@ import sys
 import tempfile
 import tomllib
 
+import qualification
 import staffing
 import teams
 from teams import ROLE, NAME as TOPIC, VERSION, checked as check_path
@@ -19,7 +22,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".ade"
 TASK = re.compile(r"ADE-[0-9]{3,}")
-CORE_VERSION = "0.6.0"
+CORE_VERSION = "0.7.0"
 PACKS = {"roles": ("ade-roles/1", "catalogs", ROLE),
          "expertise": ("ade-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -92,6 +95,7 @@ def unique_fields(items):
 
 def parse_expertise(name, raw):
     data = tomllib.loads(raw)
+    teams.strings(data, "develops", TOPIC)
     instructions = data.get("instructions")
     if (not TOPIC.fullmatch(name) or data.get("name") != name
             or not isinstance(data.get("description"), str) or not data["description"].strip()
@@ -456,6 +460,102 @@ def assign(task, role, names):
     write_atomic(folder / f"{role}.json", json.dumps(names) + "\n")
 
 
+def active_methods(task, role, roster):
+    if roster:
+        return roster.members.get(role, {}).copy()
+    path = check_path(check_path(task / "expertise") / f"{role}.json")
+    names = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        raise ValueError(f"Проверьте назначения в {path}.")
+    return dict.fromkeys(names)
+
+
+def registry(repo, task, rev):
+    team = teams.snapshot(task)
+    roster = staffing.Roster(task, team) if team and "staffing" in team.config else None
+
+    @lru_cache(maxsize=1)
+    def topics():
+        return current_catalog(repo, rev, task)[1]
+
+    @lru_cache(maxsize=None)
+    def identity(role):
+        raw = profiles(repo, task, rev, [role])[role]
+        path = check_path(task / "roles" / f"{role}.toml")
+        member = role in roster.members if roster else path.is_file()
+        if member and (not path.is_file() or path.read_text(encoding="utf-8") != raw):
+            raise ValueError(f"Профиль {role} расходится со снимком задачи.")
+        term = 0
+        if roster:
+            for number, row in enumerate(roster.log, 1):
+                if row.get("role") == role and row["change"] == "recruitment" and row["status"] == "applied":
+                    term = number
+        methods = {}
+        for name, item in active_methods(task, role, roster).items():
+            item = item or method_for(topics(), role, name)
+            methods[name] = dict(version=item["version"], digest=qualification.digest(item),
+                                 develops=item.get("develops", []))
+        return dict(member=member, version=qualification.digest(raw), methods=methods, term=term)
+
+    return qualification.Registry(task, identity)
+
+
+def qualify(repo, task, rev, args):
+    state = registry(repo, task, rev)
+    if args.action == "trial":
+        state.select(args.work)
+        role, criteria = state.trial(args.agent)
+        print("Только для контрольного задания. Рабочего допуска нет.")
+        print(json.dumps(criteria, ensure_ascii=False, indent=2))
+        if state.identity(role)["member"]:
+            agent_brief(repo, task, rev, role)
+        else:
+            raw = profiles(repo, task, rev, [role])[role]
+            print(tomllib.loads(raw)["developer_instructions"].strip())
+        return
+    count = len(state.log)
+    result = state.run(args)
+    if len(state.log) != count:
+        write_atomic(task / "qualifications.json", json.dumps(state.log, ensure_ascii=False, indent=2) + "\n")
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+def work_brief(repo, task, rev, role, work):
+    state = registry(repo, task, rev)
+    if not work:
+        if state.profiles:
+            raise ValueError("Укажите задание через --work. Сначала проверьте допуск через qualify.")
+        team = teams.snapshot(task)
+        if team and team.config.get("qualification_required"):
+            print("Только просмотр профиля. Для рабочего задания нужны qualify и brief --work.")
+    else:
+        state.select(work)
+        if state.finished:
+            raise ValueError("Задание уже завершено.")
+        grant = state.authorized()
+        if grant["role"] != role:
+            raise ValueError("Для задания выбран другой исполнитель.")
+        print(f"Задание {work} · версия {state.rev} · исполнитель {grant['agent']}")
+        print(state.req.profile["result"])
+        print("Решение — " + state.req.profile["decision"])
+        if state.req.profile.get("conditions"):
+            print("Условия — " + json.dumps(state.req.profile["conditions"], ensure_ascii=False))
+    agent_brief(repo, task, rev, role)
+
+
+@contextmanager
+def assignment_lock(task):
+    lock = check_path(task / "staffing.lock")
+    try:
+        lock.mkdir()
+    except FileExistsError as error:
+        raise ValueError("Назначения задачи заняты. Повторите команду после завершения записи.") from error
+    try:
+        yield
+    finally:
+        lock.rmdir()
+
+
 def agent_brief(repo, task, rev, role, names=(), *, trial=None):
     """Собрать инструкции для одного агента. Базовый профиль остаётся неизменным."""
     if not ROLE.fullmatch(role):
@@ -469,18 +569,10 @@ def agent_brief(repo, task, rev, role, names=(), *, trial=None):
         raise ValueError(f"Сначала подключите роль {role} через add.")
     base = profile.read_text(encoding="utf-8")
     describe(role, base)
-    methods = {}
-    if roster:
-        methods = roster.members[role].copy()
-        if trial:
-            methods[trial["expertise"]] = trial["candidate"]
-        active = list(methods)
-    else:
-        folder = check_path(task / "expertise")
-        path = check_path(folder / f"{role}.json")
-        active = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-        if not isinstance(active, list) or not all(isinstance(n, str) for n in active):
-            raise ValueError(f"Проверьте назначения в {path}.")
+    methods = active_methods(task, role, roster)
+    if trial:
+        methods[trial["expertise"]] = trial["candidate"]
+    active = list(methods)
     selected = list(dict.fromkeys([*active, *names]))
     if selected:
         topics = topic_catalog(repo, rev, task)
@@ -497,7 +589,11 @@ def agent_brief(repo, task, rev, role, names=(), *, trial=None):
         lines.append(f"Экспертиза {name} ({item['version']})\n" + item["instructions"])
     if not roster and names and selected != active:
         assign(task, role, selected)
-    print("\n\n".join(lines))
+    if names and (check_path(task / "qualifications.json").exists()
+                  or team and team.config.get("qualification_required")):
+        print("Назначения проверены. Получите инструкции через brief с параметром --work.")
+    else:
+        print("\n\n".join(lines))
 
 
 def team_catalog(repo, rev):
@@ -636,7 +732,10 @@ def method_for(topics, role, name):
     if name not in topics or role not in topics[name][1]["instructions"]:
         raise ValueError(f"Нет совместимой экспертизы {name} для {role}.")
     version, topic = topics[name]
-    return {"version": version, "instructions": topic["instructions"][role].strip()}
+    method = {"version": version, "instructions": topic["instructions"][role].strip()}
+    if topic.get("develops"):
+        method["develops"] = topic["develops"]
+    return method
 
 
 def method_updates(roster, topics, latest, bundled):
@@ -649,7 +748,7 @@ def method_updates(roster, topics, latest, bundled):
                 print(f"Недоступен источник экспертизы {name} для {role}.")
                 continue
             current = method_for(latest, role, name)
-            if current["instructions"] != old["instructions"]:
+            if not staffing.same_method(current, old):
                 yield role, name, current
 
 
@@ -692,9 +791,7 @@ def manage_staff(repo, task, rev, args):
             print(tomllib.loads(raw)["developer_instructions"].strip())
         return show_staff(repo, task, rev, team, history=True)
 
-    lock = check_path(task / "staffing.lock")
-    lock.mkdir()
-    try:
+    with assignment_lock(task):
         roster = staffing.Roster(task, team)
         roles, topics = current_catalog(repo, rev, task)
 
@@ -712,7 +809,7 @@ def manage_staff(repo, task, rev, args):
                 current = latest_methods(repo, rev, task, team)
             latest = method_for(current, role, name)
             active = roster.members[role].get(name) or original
-            if change == "qualification_update" and active["instructions"] == latest["instructions"]:
+            if change == "qualification_update" and staffing.same_method(active, latest):
                 raise ValueError("Инструкции этой роли не изменились.")
             return latest
 
@@ -745,8 +842,6 @@ def manage_staff(repo, task, rev, args):
             message = f"#{number} {item['status']}"
         write_atomic(roster.path, json.dumps(roster.log, ensure_ascii=False, indent=2) + "\n")
         print(message)
-    finally:
-        lock.rmdir()
 
 
 def show_context(repo, task, rev):
@@ -754,6 +849,10 @@ def show_context(repo, task, rev):
     print(f"Карточка — {(task / 'task.md').relative_to(PROJECT)}")
     if check_path(task / "result.md").is_file():
         print(f"Результат — {(task / 'result.md').relative_to(PROJECT)}")
+    if check_path(task / "qualifications.json").exists():
+        print("Допуски — " + json.dumps(registry(repo, task, rev).status(), ensure_ascii=False))
+    elif team and team.config.get("qualification_required"):
+        print("Команда требует проверки квалификации. Создайте профиль через qualify define.")
     if not team:
         print("Команда не назначена.")
         return
@@ -804,7 +903,10 @@ def main():
             sub.add_argument("role")
         if action in ("add", "equip"):
             sub.add_argument("names", nargs="+")
+        if action == "brief":
+            sub.add_argument("--work", help="Выдать задание только при действующем допуске")
     staffing.commands(commands)
+    qualification.commands(commands)
     args = parser.parse_args()
     repo = source()
     if args.command == "install-team":
@@ -829,23 +931,36 @@ def main():
     else:
         if args.task:
             task, rev = open_task(args.task)
-            if args.command in ("equip", "brief"):
-                return agent_brief(repo, task, rev, args.role, getattr(args, "names", ()))
-            if args.command == "extend":
-                return extend_task(repo, task, rev)
             if args.command == "staff":
                 return manage_staff(repo, task, rev, args)
-            if args.command == "add":
-                team = teams.snapshot(task)
-                if team and "staffing" in team.config:
-                    roster = staffing.Roster(task, team)
-                    for role in args.names:
-                        roster.require_member(role)
-                return add_roles(repo, task, rev, args.names)
             if args.command == "context":
                 return show_context(repo, task, rev)
-            if args.command == "result":
-                return record_result(task)
+            if args.command != "list":
+                with assignment_lock(task):
+                    if args.command == "qualify":
+                        return qualify(repo, task, rev, args)
+                    if args.command == "brief":
+                        return work_brief(repo, task, rev, args.role, args.work)
+                    if args.command == "equip":
+                        return agent_brief(repo, task, rev, args.role, args.names)
+                    if args.command == "extend":
+                        return extend_task(repo, task, rev)
+                    if args.command == "add":
+                        team = teams.snapshot(task)
+                        if team and "staffing" in team.config:
+                            roster = staffing.Roster(task, team)
+                            for role in args.names:
+                                roster.require_member(role)
+                        return add_roles(repo, task, rev, args.names)
+                    if args.command == "result":
+                        team = teams.snapshot(task)
+                        status = registry(repo, task, rev).status()
+                        if not status and team and team.config.get("qualification_required"):
+                            raise ValueError("Для результата нужен профиль задания и допуск.")
+                        for row in status:
+                            if row["status"] == "blocked":
+                                raise ValueError(row["reason"])
+                        return record_result(task)
         else:
             rev = revision(repo)
         roles, topics = current_catalog(repo, rev, task)

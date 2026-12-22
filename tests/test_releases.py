@@ -4,6 +4,7 @@ import json
 import os
 import re
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -28,10 +29,10 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/ade.py"
         self.first = self.project / ".ade/tasks/ADE-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--roles", "0.4.0", "--team", "development",
+        self.run_cli(self.build, "--core", "--roles", "0.5.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "ade_project_manager", "--agent", "ade_staffing", "--output", self.out)
-        self.team = self.out / "ade-team-development-0.3.0.zip"
-        self.package = self.out / "ade-roles-0.4.0.json"
+        self.team = self.out / "ade-team-development-0.4.0.zip"
+        self.package = self.out / "ade-roles-0.5.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), ADE_HOME=str(self.home / "absent"))
@@ -288,6 +289,69 @@ class TestReleases(unittest.TestCase):
         self.staff("approve", "6", "--decision", "Закрытая заявка", fail=True)
         self.propose(*learn, fail=True)
         self.assertEqual(brief, self.run_cli(self.cli, "brief", "ADE-001", ANALYST))
+
+    def test_qualification_tracks_approved_changes_to_method_scope(self):
+        package = self.train_analyst()
+        q = (self.cli, "qualify", "ADE-001")
+        folder = self.first / "team/methods/qualification"
+        self.run_cli(*q, "define", folder / "discovery.toml", "--catalog", folder / "competencies.toml")
+        self.run_cli(*q, "candidate", "DISCOVERY", "ba", ANALYST, "--basis", "Ведёт интервью")
+        grant = (*q, "admit", "DISCOVERY", "ba", "--reason", "Проверено")
+        self.run_cli(*grant, fail=True)
+        (self.first / "check.md").write_text("Варианты уточнения цели")
+        self.run_cli(*q, "record", "DISCOVERY", "ba", "discovery", "2", "pass", "--reviewer", "pm",
+                     "--proof", "check.md", "--observed", "Цель уточнена", "--method", "requirements_interview")
+        self.run_cli(*grant)
+        self.update_reservation(package, "0.2.0", "[instructions]", 'develops = ["discovery"]\n[instructions]')
+        self.assertIn("#3 pending", self.staff("review", "--stage", "Проверка"))
+        self.staff("approve", "3", "--decision", "Проверить новую область применения")
+        self.staff("trial", "3")
+        self.assertIn("admitted", self.run_cli(*q, "status"))
+        self.staff("check", "3", "pass", "--evidence", "Проверен метод")
+        self.assertIn("blocked", self.run_cli(*q, "status"))
+        self.assertIn("методика изменилась", self.run_cli(*q, "compare", "DISCOVERY"))
+        self.run_cli(*grant, fail=True)
+
+    def test_qualification_guide_works_offline(self):
+        self.run_cli(ROOT / "install.py", "--core", ".")
+        self.editing()
+        self.run_cli(self.cli, "new", "--team", "editing")
+        guide = (self.project / SKILL / "references/qualification.md").read_text()
+        catalog, profile = re.findall(r"```toml\n(.*?)```", guide, re.S)
+        (self.project / "competencies.toml").write_text(catalog)
+        (self.project / "work.toml").write_text(profile)
+        (self.first / "check.md").write_text("Раздел 3. Замечание только к длине 25.")
+        (self.first / "review.md").write_text("Результат принят.")
+        for line in guide.splitlines():
+            if line.startswith('python3 "$ade" '):
+                self.run_cli(self.cli, *shlex.split(line)[2:])
+        self.assertIn("finished", self.run_cli(self.cli, "qualify", "ADE-001", "status"))
+
+    def test_recruitment_does_not_replace_admission_or_restore_it_after_release(self):
+        self.staffed_project()
+        q = (self.cli, "qualify", "ADE-001")
+        folder = ROOT / "examples/qualification"
+        self.run_cli(*q, "define", folder / "exhibition.toml", "--catalog", folder / "competencies.toml")
+        self.run_cli(*q, "candidate", "E1", "observer", "ade_qa", "--basis", "Проверка сценария")
+        (self.first / "trial.md").write_text("Протокол испытания")
+        for skill in ("group_activity_design", "observation_planning"):
+            self.run_cli(*q, "record", "E1", "observer", skill, "2", "pass",
+                         "--observed", "Выполнено", "--reviewer", "lead", "--proof", "trial.md")
+        grant = (*q, "admit", "E1", "observer", "--reason", "Уровни подтверждены")
+        brief = (self.cli, "brief", "ADE-001", "ade_qa", "--work", "E1")
+        self.propose("recruitment", "ade_qa")
+        self.run_cli(*grant, fail=True)
+        self.staff("approve", "1", "--decision", "Подключить")
+        self.run_cli(*brief, fail=True)
+        self.run_cli(*grant)
+        self.assertIn("observer", self.run_cli(*brief))
+        self.staff("policy", "recruitment", "automatic", "--decision", "Разрешаю подбор")
+        self.propose("release", "ade_qa")
+        self.run_cli(*brief, fail=True)
+        self.propose("recruitment", "ade_qa")
+        self.run_cli(*brief, fail=True)
+        self.run_cli(*grant)
+        self.assertIn("observer", self.run_cli(*brief))
 
     def test_staffing_approval_release_and_separate_permissions(self):
         self.staffed_project()
@@ -549,10 +613,10 @@ class TestReleases(unittest.TestCase):
         roles = package["roles"]
         changed = dict(roles, ade_qa=roles["ade_qa"] + "\n# Изменение\n")
         for edits in (dict(format="ade-roles/2"), dict(version="../unsafe"), dict(version="0.0.1"),
-                      dict(roles=changed), dict(version="0.5.0", roles=dict(roles, ade_qa="invalid")),
-                      dict(version="0.5.0", roles={"ade_qa": roles["ade_qa"]}),
-                      dict(version="0.5.0", roles=dict(roles, ade_business_analyst="invalid"))):
+                      dict(roles=changed), dict(version="0.6.0", roles=dict(roles, ade_qa="invalid")),
+                      dict(version="0.6.0", roles={"ade_qa": roles["ade_qa"]}),
+                      dict(version="0.6.0", roles=dict(roles, ade_business_analyst="invalid"))):
             self.package.write_text(json.dumps({**package, **edits}))
             self.run_cli(self.cli, "install-roles", self.package, fail=True)
         self.assertEqual(self.run_cli(self.cli, "list"), expected)
-        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.4.0.json"])
+        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.5.0.json"])

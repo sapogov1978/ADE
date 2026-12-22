@@ -1,0 +1,15 @@
+task = "E1"
+decision = "R1"
+result = "Составить сценарий и план наблюдения за действиями посетителей."
+
+[required]
+group_activity_design = 2
+observation_planning = 2
+
+[preferred]
+exhibition_layout = 1
+
+[reasons]
+group_activity_design = "Группа должна завершить общее задание."
+observation_planning = "Нужно выявить действия после подсказки."
+exhibition_layout = "План зала поможет выбрать точку наблюдения."

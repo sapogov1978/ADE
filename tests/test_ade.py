@@ -161,6 +161,31 @@ class TestADE(unittest.TestCase):
         self.ade("new")
         self.assertFalse((self.first.parent / "ADE-003/team").exists())
 
+    def test_discovery_qualification_for_initial_member(self):
+        self.add_development_team()
+        self.install()
+        self.ade("new")
+        folder = self.first / "team/methods/qualification"
+        q = ("qualify", "ADE-001")
+        role = "ade_business_analyst"
+        brief = ("brief", "ADE-001", role)
+        self.assertIn("Только просмотр", self.ade(*brief))
+        self.ade("result", "ADE-001", stdin="Без профиля", fail=True)
+        self.ade(*q, "define", folder / "discovery.toml", "--catalog", folder / "competencies.toml")
+        self.ade(*q, "candidate", "DISCOVERY", "ba1", role, "--basis", "Ведёт интервью")
+        trial = self.ade(*q, "trial", "DISCOVERY", "ba1")
+        self.assertIn("два разных ответа", trial)
+        self.assertIn("requirements_interview", trial)
+        self.ade(*brief, fail=True)
+        grant = (*q, "admit", "DISCOVERY", "ba1", "--reason", "Проверены два варианта")
+        self.ade(*grant, fail=True)
+        (self.first / "trial.md").write_text("Выделена очередь. Вопрос о цели. Разобраны два ответа.")
+        self.ade(*q, "record", "DISCOVERY", "ba1", "discovery", "2", "pass", "--reviewer", "lead",
+                 "--proof", "trial.md", "--observed", "Два действия", "--method", "requirements_interview")
+        self.ade(*grant)
+        self.assertIn("ba1", self.ade(*brief, "--work", "DISCOVERY"))
+        self.ade("result", "ADE-001", stdin="Проверенный результат")
+
     def test_local_role_trial_and_installed_interview(self):
         self.add_development_team()
         self.install()
