@@ -4,7 +4,7 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 566 nodes · 1472 edges · 25 communities (21 shown, 4 thin omitted)
+- 567 nodes · 1474 edges · 25 communities (21 shown, 4 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 65 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
@@ -30,9 +30,9 @@
 - ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта
 - ADR-0002. Управление составом команды и жизненным циклом компетенций
 - ADR-0003. Модель компетенций и квалификационных требований
-- Разработка ADE
+- Кадровая служба команды
 - Как проверить универсальность решения ADE
-- Работа с репозиторием ADE
+- Разработка ADE
 - ADE-NNN
 
 ## God Nodes (most connected - your core abstractions)
@@ -54,10 +54,10 @@
   CHANGELOG.md → .agents/skills/ade/scripts/ade.py
 - `Что получает проект` --references--> `revision()`  [INFERRED]
   docs/usage.md → .agents/skills/ade/scripts/ade.py
-- `Как пополнить каталог` --references--> `revision()`  [INFERRED]
-  docs/development.md → .agents/skills/ade/scripts/ade.py
 - `Запись` --references--> `source()`  [INFERRED]
   teams/development/methods/interview/interview.md → .agents/skills/ade/scripts/ade.py
+- `Один ход` --references--> `wrap()`  [INFERRED]
+  teams/development/methods/interview/interview.md → tests/test_interview.py
 
 ## Import Cycles
 - None detected.
@@ -65,27 +65,27 @@
 ## Communities (25 total, 4 thin omitted)
 
 ### Community 0 - "ade.py"
-Cohesion: 0.11
-Nodes (62): active_methods(), add_roles(), agent_brief(), assign(), assignment_lock(), catalog(), check_conflicts(), check_team_methods() (+54 more)
+Cohesion: 0.12
+Nodes (61): active_methods(), add_roles(), agent_brief(), assign(), assignment_lock(), catalog(), check_conflicts(), check_team_methods() (+53 more)
 
 ### Community 1 - "qualification.py"
-Cohesion: 0.09
-Nodes (18): commands(), digest(), levels(), proof(), read_definition(), read_log(), Registry, failures() (+10 more)
+Cohesion: 0.08
+Nodes (22): commands(), commands(), digest(), levels(), proof(), read_definition(), read_log(), Registry (+14 more)
 
 ### Community 3 - "interview.py"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (25): core, game — Нужно придумать, проверить или изменить игровой процесс., integration — Нужно согласовать обмен данными между системами., process — Нужно изменить порядок работы людей или подразделений., research — Нужно получить доказательства для выбора или проверки гипотезы., add_areas(), affected(), amend() (+17 more)
 
 ### Community 4 - "Ledger"
-Cohesion: 0.14
-Nodes (14): Бюджет проекта, Действия при дефиците, Подготовьте смету, Проведите испытание, Сравните кандидатов и откройте резерв, Установите лимиты, Учтите фактические расходы, amount() (+6 more)
+Cohesion: 0.15
+Nodes (12): Бюджет проекта, Действия при дефиците, Подготовьте смету, Проведите испытание, Сравните кандидатов и откройте резерв, Установите лимиты, Учтите фактические расходы, amount() (+4 more)
 
 ### Community 5 - "json"
-Cohesion: 0.12
+Cohesion: 0.13
 Nodes (10): install(), payload(), archive(), build_agent(), build_catalog(), build_core(), build_team(), add_catalog() (+2 more)
 
 ### Community 6 - "Roster"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (6): commands(), now(), permission(), required(), Roster, same_method()
 
 ### Community 7 - "profiles"
@@ -132,41 +132,41 @@ Nodes (9): ADR-0002. Управление составом команды и ж�
 Cohesion: 0.22
 Nodes (9): ADR-0003. Модель компетенций и квалификационных требований, Алгоритм подбора, Зависимости, Как получить требования из замысла, Причина, Решение, Совместимость и приёмка, Состав модели (+1 more)
 
-### Community 22 - "Разработка ADE"
+### Community 21 - "Кадровая служба команды"
 Cohesion: 0.25
-Nodes (8): Как добавить команду, Как добавить экспертизу, Как пополнить каталог, Локальные хуки Git, Проверка автора коммитов, Проверка универсальности, Разработка ADE, Сборка выпусков
+Nodes (8): Актуальность, Возврат и снятие экспертизы, Запрос на подбор, Заявка и решение, Изменение полномочий, Кадровая служба команды, Обучение и обновление, Повторная проверка
 
-### Community 23 - "Как проверить универсальность решения ADE"
+### Community 22 - "Как проверить универсальность решения ADE"
 Cohesion: 0.25
 Nodes (8): Знакомая проблема, неизвестная причина, Известная задача без исследования, Как проверить оба профиля, Как проверить универсальность решения ADE, Одна фраза, разные цели, Ответ А. «Хочу, чтобы посетители выставки почувствовали себя экипажем», Ответ Б. «Хочу понять, осуществима ли доставка груза к исследовательской станции», Разработка как частный случай
 
-### Community 24 - "Работа с репозиторием ADE"
+### Community 23 - "Разработка ADE"
 Cohesion: 0.29
-Nodes (7): Основное архитектурное решение, Память проекта, Перед коммитом и отправкой, Перед началом работы, Проверка каждого общего решения, Работа с репозиторием ADE, Технические описания
+Nodes (7): Как добавить команду, Как добавить экспертизу, Локальные хуки Git, Проверка автора коммитов, Проверка универсальности, Разработка ADE, Сборка выпусков
 
-### Community 25 - "ADE-NNN"
+### Community 24 - "ADE-NNN"
 Cohesion: 0.33
 Nodes (5): ADE-NNN, Запрос и границы задачи, Проверки и результаты, Состав команды и назначения, Состояние, решения и следующие действия
 
 ## Knowledge Gaps
 - **29 isolated node(s):** `ade_design_reviewer`, `ade_game_designer`, `ade_system_architect`, `ade_technologist`, `ade_ui_designer` (+24 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 191 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 192 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **4 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `revision()` connect `ade.py` to `Работа с ADE в Codex`, `Разработка ADE`?**
-  _High betweenness centrality (0.132) - this node is a cross-community bridge._
+- **Why does `revision()` connect `ade.py` to `Работа с ADE в Codex`?**
+  _High betweenness centrality (0.131) - this node is a cross-community bridge._
 - **Are the 26 inferred relationships involving `check_path()` (e.g. with `active_methods()` and `add_roles()`) actually correct?**
   _`check_path()` has 26 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `ade_design_reviewer`, `ade_game_designer`, `ade_system_architect` to the rest of the system?**
   _29 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ade.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.1134585289514867 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.11509054325955734 - nodes in this community are weakly interconnected._
 - **Why does `profiles()` connect `profiles` to `ade.py`, `TestInterview`?**
   _High betweenness centrality (0.106) - this node is a cross-community bridge._
 - **Should `qualification.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08597285067873303 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08065458796025717 - nodes in this community are weakly interconnected._
 - **Why does `qualify()` connect `ade.py` to `CHANGELOG.md`, `profiles`?**
-  _High betweenness centrality (0.102) - this node is a cross-community bridge._
+  _High betweenness centrality (0.101) - this node is a cross-community bridge._
