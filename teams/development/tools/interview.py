@@ -133,7 +133,7 @@ def start_question(graph, key, change):
     graph["pending"] = key
 
 
-def wrap_branch(graph, key):
+def wrap_branch(graph, key, change):
     branch = graph.get("branch")
     nodes = graph["nodes"]
     if not branch or graph["pending"] or key in nodes:
@@ -141,9 +141,14 @@ def wrap_branch(graph, key):
     if any(nodes[q]["status"] == "open" for q in branch["questions"]):
         raise ValueError("Разберите открытые вопросы текущей темы.")
     topic = branch["topic"]
+    if "question" in change or "decision" in change:
+        question = required(change, "question")
+        decision = required(change, "decision")
+    else:
+        question = f"Мы обсудили тему «{topic}». Что ещё вы хотели бы добавить?"
+        decision = f"Дополнения по теме «{topic}»"
     nodes[key] = dict(kind="wrap", branch=topic, owner="customer", status="open",
-                      decision=f"Дополнения по теме «{topic}»",
-                      question=f"Мы обсудили тему «{topic}». Что ещё вы хотели бы добавить?",
+                      decision=decision, question=question,
                       depends=list(branch["questions"]), areas=[])
     graph["pending"] = key
 
@@ -183,7 +188,7 @@ def amend(graph, change, rules):
     if not KEY.fullmatch(key):
         raise ValueError("Недопустимый номер вопроса.")
     if op == "wrap":
-        wrap_branch(graph, key)
+        wrap_branch(graph, key, change)
         return
     if op == "open":
         if key in nodes:
@@ -286,7 +291,7 @@ def assess(graph, rules):
             "ready_for_review": not (missing or blockers or graph["pending"] or graph.get("branch"))}
 
 
-def apply(graph, batch, rules):
+def apply(graph, batch, rules, *, localized=False):
     changes = batch.get("changes")
     if not isinstance(changes, list) or not changes:
         raise ValueError("Нужен непустой список changes.")
@@ -295,6 +300,8 @@ def apply(graph, batch, rules):
     for change in changes:
         if not isinstance(change, dict) or asked:
             raise ValueError("Операция ask или wrap должна завершать пакет.")
+        if localized and change.get("op") == "wrap" and "question" not in change:
+            raise ValueError("Для wrap передайте question и decision на языке заказчика.")
         amend(graph, change, rules)
         op = change["op"]
         asked = op in ("ask", "wrap")
@@ -310,9 +317,11 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False)
 
 
-def diagram(state):
+def diagram(state, *, localized=False):
     """Вывести связи решений для документа или сверки с аналитиком."""
     labels = {"open": "открыт", "closed": "закрыт", "delegated": "передан", "deferred": "отложен"}
+    if localized:
+        labels = {"open": "○", "closed": "✓", "delegated": "→", "deferred": "…"}
     lines = ["flowchart TD"]
     for key, node in state["nodes"].items():
         label = html.escape(" ".join(node["decision"].split()))
@@ -324,7 +333,7 @@ def diagram(state):
     return "\n".join(lines)
 
 
-def run(db, batch=None, history=False):
+def run(db, batch=None, history=False, *, localized=False):
     with db:
         db.execute("CREATE TABLE IF NOT EXISTS revisions (version INTEGER PRIMARY KEY, method TEXT, changes TEXT, graph TEXT)")
         if history:
@@ -348,7 +357,7 @@ def run(db, batch=None, history=False):
             else:
                 graph.pop("approval", None)
                 previous_profiles = graph["profiles"].copy()
-                apply(graph, batch, rules)
+                apply(graph, batch, rules, localized=localized)
                 if graph["profiles"] != previous_profiles:
                     rules, edition, guidance = method(graph)
             version += 1
@@ -383,13 +392,15 @@ def main():
     if args.command == "profiles":
         print(encode(profile_catalog()))
         return
+    language = check_path(task.parents[1] / "language")
+    localized = language.is_file() and language.read_text(encoding="utf-8").strip().split("-")[0] != "ru"
     path = check_path(task / "interview.sqlite")
     batch = json.load(sys.stdin) if args.command == "record" else None
     db = (sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
           if args.task is not None else sqlite3.connect(path))
     try:
-        state = run(db, batch, args.command == "history")
-        print(diagram(state) if args.command == "diagram" else encode(state))
+        state = run(db, batch, args.command == "history", localized=localized)
+        print(diagram(state, localized=localized) if args.command == "diagram" else encode(state))
     finally:
         db.close()
 

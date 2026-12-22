@@ -99,6 +99,24 @@ print(json.dumps(reply))
         self.admit(name, work)
         return actor
 
+    def test_project_language_for_staff_trials_and_work(self):
+        self.command("language", "sr-Latn")
+        marker = "Язык заказчика — sr-Latn."
+        self.assertIn(marker, self.command("context", TASK))
+        self.assertIn(marker, self.command("staff", TASK, "service"))
+        self.register()
+        self.define()
+        self.nominate()
+        self.assertIn(marker, self.command("qualify", TASK, "trial", "F1", "ann"))
+        self.assertIn(marker, self.execute("--trial", "ann")["result"])
+        self.propose()
+        trial = self.execute("--trial", "ann")
+        self.record(trial=trial["id"])
+        self.admit()
+        self.assertEqual(self.execute()["result"].count(marker), 1)
+        self.propose("ann", "training", "rotation", "--test", "Проверить разворот")
+        self.assertIn(marker, self.command("staff", TASK, "trial", "2"))
+
     def test_employee_across_assignments_and_independent_team(self):
         self.register()
         self.register("Ann", fail=True)

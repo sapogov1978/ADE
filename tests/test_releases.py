@@ -31,8 +31,8 @@ class TestReleases(unittest.TestCase):
         self.build = ROOT / "tools/build_release.py"
         self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.9.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.4.0.zip"
-        self.team = self.out / "jebiga-team-development-0.10.0.zip"
+        self.module = self.out / "jebiga-management-0.5.0.zip"
+        self.team = self.out / "jebiga-team-development-0.11.0.zip"
         self.package = self.out / "jebiga-roles-0.9.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None):
@@ -45,6 +45,26 @@ class TestReleases(unittest.TestCase):
         else:
             self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
+
+    def test_first_interactive_question_precedes_task_creation(self):
+        self.run_cli(ROOT / "install.py", "--core", "--chat", ".")
+        self.assertIsNone(json.loads(self.run_cli(self.cli, "language"))["language"])
+        self.assertFalse(self.first.parent.exists())
+        terminal = """import runpy, sys
+from pathlib import Path
+sys.argv = sys.argv[1:]
+sys.path.insert(0, str(Path(sys.argv[0]).parent))
+sys.stdin.isatty = sys.stdout.isatty = lambda: True
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        prompt = "На каком языке будем работать?"
+        launch = ("-c", terminal, self.cli, "new")
+        self.assertTrue(self.run_cli(*launch, stdin="", fail=True).startswith(prompt))
+        self.assertFalse(self.first.parent.exists())
+        self.assertTrue(self.run_cli(*launch, stdin="fr\n").startswith(prompt))
+        self.assertEqual(json.loads(self.run_cli(self.cli, "language")), {"language": "fr"})
+        self.assertNotIn(prompt, self.run_cli(*launch, stdin=""))
+        self.assertIn("Язык заказчика — fr.", self.run_cli(self.cli, "context", "JEBIGA-002"))
 
     def test_core_archive_runs_without_source_and_keeps_project_settings(self):
         archive = next(self.out.glob("jebiga-core-*.zip"))

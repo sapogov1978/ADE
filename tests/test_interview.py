@@ -85,6 +85,23 @@ class TestInterview(unittest.TestCase):
                 self.commit(*changes)
         self.assertEqual(interview.run(self.db)["version"], 0)
 
+    def test_localized_wrap_keeps_the_question_and_decision(self):
+        self.commit(dict(question("goal"), question="Quel est le but ?", decision="But"), ask("goal", "But"))
+        self.commit(answer("goal", "Lire le texte"))
+        batch = dict(version=self.state["version"], method=self.state["method"], changes=[wrap("end")])
+        with self.assertRaisesRegex(ValueError, "question"):
+            interview.run(self.db, batch, localized=True)
+        closing = batch["changes"][0]
+        closing["question"] = "Que souhaitez-vous ajouter ?"
+        with self.assertRaisesRegex(ValueError, "decision"):
+            interview.run(self.db, batch, localized=True)
+        closing["decision"] = "Compléments"
+        state = interview.run(self.db, batch, localized=True)
+        self.assertEqual(state["nodes"]["end"]["question"], closing["question"])
+        self.assertIn("Compléments (○)", interview.diagram(state, localized=True))
+        self.assertIn("But (✓)", interview.diagram(state, localized=True))
+        self.assertEqual(interview.run(self.db, history=True)[-1]["changes"], [closing])
+
     def test_wrap_once_per_topic_before_switch_or_review(self):
         areas = list(self.state["missing"])
         self.commit(question("a", areas=areas[:2]), ask("a", "Подача"))

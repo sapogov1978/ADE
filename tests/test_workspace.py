@@ -39,6 +39,35 @@ class TestWorkspace(unittest.TestCase):
     def data(self, *args, **kwargs):
         return json.loads(self.run_cli(*args, **kwargs))
 
+    def test_one_project_language_survives_new_tasks_and_can_change(self):
+        self.assertEqual(self.data("language"), {"language": None})
+        self.assertEqual(self.data("language", "sR-lATn-rs"), {"language": "sr-Latn-RS"})
+        self.assertIn("Язык заказчика — sr-Latn-RS.", self.run_cli("context", TASK))
+        self.run_cli("new")
+        self.assertIn("Язык заказчика — sr-Latn-RS.", self.run_cli("context", SECOND))
+        self.assertEqual(self.data("language", "es-419"), {"language": "es-419"})
+        for task in (TASK, SECOND):
+            text = self.run_cli("context", task)
+            self.assertIn("Язык заказчика — es-419.", text)
+            self.assertNotIn("sr-Latn-RS", text)
+        self.assertEqual(self.data("language")["language"], "es-419")
+
+    def test_language_rejects_program_text_and_symlinks(self):
+        self.run_cli("language", "ar")
+        for value in ("", "../en", "en ru", "en\nru", "en\n", "ru;echo", "АБ", "en---US"):
+            self.run_cli("language", value, fail=True)
+        self.assertEqual(self.data("language")["language"], "ar")
+        setting = self.state / "language"
+        setting.write_text("ar\nother instructions")
+        self.run_cli("context", TASK, fail=True)
+        target = self.project / "existing"
+        target.write_text("de")
+        setting.unlink()
+        setting.symlink_to(target)
+        self.run_cli("language", fail=True)
+        self.run_cli("language", "fr", fail=True)
+        self.assertEqual(target.read_text(), "de")
+
     def put(self, scope, key, body, *args, fail=False):
         return self.run_cli("memory", scope, "put", key, "--kind", "decision", "--author", "owner",
                             "--source", "Карточка", *args, stdin=body, fail=fail)

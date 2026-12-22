@@ -91,6 +91,14 @@ class TestRuntime(unittest.TestCase):
         self.command("qualify", TASK, "record", "F1", agent, "flight_test", "2", "pass",
                      "--observed", "Проверено", "--proof", "check.md", "--reviewer", "lead", *extra, fail=fail)
 
+    def test_language_is_in_instructions_and_not_in_user_data(self):
+        self.command("language", "ja")
+        self.assertIn("Язык заказчика — ja.", self.command("brief", TASK, ROLE))
+        self.adapter.write_text(FAKE.replace('assert "Составьте протокол" in q["instructions"]',
+                                             'assert "Язык заказчика — ja." in q["instructions"]'))
+        self.add()
+        self.assertEqual(json.loads(self.start())["result"], "work Проверка")
+
     def test_agnostic_core_is_offline_until_explicit_run(self):
         self.assertFalse((self.cli.parents[1] / "agents/openai.yaml").exists())
         self.assertEqual(self.data("runtime", "list"), [])

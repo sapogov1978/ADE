@@ -24,7 +24,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".jebiga"
 TASK = re.compile(r"JEBIGA-[0-9]{3,}")
-CORE_VERSION = "0.14.0"
+CORE_VERSION = "0.15.0"
 PACKS = {"roles": ("jebiga-roles/1", "catalogs", ROLE),
          "expertise": ("jebiga-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -392,6 +392,39 @@ def write_atomic(path, text):
         updated.replace(path)
 
 
+def language_tag(value):
+    """Принимать только код языка с необязательными письменностью и регионом."""
+    match = re.fullmatch(r"([a-z]{2,3})(?:-([a-z]{4}))?(?:-([a-z]{2}|[0-9]{3}))?",
+                         value, re.ASCII | re.IGNORECASE)
+    if not match:
+        raise ValueError("Укажите код языка, например ru, en, pt-BR или sr-Latn.")
+    base, script, region = match.groups()
+    return "-".join(filter(None, (base.lower(), script and script.title(), region and region.upper())))
+
+
+def project_language():
+    path = check_path(check_path(STATE) / "language")
+    if not path.exists():
+        return None
+    return language_tag(path.read_text(encoding="utf-8").removesuffix("\n"))
+
+
+def set_language(value):
+    tag = language_tag(value)
+    STATE.mkdir(exist_ok=True)
+    with assignment_lock(STATE, "project.lock"):
+        write_atomic(STATE / "language", tag + "\n")
+    return tag
+
+
+def show_language():
+    tag = project_language()
+    if tag:
+        print(f"Язык заказчика — {tag}. Используйте его для всех вопросов, сообщений между участниками, "
+              "проверок, согласований, документов и результатов. Сохраняйте код, команды, идентификаторы "
+              "и точные цитаты в оригинале.")
+
+
 def extend_task(repo, task, rev):
     roles = role_sources(repo, rev, task)
     topics = topic_catalog(repo, rev, task)
@@ -681,6 +714,7 @@ def legacy_context(task_id):
 
 
 def show_context(repo, task, rev):
+    show_language()
     team = teams.snapshot(task)
     if policy:
         print(f"Модуль правил — {policy.NAME}. Прочитайте {policy.GUIDE}.")
@@ -740,6 +774,7 @@ def execute(repo, args):
         if (not isinstance(binding, dict) or binding.get("purpose", "work") not in ("trial", "work")
                 or not instructions.getvalue().strip()):
             raise ValueError("Модуль не подготовил инструкции и назначение для запуска.")
+        show_language()
         # Не допускаем замены среды, участника или резерва во время проверки.
         runtime.verify(STATE, config, source_code)
     # Во время ответа модели другие участники могут работать с проектом.
@@ -749,6 +784,8 @@ def execute(repo, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    language = commands.add_parser("language", help="Показать или задать язык заказчика для всего проекта")
+    language.add_argument("tag", nargs="?", help="Код языка, например ru, en или sr-Latn")
     new = commands.add_parser("new", help="Создать задачу по выбранному сценарию")
     new.add_argument("--local-roles", action="store_true", help="Испытать файлы репозитория до коммита")
     choice = new.add_mutually_exclusive_group()
@@ -787,6 +824,9 @@ def main():
         info = runtime.discover(STATE, source(read_only=True), args)
         return print(json.dumps(info, ensure_ascii=False, indent=2))
     repo = source()
+    if args.command == "language":
+        tag = project_language() if args.tag is None else set_language(args.tag)
+        return print(json.dumps({"language": tag}))
     if args.command == "runtime":
         STATE.mkdir(exist_ok=True)
         with assignment_lock(STATE, "project.lock"):
@@ -816,6 +856,12 @@ def main():
 
     task = None
     if args.command == "new":
+        if not project_language() and sys.stdin.isatty() and sys.stdout.isatty():
+            try:
+                choice = input("На каком языке будем работать? Укажите код языка, например ru или en. ")
+            except EOFError:
+                raise ValueError("Укажите язык через language перед созданием задачи.") from None
+            set_language(choice.strip())
         task, rev, roles, topics = new_task(repo, args.local_roles, args.team)
     else:
         if args.task:
@@ -826,6 +872,8 @@ def main():
                 if args.command == "result":
                     result_text = sys.stdin.read().strip()
                 with assignment_lock(STATE, "project.lock"), assignment_lock(task):
+                    if args.command in ("brief", "equip"):
+                        show_language()
                     if args.command == "brief":
                         if policy:
                             policy.before_brief(repo, task, rev, args)

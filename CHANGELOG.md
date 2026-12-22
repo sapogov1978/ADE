@@ -1,5 +1,9 @@
 # Журнал изменений JEBIGA
 
+## 2026-12-23
+
+- JEBIGA сначала спрашивает о [языке заказчика](docs/usage.md#язык-заказчика). Core 0.15.0 сохраняет [один язык проекта](docs/core.md#язык-проекта). Команда development 0.11.0 и модуль management 0.5.0 учитывают его в интервью, назначениях и заданиях.
+
 ## 2026-12-22
 
 - Переименовали ADE в **JEBIGA** — Joint Environment for Building, Integrating and Governing Agents. Обновили [репозиторий](https://github.com/sapogov1978/JEBIGA), логотип, команды, каталог ролей и имена пакетов. В чате используйте `JEBIGA` или `$jebiga`.

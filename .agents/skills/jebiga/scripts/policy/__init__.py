@@ -18,8 +18,8 @@ API = 1
 
 def connect(core):
     global api
-    if core.version_key(core.CORE_VERSION) < (0, 14, 0):
-        raise ValueError("Для management 0.4.0 установите JEBIGA Core 0.14.0 или новее.")
+    if core.version_key(core.CORE_VERSION) < (0, 15, 0):
+        raise ValueError("Для management 0.5.0 установите JEBIGA Core 0.15.0 или новее.")
     api = core
 
 
@@ -54,6 +54,8 @@ def run(repo, args):
     if args.command == "budget":
         return manage_budget(repo, args)
     task, rev = api.open_task(args.task)
+    if args.action == "trial" or (args.command == "staff" and args.action == "service"):
+        api.show_language()
     if args.command == "staff":
         with api.assignment_lock(api.STATE, "project.lock"):
             return manage_staff(repo, task, rev, args)
