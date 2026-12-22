@@ -19,7 +19,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".ade"
 TASK = re.compile(r"ADE-[0-9]{3,}")
-CORE_VERSION = "0.5.0"
+CORE_VERSION = "0.6.0"
 PACKS = {"roles": ("ade-roles/1", "catalogs", ROLE),
          "expertise": ("ade-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -639,32 +639,44 @@ def method_for(topics, role, name):
     return {"version": version, "instructions": topic["instructions"][role].strip()}
 
 
+def method_updates(roster, topics, latest, bundled):
+    for role, methods in roster.members.items():
+        for name, active in methods.items():
+            if name in bundled:
+                continue
+            old = active or method_for(topics, role, name)
+            if name not in latest or role not in latest[name][1]["instructions"]:
+                print(f"Недоступен источник экспертизы {name} для {role}.")
+                continue
+            current = method_for(latest, role, name)
+            if current["instructions"] != old["instructions"]:
+                yield role, name, current
+
+
+def check_team_methods(repo, rev, team):
+    if not team.workflow.get("methods"):
+        return
+    choices, _ = team_catalog(repo, rev if rev == "local" else revision(repo))
+    name = team.config["name"]
+    if name not in choices:
+        print("Источник методик команды недоступен.")
+        return
+    current = choices[name]()
+    paths = set(team.workflow.get("methods", [])) | set(current.workflow.get("methods", []))
+    if any(current.files.get(p) != team.files.get(p) for p in paths):
+        print("Методика сценария изменилась. Проверьте новую команду в отдельной задаче.")
+
+
 def show_staff(repo, task, rev, team, history=False):
     roster = staffing.Roster(task, team)
     _, topics = current_catalog(repo, rev, task)
     roster.status(topics, history)
     try:
         latest = latest_methods(repo, rev, task, team)
-        bundled = team_methods(team)["expertise"]
-        for role, methods in roster.members.items():
-            for name, active in methods.items():
-                if name in bundled:
-                    continue
-                old = active or method_for(topics, role, name)
-                if name not in latest or role not in latest[name][1]["instructions"]:
-                    print(f"Недоступен источник экспертизы {name} для {role}.")
-                elif method_for(latest, role, name)["instructions"] != old["instructions"]:
-                    print(f"Проверьте обновление {name} для {role} — {latest[name][0]}.")
-        if history and bundled:
-            choices, _ = team_catalog(repo, rev if rev == "local" else revision(repo))
-            name = team.config["name"]
-            if name not in choices:
-                print("Источник методик команды недоступен.")
-            else:
-                current = choices[name]()
-                paths = set(team.workflow.get("methods", [])) | set(current.workflow.get("methods", []))
-                if any(current.files.get(p) != team.files.get(p) for p in paths):
-                    print("Методика сценария изменилась. Проверьте новую команду в отдельной задаче.")
+        for role, name, method in method_updates(roster, topics, latest, team_methods(team)["expertise"]):
+            print(f"Проверьте обновление {name} для {role} — {method['version']}.")
+        if history:
+            check_team_methods(repo, rev, team)
     except (ValueError, OSError) as error:
         print(f"Не удалось проверить актуальность. {error}")
 
@@ -686,24 +698,42 @@ def manage_staff(repo, task, rev, args):
         roster = staffing.Roster(task, team)
         roles, topics = current_catalog(repo, rev, task)
 
+        bundled = team_methods(team)["expertise"]
+        current = None
+
         def candidate(role, name, change):
+            nonlocal current
             original = method_for(topics, role, name)
-            if name in team_methods(team)["expertise"]:
+            if name in bundled:
                 if change == "qualification_update":
                     raise ValueError("Обновляйте методику сценария вместе с командой в отдельной задаче.")
                 return original
-            latest = method_for(latest_methods(repo, rev, task, team), role, name)
+            if current is None:
+                current = latest_methods(repo, rev, task, team)
+            latest = method_for(current, role, name)
             active = roster.members[role].get(name) or original
             if change == "qualification_update" and active["instructions"] == latest["instructions"]:
                 raise ValueError("Инструкции этой роли не изменились.")
             return latest
 
-        if args.action == "policy":
+        if args.action == "review":
+            check_team_methods(repo, rev, team)
+            current = latest_methods(repo, rev, task, team)
+            updates = method_updates(roster, topics, current, bundled)
+            count = len(roster.log)
+            roster.review(roles, candidate, args.stage, updates)
+            if count == len(roster.log):
+                print("Новых заявок нет.")
+                return
+            message = f"Подготовлено заявок — {len(roster.log) - count}."
+        elif args.action == "policy":
             roster.policy(args)
             message = f"{args.permission}={args.mode}"
         else:
             if args.action == "propose":
-                number, item = roster.propose(args, roles, candidate)
+                number, item = roster.propose(
+                    roles, candidate, change=args.change, role=args.role, expertise=args.expertise,
+                    stage=args.stage, reason=args.reason, goal=args.goal, test=args.test)
             else:
                 number = args.number
                 item = roster.decide(args, roles, candidate)

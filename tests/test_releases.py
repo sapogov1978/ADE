@@ -28,10 +28,10 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/ade.py"
         self.first = self.project / ".ade/tasks/ADE-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--roles", "0.3.0", "--team", "development",
+        self.run_cli(self.build, "--core", "--roles", "0.4.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "ade_project_manager", "--agent", "ade_staffing", "--output", self.out)
-        self.team = self.out / "ade-team-development-0.2.0.zip"
-        self.package = self.out / "ade-roles-0.3.0.json"
+        self.team = self.out / "ade-team-development-0.3.0.zip"
+        self.package = self.out / "ade-roles-0.4.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), ADE_HOME=str(self.home / "absent"))
@@ -199,6 +199,95 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.cli, "use", "development")
         self.run_cli(self.cli, "new")
         return package
+
+    def train_analyst(self):
+        package = self.staffed_project()
+        self.staff("policy", "training", "automatic", "--decision", "Обучать в этой задаче")
+        self.propose("training", ANALYST, "stock_reservation", "--test", "Два заказа. Один резерв")
+        self.staff("trial", "2")
+        self.staff("check", "2", "pass", "--evidence", "Один резерв")
+        return package
+
+    def update_reservation(self, package, version, original, updated):
+        data = json.loads(package.read_text())
+        data["version"] = version
+        topic = data["expertise"]["stock_reservation"]
+        self.assertIn(original, topic)
+        data["expertise"]["stock_reservation"] = topic.replace(original, updated)
+        package.write_text(json.dumps(data))
+        self.run_cli(self.cli, "install-expertise", package)
+
+    def test_staffing_review_respects_decisions_and_only_repeats_a_verified_test(self):
+        package = self.train_analyst()
+        review = ("review", "--stage", "Приёмка")
+        journal = self.first / "staffing.json"
+        before = journal.read_bytes()
+        self.assertIn("Новых заявок нет", self.staff(*review))
+        self.update_reservation(package, "0.2.0", "Проследите", "Проверьте")
+        self.staff("status")
+        self.assertEqual(before, journal.read_bytes())
+        self.assertIn("#3 pending", self.staff(*review))
+        record = json.loads(journal.read_text())[-1]
+        self.assertEqual(record["previous_version"], "0.1.0")
+        self.assertEqual(record["test"], "Два заказа. Один резерв")
+        self.assertEqual(record["stage"], "Приёмка")
+        self.assertIn("Новых заявок нет", self.staff(*review))
+        self.staff("trial", "3", fail=True)
+        self.staff("reject", "3", "--decision", "Отклонено")
+        self.assertIn("уже рассмотрена", self.staff(*review))
+        self.staff("policy", "qualification_update", "automatic", "--decision", "Проверять обновления")
+        self.update_reservation(package, "0.3.0", "Проверьте судьбу", "Опишите судьбу")
+        self.assertIn("#5 testing", self.staff(*review))
+        self.assertIn("Опишите судьбу", self.staff("trial", "5"))
+        self.staff("check", "5", "fail", "--evidence", "Два резерва")
+        self.assertIn("уже рассмотрена", self.staff(*review))
+        self.staff("policy", "qualification_update", "fixed", "--decision", "Заморозить")
+        self.update_reservation(package, "0.4.0", "Опишите судьбу", "Сверьте судьбу")
+        self.assertIn("обновление запрещено", self.staff(*review))
+        self.assertIn("Проследите судьбу", self.run_cli(self.cli, "brief", "ADE-001", ANALYST))
+
+    def test_staffing_rollback_needs_previous_pass_and_another_trial(self):
+        package = self.train_analyst()
+        brief = (self.cli, "brief", "ADE-001", ANALYST)
+        original = self.run_cli(*brief)
+        rollback = ("rollback", ANALYST, "stock_reservation", "--test", "Один резерв на два заказа")
+        self.propose(*rollback, fail=True)
+        self.update_reservation(package, "0.2.0", "Проследите", "Проверьте")
+        self.staff("review", "--stage", "Разработка")
+        self.staff("approve", "3", "--decision", "Проверить обновление")
+        self.staff("trial", "3")
+        self.staff("check", "3", "pass", "--evidence", "Один резерв")
+        self.assertIn("#4 pending", self.propose(*rollback))
+        self.staff("approve", "4", "--decision", "Проверить прежний метод")
+        self.staff("check", "4", "pass", "--evidence", "Без задания", fail=True)
+        self.assertIn("Проследите судьбу", self.staff("trial", "4"))
+        self.assertIn("Проверьте судьбу", self.run_cli(*brief))
+        self.staff("check", "4", "pass", "--evidence", "Один резерв, повтор отмены безопасен")
+        self.assertEqual(original, self.run_cli(*brief))
+        self.assertIn("уже рассмотрена", self.staff("review", "--stage", "Контроль"))
+        self.propose(*rollback, fail=True)
+
+    def test_staffing_retire_does_not_grant_permission_to_update(self):
+        package = self.train_analyst()
+        method = (ANALYST, "stock_reservation")
+        self.propose("retire", ANALYST, "requirements_interview", fail=True)
+        self.staff("policy", "training", "approval", "--decision", "Согласовать снятие")
+        self.assertIn("#4 pending", self.propose("retire", *method))
+        self.assertIn("stock_reservation", self.run_cli(self.cli, "brief", "ADE-001", ANALYST))
+        self.staff("approve", "4", "--decision", "Завершить назначение")
+        brief = self.run_cli(self.cli, "brief", "ADE-001", ANALYST)
+        self.assertIn("requirements_interview", brief)
+        self.assertNotIn("stock_reservation", brief)
+        self.run_cli(self.cli, "equip", "ADE-001", *method, fail=True)
+        self.propose("retire", *method, fail=True)
+        self.staff("policy", "training", "automatic", "--decision", "Разрешить обучение")
+        self.update_reservation(package, "0.2.0", "Проследите", "Проверьте")
+        learn = ("training", *method, "--test", "Один резерв на два заказа")
+        self.assertIn("#6 pending", self.propose(*learn))
+        self.staff("policy", "qualification_update", "fixed", "--decision", "Запретить обновления")
+        self.staff("approve", "6", "--decision", "Закрытая заявка", fail=True)
+        self.propose(*learn, fail=True)
+        self.assertEqual(brief, self.run_cli(self.cli, "brief", "ADE-001", ANALYST))
 
     def test_staffing_approval_release_and_separate_permissions(self):
         self.staffed_project()
@@ -460,10 +549,10 @@ class TestReleases(unittest.TestCase):
         roles = package["roles"]
         changed = dict(roles, ade_qa=roles["ade_qa"] + "\n# Изменение\n")
         for edits in (dict(format="ade-roles/2"), dict(version="../unsafe"), dict(version="0.0.1"),
-                      dict(roles=changed), dict(version="0.4.0", roles=dict(roles, ade_qa="invalid")),
-                      dict(version="0.4.0", roles={"ade_qa": roles["ade_qa"]}),
-                      dict(version="0.4.0", roles=dict(roles, ade_business_analyst="invalid"))):
+                      dict(roles=changed), dict(version="0.5.0", roles=dict(roles, ade_qa="invalid")),
+                      dict(version="0.5.0", roles={"ade_qa": roles["ade_qa"]}),
+                      dict(version="0.5.0", roles=dict(roles, ade_business_analyst="invalid"))):
             self.package.write_text(json.dumps({**package, **edits}))
             self.run_cli(self.cli, "install-roles", self.package, fail=True)
         self.assertEqual(self.run_cli(self.cli, "list"), expected)
-        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.3.0.json"])
+        self.assertEqual([p.name for p in (self.project / ".ade/catalogs").iterdir()], ["0.4.0.json"])

@@ -243,6 +243,45 @@ class TestADE(unittest.TestCase):
         self.ade("add", "ADE-001", "ade_security", fail=True)
         self.assertFalse(list(external.iterdir()))
 
+    def test_staffing_review_compares_only_instructions_for_each_role(self):
+        shutil.copytree(ROOT / "expertise", self.repo / "expertise")
+        self.add_development_team()
+        config = self.repo / "teams/development/development.team"
+        config.write_text(config.read_text().replace('members = ["ade_business_analyst"]',
+                          'members = ["ade_business_analyst", "ade_qa"]').replace(
+                          '[expertise]', '[expertise]\nade_qa = ["stock_reservation"]'))
+        self.commit()
+        self.install()
+        self.ade("new")
+        staff = ("staff", "ADE-001")
+        review = (*staff, "review", "--stage", "Приёмка")
+        analyst = "ade_business_analyst"
+        qa = ("brief", "ADE-001", "ade_qa")
+        before = self.ade(*qa)
+        self.ade(*staff, "propose", "training", analyst, "stock_reservation", "--stage", "Анализ",
+                 "--reason", "Два канала", "--goal", "Уточнить резерв", "--test", "Кому достанется товар")
+        self.ade(*staff, "approve", "1", "--decision", "Согласовано")
+        self.ade(*staff, "trial", "1")
+        self.ade(*staff, "check", "1", "pass", "--evidence", "Определён приоритет")
+        topic = self.repo / "expertise/stock_reservation.toml"
+        topic.write_text(topic.read_text().replace("Проследите судьбу", "Опишите путь"))
+        self.commit()
+        result = self.ade(*review)
+        self.assertIn("#2 pending", result)
+        self.assertIn(analyst, result)
+        self.assertNotIn("ade_qa", result)
+        self.ade(*staff, "approve", "2", "--decision", "Согласовано")
+        self.assertIn("Опишите путь", self.ade(*staff, "trial", "2"))
+        self.ade(*staff, "check", "2", "pass", "--evidence", "Указан ровно один покупатель")
+        topic.write_text(topic.read_text().replace("Начните с одного", "Начните с учёта одного"))
+        self.commit()
+        result = self.ade(*review)
+        self.assertIn("ade_qa", result)
+        self.assertIn("служба должна предложить контрольное задание", result)
+        self.assertNotIn(analyst, result)
+        self.assertIn("Новых заявок нет", result)
+        self.assertEqual(before, self.ade(*qa))
+
     def test_staffing_stale_trial_revocation_and_project_isolation(self):
         self.add_development_team()
         self.install()
@@ -273,6 +312,7 @@ class TestADE(unittest.TestCase):
         self.assertIn("один пример", self.ade(*brief))
         source.unlink()
         self.assertIn("Недоступен источник", self.ade(*staff, "status"))
+        self.assertIn("Недоступен источник", self.ade(*staff, "review", "--stage", "Проверка"))
         self.assertIn("один пример", self.ade(*brief))
         self.ade("new")
         self.assertEqual(before, self.ade("brief", "ADE-002", role))

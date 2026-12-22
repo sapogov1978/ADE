@@ -1,4 +1,4 @@
-# ADE Core 0.5.0
+# ADE Core 0.6.0
 
 Core связывает компоненты, проверяет их совместимость и хранит состояние задач. Он запускается с пустым каталогом. Выберите готовую команду или соберите собственную из отдельных файлов. Состав участников и порядок работы задают подключаемые компоненты.
 
@@ -19,8 +19,8 @@ python3 .agents/skills/ade/scripts/ade.py list
 Получите у автора команды архив команды и необходимые роли. Используйте только проверенные источники. Архив может содержать исполняемые инструменты. Сначала установите требуемые роли и экспертизы. Выполните команды из корня проекта. Замените пути и имя команды значениями из комплекта.
 
 ```sh
-python3 .agents/skills/ade/scripts/ade.py install-roles /path/to/ade-roles-0.3.0.json
-python3 .agents/skills/ade/scripts/ade.py install-team /path/to/ade-team-development-0.2.0.zip
+python3 .agents/skills/ade/scripts/ade.py install-roles /path/to/ade-roles-0.4.0.json
+python3 .agents/skills/ade/scripts/ade.py install-team /path/to/ade-team-development-0.3.0.zip
 python3 .agents/skills/ade/scripts/ade.py use development
 python3 .agents/skills/ade/scripts/ade.py list
 ```
@@ -47,6 +47,8 @@ python3 .agents/skills/ade/scripts/ade.py list
 
 Выполните `python3 .agents/skills/ade/scripts/ade.py staff ADE-001 status`, чтобы проверить состав и заявки. Правила настройки и проверки приведены в установленном файле `.agents/skills/ade/references/staffing.md`.
 
+В Core 0.6.0 команда `staff ADE-001 review --stage "Приёмка"` готовит заявки для изменившихся методик. Для возврата к предыдущей проверенной редакции используйте `propose rollback`. Для снятия дополнительной экспертизы используйте `propose retire`. Примеры есть в `.agents/skills/ade/references/staffing.md`.
+
 ## Продолжение задачи
 
 Подставьте номер своей задачи вместо `ADE-001`. Команда `context` выводит инструкции основного чата и пути к материалам сценария.
@@ -60,4 +62,4 @@ python3 .agents/skills/ade/scripts/ade.py context ADE-001
 
 ## Предыдущие установки
 
-Установщик сохраняет существующий навык при несовпадении файлов. Для проверки новой версии используйте отдельный каталог проекта. Для команды development 0.2.0 нужен Core 0.5.0 или новее. Установщик не переносит начатые задачи в новый сценарий.
+Установщик сохраняет существующий навык при несовпадении файлов. Для проверки новой версии используйте отдельный каталог проекта. Для команды development 0.3.0 нужен Core 0.6.0 или новее. Установщик не переносит начатые задачи в новый сценарий.
