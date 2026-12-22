@@ -67,7 +67,7 @@ def install(project, core=False):
             shutil.copyfile(original, target / name)
     print(f"Базовый комплект ADE — {target}")
     if core:
-        print("ADE Core готов. Откройте проект в Codex и введите $ade с описанием задачи.")
+        print("ADE Core готов. Откройте проект в Codex и выберите ADE.")
     else:
         print(f"Источник ролей — {SOURCE}")
 
