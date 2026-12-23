@@ -37,6 +37,7 @@ def feedback(key, text, more):
 def domain(*refs, key="D1", sufficient=True):
     return dict(op="domain", id=key, topic="Цель работы", depends=list(refs),
                 need="Сверить условия с замыслом", sufficient=sufficient,
+                kind="intent" if sufficient else "claim", statement="Нет исключений",
                 basis="Подтверждено заказчиком" if sufficient else "Неизвестны исключения")
 
 
@@ -258,6 +259,7 @@ class TestInterview(unittest.TestCase):
         self.commit(domain("C", key="D3", sufficient=False))
         for route in ("existing", "recruitment", "training", "qualification_update"):
             self.commit(dict(op="staffing", id="D3", route=route, search="Роли и методики проекта",
+                             estimate="1 час", when="До подготовки документа",
                              reason="Нужна проверка", agent="ann", skill="reservation"))
             self.assertEqual(self.state["domain_blockers"], {"D3": "checking"})
             self.assertFalse(self.state["ready_for_draft"])

@@ -61,17 +61,17 @@ python3 "$jebiga" graph project --impact project:goal
 
 ## Сотрудники проекта
 
-Модуль management 0.6.0 хранит профили сотрудников отдельно от Core. В команде development 0.14.0 назначьте конкретного сотрудника перед допуском к заданию. Откройте `.agents/skills/jebiga/references/employees.md` после установки модуля. Порядок найма и назначения описан там же. Старые задачи сохраняют прежний сценарий. Автоматического переноса разовых кандидатов в список сотрудников нет.
+Модуль management 0.6.0 хранит профили сотрудников отдельно от Core. В команде development 0.15.0 назначьте конкретного сотрудника перед допуском к заданию. Откройте `.agents/skills/jebiga/references/employees.md` после установки модуля. Порядок найма и назначения описан там же. Старые задачи сохраняют прежний сценарий. Автоматического переноса разовых кандидатов в список сотрудников нет.
 
 ## Подключение готовой команды
 
-Получите у автора команды архив команды и необходимые роли. Используйте только проверенные источники. Архив может содержать исполняемые инструменты. Проверьте требования команды к модулю правил. Команда development 0.14.0 использует management 0.6.0. Модуль содержит исполняемый код Python. Проверяйте источник и файлы до установки. Из каталога распакованного Core выполните `python3 install.py --module /path/to/jebiga-management-0.6.0.zip /path/to/project`. При установке автономной версии из репозитория можно сразу выполнить `python3 ~/JEBIGA/install.py --core --module management .` в проекте. Установка по умолчанию из Git уже включает модуль.
+Получите у автора команды архив команды и необходимые роли. Используйте только проверенные источники. Архив может содержать исполняемые инструменты. Проверьте требования команды к модулю правил. Команда development 0.15.0 использует management 0.6.0. Модуль содержит исполняемый код Python. Проверяйте источник и файлы до установки. Из каталога распакованного Core выполните `python3 install.py --module /path/to/jebiga-management-0.6.0.zip /path/to/project`. При установке автономной версии из репозитория можно сразу выполнить `python3 ~/JEBIGA/install.py --core --module management .` в проекте. Установка по умолчанию из Git уже включает модуль.
 
 Установите требуемые роли и экспертизы. Выполните следующие команды из корня проекта. Замените пути и имя команды значениями из комплекта.
 
 ```sh
 python3 .agents/skills/jebiga/scripts/jebiga.py install-roles /path/to/jebiga-roles-0.9.2.json
-python3 .agents/skills/jebiga/scripts/jebiga.py install-team /path/to/jebiga-team-development-0.14.0.zip
+python3 .agents/skills/jebiga/scripts/jebiga.py install-team /path/to/jebiga-team-development-0.15.0.zip
 python3 .agents/skills/jebiga/scripts/jebiga.py use development
 python3 .agents/skills/jebiga/scripts/jebiga.py list
 ```

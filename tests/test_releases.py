@@ -33,7 +33,7 @@ class TestReleases(unittest.TestCase):
         self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.9.2", "--team", "development",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
         self.module = self.out / "jebiga-management-0.6.0.zip"
-        self.team = self.out / "jebiga-team-development-0.14.0.zip"
+        self.team = self.out / "jebiga-team-development-0.15.0.zip"
         self.package = self.out / "jebiga-roles-0.9.2.json"
 
     def run_cli(self, *args, fail=False, stdin=None, settings=None):
@@ -559,7 +559,7 @@ print(json.dumps(reply))
                  risk="Не учтём посетителей", owner="customer", when="сейчас", areas=areas),
             dict(op="answer", id="Q", source="customer", answer="Найти очередь", result="Выявить задержку"),
             dict(op="domain", id="D", depends=["Q"], topic="Цель", need="Сверить запрос",
-                 sufficient=True, basis="Заказчик уточнил цель")])
+                 sufficient=True, kind="intent", basis="Заказчик уточнил цель")])
         self.record_interview(draft=dict(title="Посещение выставки", problem="Группа ждёт у входа.",
                                          impact="Экскурсия задерживается.", outcome="Выявить причину задержки.",
                                          scope="Вход на выставку", details="Сравнить время прихода и входа.",
@@ -572,6 +572,7 @@ print(json.dumps(reply))
                     risk="Пропустить очередь", owner="customer", when="сейчас",
                     areas=["intent", "outcome", "scope", "authority", "success", "assumption"])
         gap = dict(op="domain", id="D", topic="Вход на выставку", depends=["Q"], sufficient=False,
+                   kind="claim", statement="Все посетители входят через главный вход.",
                    need="Выявить пропуски в наблюдениях", basis="Нет примера входа группы")
         self.record_interview(changes=[goal, dict(op="answer", id="Q", source="customer",
                               answer="Очередь на входе", result="Выявить задержки"), gap])
@@ -581,9 +582,18 @@ print(json.dumps(reply))
         self.assertEqual(request["requests"]["D"]["need"], gap["need"])
         self.assertNotIn("nodes", request)
         choice = dict(op="staffing", id="D", route="recruitment", agent="observer", skill="observation_planning",
+                      estimate="Два часа", when="После получения схемы и журнала",
                       search="Проверены сотрудники и каталог", reason="Нет действующего наблюдателя")
         self.record_interview(changes=[choice])
-        expert = dict(op="expert", id="D", revision=1, source="Журнал входа", finding="Есть отдельный вход для групп")
+        evidence = self.first / "evidence/plan.md"
+        evidence.parent.mkdir()
+        evidence.write_text("Вход B предназначен для групп.")
+        sources = [dict(title="План выставки", link="evidence/plan.md", locator="Вход B",
+                        checked="2025-01-02", evidence="У групп свой вход"),
+                   dict(title="Журнал входа", link="https://example.org/records", locator="Таблица 1",
+                        checked="2025-01-02", evidence="В журнале нет групп")]
+        expert = dict(op="expert", id="D", revision=1, sources=sources, verdict="confirmed",
+                      effect="Проверить оба входа", finding="Есть отдельный вход для групп")
         clear = dict(expert, no_gaps="Оба входа учтены")
         self.record_interview(changes=[clear], fail=True)
         self.propose("recruitment", "jebiga_qa", "--employee", "observer")
@@ -603,26 +613,56 @@ print(json.dumps(reply))
                          "--observed", "Выполнено", "--reviewer", "lead", "--proof", "trial.md")
         self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Испытание пройдено")
         self.run_cli(self.cli, "brief", self.first.name, "--work", "CHECK_FACTS")
+        self.record_interview(changes=[clear], fail=True)
+        catalog = self.first / "combined.toml"
+        checks = self.first / "team/methods/qualification/competencies.toml"
+        catalog.write_text((folder / "competencies.toml").read_text() + "\n" + checks.read_text())
+        work.write_text(work.read_text().replace("[required]", "[required]\nfact_checking = 2"))
+        self.run_cli(*q, "define", work, "--catalog", catalog)
+        self.run_cli(*q, "candidate", "CHECK_FACTS", "observer", "--basis", "Сверить источники")
+        self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Нет испытания", fail=True)
+        self.run_cli(*q, "record", "CHECK_FACTS", "observer", "fact_checking", "2", "pass",
+                     "--observed", "Выявил расхождения", "--reviewer", "lead", "--proof", "trial.md")
+        self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Проверены источники")
+        expert.update(revision=2)
+        clear.update(revision=2)
         for invalid in (dict(choice, agent="other"), dict(choice, skill="exhibition_layout")):
             self.record_interview(changes=[invalid, clear], fail=True)
-        for invalid in (dict(clear, revision=2), expert, dict(expert, questions=["missing"])):
+        for invalid in (dict(clear, revision=1), expert, dict(expert, questions=["missing"]),
+                        dict(clear, sources=[]), dict(clear, verdict="refuted")):
             self.record_interview(changes=[invalid], fail=True)
         followup = dict(goal, id="Q2", depends=["Q"], areas=["groups"], question="Учитываем вход групп?")
         state = self.record_interview(changes=[
             dict(op="area", name="groups", description="Групповой вход"), followup,
-            dict(expert, questions=["Q2"])])
+            dict(expert, verdict="refuted", questions=["Q2"], followup="Q2")])
         self.assertEqual(state["domains"]["D"]["report"]["agent"], "observer")
         self.assertEqual(state["blockers"], ["Q2"])
         self.assertFalse(state["ready_for_draft"])
         self.assertIn("d_D -.-> n_Q2", self.run_cli(script, "diagram"))
-        state = self.record_interview(changes=[dict(op="answer", id="Q2", source="customer",
-                                                    answer="Да", result="Включить группы")])
+        reply = dict(op="answer", id="Q2", source="customer", answer="Да", result="Включить группы")
+        self.record_interview(changes=[reply], fail=True)
+        self.record_interview(changes=[dict(op="ask", id="Q2", branch="Входы")])
+        self.record_interview(changes=[reply, dict(op="wrap", id="W2")])
+        state = self.record_interview(changes=[dict(op="answer", id="W2", source="customer", answer="Нет", more=False)])
         self.assertEqual(state["unassessed"], ["Q2"])
         self.assertFalse(state["ready_for_draft"])
         state = self.record_interview(changes=[dict(gap, id="D2", depends=["Q2"], topic="Группы",
-                                                     sufficient=True, basis="Есть журнал для обеих очередей")])
+                                                     sufficient=True, kind="intent", basis="Включить обе очереди")])
         self.assertTrue(state["ready_for_draft"])
         self.run_cli(script, "staffing", fail=True)
+        doc = dict(title="Посещение выставки", problem="Очередь", impact="Задержки", outcome="Найти причину",
+                   scope="Оба входа", details="Измерить ожидание", flow=["Приход", "Ожидание"])
+        self.record_interview(draft=doc)
+        text = (self.first / "problem-v1.md").read_text()
+        for expected in ("Опровергнуто", "Включить группы", "Проверить оба входа", "evidence/plan.md",
+                         "https://example.org/records", "Таблица 1", "2025-01-02", "fact_checking.md"):
+            self.assertIn(expected, text)
+        self.record_interview(approval="Согласовано", draft_version=1)
+        self.assertEqual(self.run_cli(script, "handoff"), text)
+        evidence.write_text("Схема изменилась")
+        self.run_cli(script, "handoff", fail=True)
+        self.run_cli(*q, "define", folder / "exhibition.toml", "--catalog", folder / "competencies.toml", fail=True)
+        evidence.write_text("Вход B предназначен для групп.")
         state = self.record_interview(changes=[gap, choice])
         self.assertNotEqual(state["domains"]["D"]["decision"], decision)
         self.record_interview(changes=[clear], fail=True)
