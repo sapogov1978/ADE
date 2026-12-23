@@ -31,6 +31,13 @@ def read(file, raw):
     ):
         raise ValueError(f"Проверьте методику {file.name}.")
     text(data["instructions"], ROLE)
+    if int(data["version"].split(".")[0]) >= 2:
+        package = data.get("practice")
+        if not isinstance(package, dict) or not package.get("steps"):
+            raise ValueError("Заполните процедуру методики.")
+        for step in package["steps"]:
+            for key in ("id", "action", "output", "check"):
+                text(step, key)
     return data
 
 
@@ -91,6 +98,15 @@ def check(graph, node, review, library):
     chosen = review.get("technique", matches[0] if len(matches) == 1 else None)
     if chosen not in matches:
         raise ValueError("Выберите совместимую методику — " + ", ".join(matches))
+    procedure = {}
+    if "practice" in library[chosen]:
+        if review.get("applicable") is not True or review.get("blocked") is not False:
+            raise ValueError("Подтвердите условия применения и проверьте ограничения методики.")
+        step = text(review, "step")
+        if step not in {s["id"] for s in library[chosen]["practice"]["steps"]}:
+            raise ValueError("Укажите шаг выбранной методики.")
+        procedure = dict(step=step, applicability=text(review, "applicability"),
+                         applicable=True, blocked=False, work=review.get("work", "DISCOVERY"))
     if review.get("authority") not in ("intent", "experience", "preference", "decision"):
         raise ValueError("Уточните полномочия. Профессиональную оценку передайте специалисту.")
     if review.get("neutral") is not True or review.get("plain") is not True:
@@ -105,6 +121,7 @@ def check(graph, node, review, library):
         if not all(variants) or len(set(variants)) != len(variants):
             raise ValueError("Сравните разные ответы и разные последствия для решения.")
     return {
+        **procedure,
         "focus": focus,
         "signal": signal,
         "technique": chosen,

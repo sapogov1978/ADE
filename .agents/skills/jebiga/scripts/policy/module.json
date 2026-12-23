@@ -1,6 +1,6 @@
 {
   "name": "management",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "api": 1,
   "files": [
     "scripts/policy/__init__.py",
@@ -22,7 +22,9 @@
     "references/qualification.md",
     "references/budget.md",
     "scripts/policy/governance.py",
+    "scripts/policy/practice.py",
     "scripts/policy/execution.py",
+    "references/practices.md",
     "references/governance.md"
   ]
 }

@@ -1,10 +1,26 @@
 {
   "project": {
     "facts": {
-      "uncertain": "По итогам интервью причина задержки остаётся неизвестной.",
-      "feedback": "Организатор может наблюдать за каждой группой.",
-      "pilot_group": "Организатор подтвердил участие одной группы.",
-      "waste": "По журналу сотрудники дважды вводят одни данные."
+      "uncertain": {
+        "status": "confirmed",
+        "source": "observations.md",
+        "quote": "По итогам интервью причина задержки остаётся неизвестной."
+      },
+      "feedback": {
+        "status": "confirmed",
+        "source": "observations.md",
+        "quote": "Организатор может наблюдать за каждой группой."
+      },
+      "pilot_group": {
+        "status": "confirmed",
+        "source": "observations.md",
+        "quote": "Организатор подтвердил участие одной группы."
+      },
+      "waste": {
+        "status": "confirmed",
+        "source": "observations.md",
+        "quote": "По журналу сотрудники дважды вводят одни данные."
+      }
     }
   }
 }

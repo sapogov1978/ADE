@@ -361,6 +361,10 @@ def amend(graph, change, rules, task):
             if other != key and previous["status"] == "closed" and question_words(previous["question"]) == words:
                 raise ValueError(f"Проверьте ответ на {other}. Уточните только новое условие.")
         node["review_check"] = techniques.check(graph, node, change.get("review"), techniques.catalog())
+        check = node["review_check"]
+        if task is not None and "step" in check:
+            check["grant"] = json.loads(project_command(task, "method", "grant", check["technique"],
+                                                        required(check, "work")))
         start_question(graph, key, change)
     elif op == "withdraw":
         if graph["pending"] != key:
@@ -513,10 +517,40 @@ def problem_document(data, number, graph, localized):
                         fact_checks.render(graph, data, localized)]) + "\n"
 
 
+def method_context(graph):
+    basis = {k: v for k, v in graph.items() if k not in ("draft", "approval")}
+    return hashlib.sha256(json.dumps(basis, sort_keys=True).encode()).hexdigest()
+
+
+def reports(graph, task):
+    results = {}
+    for node in graph["nodes"].values():
+        check = node.get("review_check", {})
+        if task is None or node["status"] != "closed" or "step" not in check:
+            continue
+        name = check["technique"]
+        if name not in results:
+            results[name] = json.loads(project_command(task, "method", "check", name, "interview",
+                                                       "--context", method_context(graph)))
+        # При расширении профиля сотрудник получает новый допуск. Заключение
+        # уже сверено с ним через method check. Сохраняем авторство вопросов.
+        asked = check.get("grant", {})
+        if any(results[name]["author"][key] != asked.get(key) for key in ("agent", "work")):
+            raise ValueError("Проверьте допуск автора вопросов и отчёта методики.")
+    return results
+
+
 def document_matches(draft, task):
     if task is None:
         return True
     path = task / f'problem-v{draft["number"]}.md'
+    for report in draft.get("reports", {}).values():
+        for name, checksum in report["files"].items():
+            try:
+                if fact_checks.local_digest(task, name, report=True) != checksum:
+                    return False
+            except (OSError, ValueError):
+                return False
     return not path.is_symlink() and path.is_file() and path.read_bytes() == draft["text"].encode("utf-8")
 
 
@@ -549,6 +583,8 @@ def review(graph, batch, status, version, task, localized):
         text = problem_document(batch["draft"], number, graph, localized)
         basis = last["graph_version"] if last and not last.get("stale") else version
         draft = dict(number=number, graph_version=basis, file=f"problem-v{number}.md", text=text)
+        if results := reports(graph, task):
+            draft["reports"] = results
         if last:
             draft["revision_note"] = required(batch["draft"], "revision_note")
             if last.get("feedback") and last["text"] == problem_document(batch["draft"], last["number"], graph, localized):
@@ -569,6 +605,8 @@ def review(graph, batch, status, version, task, localized):
         last.setdefault("feedback", []).append(required(batch, "feedback"))
         graph.pop("approval", None)
     elif status["ready_for_review"]:
+        if reports(graph, task) != last.get("reports", {}):
+            raise ValueError("Перепроверьте отчёты методик и подготовьте новую редакцию.")
         graph["approval"] = dict(version=version, draft_version=number, reply=required(batch, "approval"))
     else:
         raise ValueError("Сначала представьте актуальную редакцию описания проблемы.")
@@ -618,13 +656,15 @@ def run(db, batch=None, history=False, *, localized=False, task=None):
             if "approval" in batch:
                 draft = graph["draft"]
                 files.update(fact_checks.attachments(graph))
+                for report in draft.get("reports", {}).values():
+                    files.update(report["files"])
                 files[draft["file"]] = hashlib.sha256(draft["text"].encode("utf-8")).hexdigest()
                 db.executemany("INSERT INTO handoff_files VALUES (?,?)", files.items())
             previous = edition
         status = review_status(graph, rules, previous == edition, task)
         turns = graph["rounds"] + graph.get("withdrawn", 0)
         return dict(graph, **status, version=version, method=edition, guidance=guidance, turns=turns,
-                    resolved=techniques.known(graph), techniques=used_methods(graph),
+                    resolved=techniques.known(graph), techniques=used_methods(graph), method_context=method_context(graph),
                     checkpoint=bool(turns and turns % 12 == 0))
 
 

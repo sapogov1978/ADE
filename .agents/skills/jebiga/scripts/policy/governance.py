@@ -10,7 +10,7 @@ import workspace
 
 import teams
 
-from . import audit, execution, plan, verification
+from . import audit, execution, plan, practice, verification
 from .qualification import IDENT, digest, levels, proof, text
 
 JOURNAL = "management-history.json"
@@ -87,7 +87,7 @@ def method(raw, filename):
             "trial",
             "required",
         ],
-        ["conflicts"],
+        ["conflicts", "practice"],
     )
     if teams.field(item, "name", teams.NAME) + ".methodology" != filename:
         raise ValueError("Имя методологии расходится с именем файла.")
@@ -105,6 +105,10 @@ def method(raw, filename):
         raise ValueError("Проверьте условия применения методологии.")
     if item["name"] in teams.strings(item, "conflicts", teams.NAME) or not levels(item["required"]):
         raise ValueError("Проверьте совместимость и компетенции.")
+    if "practice" in item:
+        practice.validate(item)
+    elif int(item["version"].split(".")[0]) >= 2:
+        raise ValueError("Для версии 2 нужна процедура practice.")
     return item
 
 
@@ -125,22 +129,29 @@ def assess(methods, tracks, final=False):
     report = {}
     for name, row in tracks.items():
         text(name, "направление", IDENT)
-        plan.fields(row, ["facts"], ["choice", "reason"])
+        plan.fields(row, ["facts"], ["choice", "reason", "practitioners"])
         facts = row["facts"]
         if not isinstance(facts, dict) or not facts:
             raise ValueError("Укажите наблюдения и источники.")
+        states = {}
         for key, basis in facts.items():
             text(key, "факт", teams.NAME)
-            text(basis, "основание")
+            states[key] = verification.fact_status(basis)
+        confirmed = {k for k, v in states.items() if v == "confirmed"}
+        absent = {k for k, v in states.items() if v == "absent"}
         options, gaps = {}, {}
         for key, item in methods.items():
-            missing = set(item["when"]) - facts.keys()
-            conflict = set(item["exclude"]) & facts.keys()
+            missing = set(item["when"]) - confirmed
+            conflict = set(item["exclude"]) & (facts.keys() - absent)
             if not missing and not conflict:
                 options[key] = {k: item[k] for k in ("family", "steps", "output", "revisit", "required")}
             elif set(item["when"]) & facts.keys():
-                gaps[key] = {"missing": sorted(missing), "excluded": sorted(conflict)}
+                gaps[key] = {"missing": sorted(missing), "excluded": sorted(conflict),
+                             "states": {k: states.get(k, "missing") for k in sorted(missing | conflict)}}
         choice = teams.strings(row, "choice", teams.NAME)
+        owners = row.get("practitioners", {})
+        if not isinstance(owners, dict) or owners.keys() - set(choice):
+            raise ValueError("Укажите задания специалистов только для выбранных методик.")
         if final:
             text(row.get("reason"), "обоснование выбора")
             if not choice:
@@ -223,6 +234,8 @@ def current(task, team, handoff, log, approved=True):
     if not row or (approved and phase(log) != "approve"):
         raise ValueError("Согласуйте действующую редакцию управления.")
     check_basis(task, row)
+    if "practitioners" not in row:
+        raise ValueError("Сверьте источники наблюдений и допуски. Подготовьте новую редакцию управления.")
     if not team or row["basis"] != digest([team.files, handoff]):
         raise ValueError("Изменились основания или методики. Пересмотрите порядок работы.")
     for source, checksum in row.get("sources", {}).items():
@@ -233,6 +246,21 @@ def current(task, team, handoff, log, approved=True):
         if not doc or row["plan"] != digest(doc):
             raise ValueError("Пересмотрите график для новой редакции плана.")
     return row
+
+
+def practitioners(state, tracks, methods, completed=False):
+    return {scope: {
+        name: practice.grant(state, methods[name], track.get("practitioners", {}).get(name, "MANAGE"),
+                             completed=completed)
+        for name in track["choice"] if "practice" in methods[name]
+    } for scope, track in tracks.items()}
+
+
+def verify_practitioners(state, row, completed=False):
+    if "practitioners" in row and practitioners(
+        state, row["data"]["tracks"], row["methods"], completed
+    ) != row["practitioners"]:
+        raise ValueError("Изменился допуск специалиста по методике. Пересмотрите назначение.")
 
 
 def propose(data, state, team, handoff, methods, log):
@@ -267,6 +295,7 @@ def propose(data, state, team, handoff, methods, log):
         jobs = execution.prepare(doc, data, team, methods, state, active(log))
     return {
         "data": data,
+        "practitioners": practitioners(state, data["tracks"], methods),
         "sources": sources,
         "jobs": jobs,
         "methods": {k: methods[k] for track in data["tracks"].values() for k in track["choice"]},
@@ -290,6 +319,8 @@ def status(state, team, log, handoff):
         row = None
         try:
             row = current(state.task, team, handoff, log, False)
+            result.update(practitioners=row.get("practitioners", {}), method_context=log[-1]["digest"])
+            verify_practitioners(state, row, completed=True)
             if row["jobs"]:
                 result.update(execution.schedule(state, row, log))
                 if phase(log) == "approve":
@@ -321,7 +352,7 @@ def run(api, state, team, args, require_handoff):
         return preview(row, row["methods"], phase(log))
     if action == "methods":
         return {
-            k: dict(item, age_days=(date.today() - date.fromisoformat(item["checked"])).days)
+            k: {**practice.summary(item), **{key: item[key] for key in ("family", "when", "exclude")}}
             for k, item in methods.items()
         }
     if action in ("assess", "question", "propose", "improve"):
@@ -369,6 +400,8 @@ def run(api, state, team, args, require_handoff):
                 event["managers"]["MANAGE"]["agent"])
         else:
             row = current(state.task, team, handoff, log, action != "decide")
+            if action != "step" or args.event != "block":
+                verify_practitioners(state, row)
             if action == "decide":
                 if phase(log) != "propose" or leaders(state, team) != row["managers"]:
                     raise ValueError("Проверьте редакцию и назначения руководителей.")
@@ -415,7 +448,7 @@ def gate(state, team, handoff, work=None, finish=None):
         if not team.config.get("execution"):
             log = read(state.task)
             if work not in controls and active(log):
-                current(state.task, team, handoff, log)
+                verify_practitioners(state, current(state.task, team, handoff, log))
             return
         outlines = plan.read(state.task)["outlines"]
         if outlines and work in {c["work"] for c in outlines[-1]["chapters"]}:
@@ -424,6 +457,11 @@ def gate(state, team, handoff, work=None, finish=None):
             return
     log = read(state.task)
     row = current(state.task, team, handoff, log)
+    verify_practitioners(state, row, completed=not work or work in controls)
+    if not work:
+        for scope, owners in row.get("practitioners", {}).items():
+            for name, author in owners.items():
+                practice.check(state, row["methods"][name], scope, log[-1]["digest"], author=author)
     if not row["jobs"]:
         return
     audit.gate(state, team.config["audit"], handoff)
@@ -449,6 +487,11 @@ def gate(state, team, handoff, work=None, finish=None):
     methods = catalog(team.files)
     for key in row["data"]["tracks"][job["track"]]["choice"]:
         print(methods[key]["steps"], methods[key]["output"])
+        if "practice" in methods[key]:
+            package = methods[key]["practice"]
+            print(package["limits"])
+            print("Шаги —", ", ".join(step["id"] for step in package["steps"]))
+            print("Инструкция — method", state.task.name, "show", key, "--step ИМЯ")
 
 
 def preview(row, methods, status):
@@ -470,7 +513,13 @@ def preview(row, methods, status):
         lines.extend([f"## {title}", "", data[key], ""])
     for name, track in data["tracks"].items():
         lines.extend([f"## {name}", "", track["reason"], ""])
-        lines.extend("- " + fact for fact in track["facts"].values())
+        for fact in track["facts"].values():
+            if isinstance(fact, str):
+                lines.append("- Требует проверки — " + fact)
+            else:
+                label = {"confirmed": "Подтверждено", "unknown": "Неизвестно", "decision": "Решение заказчика",
+                         "absent": "Отсутствует", "conflict": "Противоречие"}[verification.fact_status(fact)]
+                lines.append(f"- {label} — «{fact['quote']}» ({fact['source']})")
         for key in track["choice"]:
             item = methods[key]
             lines.extend(

@@ -32,8 +32,8 @@ def classify(change, nodes, refs):
     return result
 
 
-def local_digest(task, link):
-    if task is None or not link.startswith(("evidence/", "team/methods/")):
+def local_digest(task, link, *, report=False):
+    if task is None or not (report or link.startswith(("evidence/", "team/methods/"))):
         raise ValueError("Поместите копию источника в evidence/ внутри задачи.")
     path = task
     for part in link.split("/"):

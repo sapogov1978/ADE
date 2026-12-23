@@ -23,6 +23,7 @@ def commands(parser):
     define = actions.add_parser("define", help="Сохранить профиль задания и редакцию каталога")
     define.add_argument("profile", type=Path)
     define.add_argument("--catalog", type=Path, required=True)
+    define.add_argument("--method", action="append", default=[], help="Добавить требования пакета из снимка команды")
     actions.add_parser("status", help="Показать допуски по всем заданиям")
     for action in ("candidate", "trial", "record", "compare", "admit", "finish", "history"):
         sub = actions.add_parser(action)
@@ -80,9 +81,16 @@ def proof(task, file):
         return file_digest(stream, "sha256").hexdigest()
 
 
-def read_definition(path, catalog_path):
+def read_definition(path, catalog_path, methods=()):
     from .verification import directive
     profile = tomllib.loads(checked(path).read_text(encoding="utf-8"))
+    if methods:
+        from .practice import bind
+        levels(profile.get("required", {}))
+        profile.setdefault("required", {})
+        if not all(isinstance(profile.get(k, {}), dict) for k in ("conditions", "reasons")):
+            raise ValueError("Проверьте условия и основания профиля.")
+        bind(profile, methods)
     allowed = {"task", "decision", "result", "role", "required", "preferred", "conditions",
                "reasons", "access", "independent_of", "runtime", "basis_refs"}
     if profile.keys() - allowed:
@@ -259,8 +267,15 @@ class Registry:
         self.log.append(item)
         return item
 
-    def define(self, path, catalog_path):
-        profile, catalog = read_definition(path, catalog_path)
+    def define(self, path, catalog_path, names=()):
+        methods = []
+        if names:
+            from teams import snapshot
+            from . import practice
+            team = snapshot(self.task)
+            library = practice.catalog(team.files if team else {})
+            methods = [practice.get(library, name) for name in names]
+        profile, catalog = read_definition(path, catalog_path, methods)
         if "basis_refs" in profile:
             workspace.basis(self.task).check(profile["basis_refs"])
         work = profile["task"]
@@ -584,7 +599,7 @@ class Registry:
 
     def run(self, args, accepted_review=None):
         if args.action == "define":
-            return self.define(args.profile, args.catalog)
+            return self.define(args.profile, args.catalog, args.method)
         if args.action == "status":
             return self.status()
         self.select(args.work)

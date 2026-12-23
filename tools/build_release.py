@@ -84,6 +84,8 @@ def build_components(output, version):
                 if item.endswith(".methodology"):
                     jebiga.policy.governance.method(raw, Path(item).name)
                 contents[f"components/{name}/{item}"] = raw.encode("utf-8")
+    jebiga.policy.practice.catalog({path: raw.decode("utf-8") for path, raw in contents.items()
+                                   if path.endswith((".methodology", ".expertise"))})
     for path in sorted(teams.checked(root / "publications").glob("*.publication")):
         raw = teams.read_file(path.parent, path.name)
         jebiga.policy.publications.template(raw, path.name)

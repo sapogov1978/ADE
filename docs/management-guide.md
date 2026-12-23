@@ -4,6 +4,8 @@
 
 Справочник поможет проверить выбор менеджера и добавить свой подход. В таблицах каталога название подхода ведёт к источнику. Ссылка в последнем столбце открывает файл правил JEBIGA. В нём есть требования к компетенциям, условия пересмотра и контрольное задание.
 
+Для каждого подхода есть [источники и материалы для проверки](method-sources.md#управление). [Порядок применения](../.agents/skills/jebiga/references/practices.md) описывает, как получить один шаг, проверить квалификацию и принять результат.
+
 ## Методологии
 
 [Каталог JEBIGA](../components/management_methods/component.toml) включает 18 подходов и руководств. Таблицы группируют их по задачам менеджера. JEBIGA проверяет совместимость по полям `family` и `conflicts` в файлах `.methodology`.
@@ -14,7 +16,7 @@
 | --- | --- | --- | --- |
 | [Waterfall](https://www.apm.org.uk/resources/what-is-project-management/what-is-a-life-cycle/) | Требования стабильны. Каждый следующий этап зависит от приёмки предыдущего. | Команда согласует порядок этапов и условия перехода. При изменении требований менеджер проверяет план заново. | [`waterfall`](../components/management_methods/methods/management/waterfall.methodology) |
 | [Agile](https://agilemanifesto.org/iso/ru/principles.html) | Результат ещё уточняют. Пользователи могут оценить каждое небольшое изменение. Этап обратим. | Команда проверяет промежуточный результат с пользователями. Их отзывы помогают выбрать следующее изменение. | [`agile`](../components/management_methods/methods/management/agile.methodology) |
-| [Spiral](https://resources.sei.cmu.edu/asset_files/specialreport/2000_003_001_13655.pdf#page=15) | Решение пока неясно. Риск ошибки велик, но предположение можно проверить в эксперименте. | Команда сравнивает варианты и проверяет главный риск. По результатам проверки руководитель предлагает следующий шаг. | [`spiral`](../components/management_methods/methods/management/spiral.methodology) |
+| [Spiral](https://www.sei.cmu.edu/library/spiral-development-experience-principles-and-refinements-spiral-development-workshop-february-9-2000/) | Решение пока неясно. Риск ошибки велик, но предположение можно проверить в эксперименте. | Команда сравнивает варианты и проверяет главный риск. По результатам проверки руководитель предлагает следующий шаг. | [`spiral`](../components/management_methods/methods/management/spiral.methodology) |
 | [V-Model](https://sebokwiki.org/wiki/Sequential_Development_Approach) | Нужно связать каждое требование с проверкой и предъявить доказательство выполнения. | Команда заранее определяет, как проверить каждое требование. При приёмке она показывает результаты этих проверок. | [`v_model`](../components/management_methods/methods/management/v_model.methodology) |
 | [Hybrid](https://www.apm.org.uk/resources/what-is-project-management/what-is-a-life-cycle/) | Часть работ требует эксперимента и отзывов. Остальные этапы идут в установленном порядке. | Менеджер определяет, когда можно перейти от испытания к исполнению и когда придётся вернуться к испытанию. | [`hybrid`](../components/management_methods/methods/management/hybrid.methodology) |
 
@@ -71,14 +73,32 @@
 {
   "entry": {
     "facts": {
-      "repeatable": "Инструкция смены, пункт 2. Все группы проходят одну проверку.",
-      "variation": "Отчёт смены, таблица 1. Время проверки групп одного размера различается.",
-      "measurements": "Журнал смены, строки 1–40. Сотрудники измеряли время по одному правилу.",
-      "waste": "Журнал смены, строки 5–8. Сотрудники дважды вводили одни и те же данные."
+      "repeatable": {
+        "status": "confirmed",
+        "source": "observations.md",
+        "quote": "Инструкция смены, пункт 2. Все группы проходят одну проверку."
+      },
+      "variation": {
+        "status": "confirmed",
+        "source": "observations.md",
+        "quote": "Отчёт смены, таблица 1. Время проверки групп одного размера различается."
+      },
+      "measurements": {
+        "status": "confirmed",
+        "source": "observations.md",
+        "quote": "Журнал смены, строки 1–40. Сотрудники измеряли время по одному правилу."
+      },
+      "waste": {
+        "status": "confirmed",
+        "source": "observations.md",
+        "quote": "Журнал смены, строки 5–8. Сотрудники дважды вводили одни и те же данные."
+      }
     }
   }
 }
 ```
+
+Скопируйте [условные наблюдения](../examples/management/observations.md) в `.jebiga/tasks/JEBIGA-001/observations.md`. Для реального проекта укажите его материалы. Свободный текст в `facts` оставляет условие непроверенным. В [инструкции менеджера](../.agents/skills/jebiga/references/governance.md#выбор-подхода) перечислены допустимые статусы.
 
 Ведущий выполняет команды из корня проекта. Вместо `JEBIGA-001` он указывает номер задачи.
 
@@ -114,5 +134,7 @@ python3 "$j" manage JEBIGA-001 assess tracks.json
 [Экспертиза менеджера](../components/management_methods/methods/management/management_practice.expertise) объясняет сотруднику, как сравнивать варианты и обосновывать выбор. Файл `.methodology` задаёт условия применения одного подхода и действия всей команды. Например, можно добавить проверку на пробной группе без изменения инструкций менеджера.
 
 Автор расширения создаёт файл `.methodology` по [образцу](../examples/management/sample.methodology) в каталоге `.jebiga/extensions/`. [Руководство по формату](../.agents/skills/jebiga/references/governance.md#как-добавить-методологию) объясняет, как заполнить поля. При сборке новой команды с `management_methods` JEBIGA добавляет расширение. Прежние задачи сохраняют свои версии правил.
+
+Укажите [отдельную компетенцию](../examples/management/sample.toml) в каталоге для `qualify define`. При проверке примера добавьте содержимое этого файла в копию `team/methods/qualification/competencies.toml`. Подключите [пакет версии 2](../.agents/skills/jebiga/references/practices.md#как-подключить-свою-методику) в новой задаче.
 
 Перед началом этапа и при изменении условий ведущий проверяет поле `age_days` в выводе `methods`. Оно показывает, сколько дней прошло с последней проверки источника. Перед обновлением каталога ведущий сверяет источник и проводит испытание. Содержимое страницы само по себе не меняет инструкции команды.

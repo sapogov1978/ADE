@@ -44,6 +44,8 @@
 | [Pre-mortem](https://hbr.org/2007/09/performing-a-project-premortem) | Возможное последствие отказа меняет границы работы. | [`failure`](../components/interview/methods/interview/analysis/pre_mortem.expertise) |
 | [Quality Attribute Scenarios](https://www.sei.cmu.edu/library/quality-attribute-workshops-qaws-third-edition/) | Требование сформулировано как «быстро», «удобно» или «надёжно». | [`quality`](../components/interview/methods/interview/analysis/quality_attribute_scenarios.expertise) |
 
+В [реестре источников](method-sources.md#интервью) указано, откуда взяты приёмы. [Порядок применения](../.agents/skills/jebiga/references/practices.md) описывает испытание, допуск и проверку отчёта.
+
 ## Как работает проверка
 
 После [сборки команды](../components/README.md) с `--part interview` ведущий запускает копию инструмента в задаче. В пути к файлу он указывает номер задачи.
@@ -56,7 +58,7 @@ python3 "$tool" techniques
 python3 "$tool" techniques --signal ambiguity
 ```
 
-При необходимости назначьте методику при сборке через `--expertise jebiga_business_analyst=example_mapping`. В действующей задаче для обучения применяйте [правила кадровой службы](../.agents/skills/jebiga/references/staffing.md). Методики развивают компетенцию `discovery`. После изменения инструкций проверьте [допуск](../.agents/skills/jebiga/references/qualification.md) к `DISCOVERY`.
+Для проверки двусмысленного правила аналитик сравнивает трактовки на одном примере. Ведущий открывает `method JEBIGA-001 show example_mapping --step examples`. В `review` аналитик объясняет применимость, указывает шаг и проверяет ограничения. Ведущий запрашивает у [кадровой службы](../.agents/skills/jebiga/references/staffing.md) допуск к `DISCOVERY` с `--method example_mapping`. Общего навыка `discovery` недостаточно. При необходимости назначьте экспертизу через `--expertise jebiga_business_analyst=example_mapping`.
 
 Ведущий записывает [проверку вопроса](../components/interview/methods/interview/interview.md#перед-каждым-содержательным-вопросом) в граф до отправки. Аналитик определяет смысл и присваивает одинаковому решению один ключ. Например, для таблицы рекордов ключ `ranking.audience` обозначает состав участников. Если заказчик уже указал, что в таблице будут другие игроки, повторять вопрос о составе не нужно. Можно уточнить другое правило. «Если один игрок провёл десять раундов, сколько мест он может занять в общей таблице?» Для этого решения аналитик задаёт ключ `ranking.per_player`. При изменении ответа граф открывает зависимые решения для проверки.
 

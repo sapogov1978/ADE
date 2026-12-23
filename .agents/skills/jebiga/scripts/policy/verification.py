@@ -237,6 +237,27 @@ CLAIM = re.compile(
 )
 
 
+def fact_status(item):
+    if isinstance(item, str):
+        text(item, "основание")
+        return "unknown"
+    if not isinstance(item, dict):
+        raise ValueError("Проверьте формат наблюдения.")
+    if set(item) == {"object", "version", "source", "quote"}:
+        return "decision"
+    if set(item) != {"status", "source", "quote"} or item["status"] not in (
+            "confirmed", "absent", "unknown", "conflict"):
+        raise ValueError("Для наблюдения нужны status, source и quote.")
+    quote = text(item["quote"], "quote")
+    text(item["source"], "source")
+    if item["status"] == "confirmed" and re.search(
+        r"\b(?:нет|отсутству\w*|не\s+(?:собирали|предусмотрен\w*|провод\w*|подтвержден\w*|измерял\w*)|"
+        r"no|not|missing|unknown|unavailable)\b", quote.replace("ё", "е"), re.IGNORECASE
+    ):
+        raise ValueError("В подтверждении есть отрицание. Уточните статус или приведите однозначную цитату.")
+    return item["status"]
+
+
 def facts(task, tracks):
     """Статус согласования берём из дословного решения об объекте и версии."""
     files = {}
@@ -254,13 +275,19 @@ def facts(task, tracks):
                 if CLAIM.search(item.replace("ё", "е")):
                     raise ValueError("Для согласования нужны объект, редакция, источник и точные слова заказчика.")
                 continue
-            if not isinstance(item, dict) or set(item) != {"object", "version", "source", "quote"}:
-                raise ValueError("Для решения нужны object, version, source и quote.")
+            fact_status(item)
+            if "status" in item:
+                source, quote = item["source"], item["quote"]
+                files[source] = proof(task, source)
+                if quote not in teams.read_file(task, source):
+                    raise ValueError("В источнике нет цитаты наблюдения — " + key)
+                if CLAIM.search(quote.replace("ё", "е")):
+                    raise ValueError("Для согласования нужны объект, редакция, источник и точные слова заказчика.")
+                continue
             obj, version, source, quote = (text(item[k], k) for k in ("object", "version", "source", "quote"))
             files[source] = proof(task, source)
             if (quote not in teams.read_file(task, source)
                     or not re.search(r"(?<!\w)" + re.escape(obj) + r"(?!\w)", quote, re.I)
                     or not re.search(r"(?<!\w)" + re.escape(version) + r"(?!\w)", quote)):
                 raise ValueError("Цитата должна содержать предмет решения и точную редакцию из источника.")
-            row["facts"][key] = f"«{quote}» ({source})"
     return files

@@ -67,7 +67,7 @@ def prepare(doc, data, team, methods, state, previous):
             raise ValueError("Нет заданий направления " + name)
         for key in track["choice"]:
             for skill, level in methods[key]["required"].items():
-                if skill == "tailoring" and level <= 2:
+                if skill == methods[key].get("practice", {}).get("skill") or (skill == "tailoring" and level <= 2):
                     continue
                 if not any(job["required"].get(skill, 0) >= level for job in group):
                     raise ValueError("Добавьте в план проверку компетенции " + skill)

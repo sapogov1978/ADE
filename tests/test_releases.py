@@ -11,7 +11,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
-from management_fixture import reviewed
+from management_fixture import method_report, reviewed
 from zipfile import ZipFile
 
 
@@ -36,10 +36,10 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.13.0", "--components", "0.5.0",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.13.0", "--components", "0.6.0",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.12.0.zip"
-        with ZipFile(self.out / "jebiga-components-0.5.0.zip") as pack:
+        self.module = self.out / "jebiga-management-0.13.0.zip"
+        with ZipFile(self.out / "jebiga-components-0.6.0.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
         self.package = self.out / "jebiga-roles-0.13.0.json"
@@ -559,7 +559,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         self.staffed_project("discovery", "Проверить допуск аналитика", ANALYST, parts=("interview",))
         self.admit_analyst()
 
-    def admit_analyst(self, request="1"):
+    def admit_analyst(self, request="1", method=None):
         adapter = self.home / "reader.py"
         adapter.write_text("""
 import json, sys
@@ -575,7 +575,7 @@ print(json.dumps(reply))
         self.run_cli(self.cli, "runtime", "add", "local_reader", "--adapter", adapter, "--model", "test")
         folder = self.first / "team/methods/qualification"
         self.run_cli(self.cli, "qualify", "JEBIGA-001", "define", folder / "discovery.toml",
-                     "--catalog", folder / "competencies.toml")
+                     "--catalog", folder / "competencies.toml", *(("--method", method) if method else ()))
         guide = (self.project / SKILL / "references/qualification.md").read_text()
         _, example = guide.split("## Испытание и допуск")
         (self.first / "check.md").write_text("Протокол демонстрационной проверки.")
@@ -594,6 +594,10 @@ print(json.dumps(reply))
                 if args[:3] == ["staff", "JEBIGA-001", "approve"]:
                     args[3] = request
                 output = self.run_cli(self.cli, *args, stdin=body)
+                if method and args[2] == "record":
+                    args[5] = "apply_" + method
+                    del args[args.index("--method"):args.index("--method") + 2]
+                    self.run_cli(self.cli, *args)
                 if args[0] == "staff":
                     continue
                 report = json.loads(output)
@@ -678,12 +682,13 @@ print(json.dumps(reply))
         catalog = self.first / "combined.toml"
         checks = self.first / "team/methods/qualification/competencies.toml"
         catalog.write_text((folder / "competencies.toml").read_text() + "\n" + checks.read_text())
-        work.write_text(work.read_text().replace("[required]", "[required]\nfact_checking = 2"))
-        self.run_cli(*q, "define", work, "--catalog", catalog)
+        work.write_text(work.read_text().replace("[required]", "[required]\nfact_checking = 2\napply_example_mapping = 3"))
+        self.run_cli(*q, "define", work, "--catalog", catalog, "--method", "example_mapping")
         self.run_cli(*q, "candidate", "CHECK_FACTS", "observer", "--basis", "Сверить источники")
         self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Нет испытания", fail=True)
         self.issue("CHECK_FACTS", "observer", "Новая проверка источников и критериев")
-        for skill, level in (("fact_checking", "2"), ("group_activity_design", "2"), ("observation_planning", "2")):
+        for skill, level in (("fact_checking", "2"), ("group_activity_design", "2"), ("observation_planning", "2"),
+                             ("apply_example_mapping", "3")):
             self.run_cli(*q, "record", "CHECK_FACTS", "observer", skill, level, "pass",
                          "--observed", "Выявил расхождения", "--reviewer", "jebiga_staffing", "--proof", "trial.md")
         self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Проверены источники")
@@ -704,10 +709,14 @@ print(json.dumps(reply))
         self.assertIn("d_D -.-> n_Q2", self.run_cli(script, "diagram"))
         reply = dict(op="answer", id="Q2", source="customer", answer="Да", result="Включить группы")
         self.record_interview(changes=[reply], fail=True)
-        self.record_interview(changes=[dict(op="ask", id="Q2", branch="Входы", review=dict(
+        ask = dict(op="ask", id="Q2", branch="Входы", review=dict(
             focus="groups", signal="ambiguity", authority="decision", gap="Группы входят отдельно",
+            applicable=True, blocked=False, applicability="Неясно, включать ли группы в наблюдение", step="examples",
             checked="Обнаружен второй вход", neutral=True, plain=True, alternatives=[
-                dict(answer="Да", effect="Учесть оба входа"), dict(answer="Нет", effect="Оставить основной вход")]))])
+                dict(answer="Да", effect="Учесть оба входа"), dict(answer="Нет", effect="Оставить основной вход")]))
+        self.record_interview(changes=[ask], fail=True)
+        self.admit_analyst(request="2", method="example_mapping")
+        self.record_interview(changes=[ask])
         self.record_interview(changes=[reply, dict(op="wrap", id="W2")])
         state = self.record_interview(changes=[dict(op="answer", id="W2", source="customer", answer="Нет", more=False)])
         self.assertEqual(state["unassessed"], ["Q2"])
@@ -718,6 +727,25 @@ print(json.dumps(reply))
         self.run_cli(script, "staffing", fail=True)
         doc = dict(title="Посещение выставки", problem="Очередь", impact="Задержки", outcome="Найти причину",
                    scope="Оба входа", details="Измерить ожидание", flow=["Приход", "Ожидание"])
+        self.record_interview(draft=doc, fail=True)
+        # В ходе интервью та же сотрудница освоила дополнительную методику.
+        # Её прежний отчёт утрачивает силу, но вопросы сохраняются.
+        method_report(self, "example_mapping", "interview", state["method_context"], "DISCOVERY", "CHECK_FACTS")
+        folder = self.first / "team/methods/qualification"
+        self.run_cli(*q, "define", folder / "discovery.toml", "--catalog", folder / "competencies.toml",
+                     "--method", "example_mapping", "--method", "five_whys")
+        self.run_cli(*q, "candidate", "DISCOVERY", "analyst_a", "--basis", "Дополнительный приём")
+        case = "Проверьте разные объяснения одной задержки."
+        self.issue("DISCOVERY", "analyst_a", case)
+        trial = json.loads(self.run_cli(self.cli, "run", self.first.name, "--work", "DISCOVERY", "--trial",
+                                        "analyst_a", stdin=case))
+        for skill in ("discovery", "apply_example_mapping", "apply_five_whys"):
+            self.run_cli(*q, "record", "DISCOVERY", "analyst_a", skill, "2", "pass", "--run-id", trial["id"],
+                         "--reviewer", "jebiga_staffing", "--proof", "check.md", "--observed", "Сопоставила объяснения")
+        self.run_cli(*q, "admit", "DISCOVERY", "analyst_a", "--reason", "Подтверждены обе методики")
+        self.record_interview(draft=doc, fail=True)
+        _, conclusion = method_report(self, "example_mapping", "interview", state["method_context"],
+                                      "DISCOVERY", "CHECK_FACTS")
         self.record_interview(draft=doc)
         text = (self.first / "problem-v1.md").read_text()
         for expected in ("Опровергнуто", "Включить группы", "Проверить оба входа", "evidence/plan.md",
@@ -725,6 +753,10 @@ print(json.dumps(reply))
             self.assertIn(expected, text)
         self.record_interview(approval="Согласовано", draft_version=1)
         self.assertEqual(self.run_cli(script, "handoff"), text)
+        accepted = conclusion.read_bytes()
+        conclusion.write_text("{}")
+        self.run_cli(script, "handoff", fail=True)
+        conclusion.write_bytes(accepted)
         evidence.write_text("Схема изменилась")
         self.run_cli(script, "handoff", fail=True)
         self.run_cli(*q, "define", folder / "exhibition.toml", "--catalog", folder / "competencies.toml", fail=True)

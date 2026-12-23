@@ -9,7 +9,7 @@ import tomllib
 
 import teams
 from teams import field, ROLE
-from . import audit, budget, compose, employees, governance, plan, qualification, staffing, verification
+from . import audit, budget, compose, employees, governance, plan, practice, qualification, staffing, verification
 from .staffing import MODES, PERMISSIONS
 
 
@@ -22,13 +22,14 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 19, 0):
-        raise ValueError("Для management 0.12.0 установите JEBIGA Core 0.19.0 или новее.")
+        raise ValueError("Для management 0.13.0 установите JEBIGA Core 0.19.0 или новее.")
     api = core
 
 
 def commands(parser, brief):
     compose.commands(parser)
     governance.commands(parser)
+    practice.commands(parser)
     plan.commands(parser)
     audit.commands(parser)
     employees.commands(parser)
@@ -36,7 +37,7 @@ def commands(parser, brief):
     qualification.commands(parser)
     budget.commands(parser)
     brief.add_argument("--work", help="Выдать задание только при действующем допуске")
-    return {"staff", "qualify", "budget", "employee", "audit", "plan", "compose", "manage"}
+    return {"staff", "qualify", "budget", "employee", "audit", "plan", "compose", "manage", "method"}
 
 
 def run(repo, args):
@@ -95,6 +96,11 @@ def dispatch(repo, args):
     if args.command == "budget":
         return manage_budget(repo, args)
     task, rev = api.open_task(args.task)
+    if args.command == "method":
+        with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
+            result = practice.run(registry(repo, task, rev), teams.snapshot(task), args)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.command == "manage":
         with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
             result = governance.run(api, registry(repo, task, rev), teams.snapshot(task), args, require_handoff)
@@ -109,6 +115,7 @@ def dispatch(repo, args):
             if args.action == "handoff" and team.config.get("governance"):
                 log = governance.read(task)
                 row = governance.current(task, team, handoff, log)
+                governance.verify_practitioners(state, row)
                 if governance.leaders(state, team) != row["managers"]:
                     raise ValueError("Проверьте допуски руководителей.")
                 result.update(management=row["id"], schedule=row["data"].get("jobs", {}))

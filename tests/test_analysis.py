@@ -53,6 +53,7 @@ class AnalysisTests(unittest.TestCase):
             initial = interview.run(db)
             ask = test_interview.ask(key)
             ask["review"]["signal"] = item["signal"]
+            ask["review"]["step"] = item["practice"]["steps"][0]["id"]
             state = interview.run(
                 db,
                 {

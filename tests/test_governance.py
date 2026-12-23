@@ -5,6 +5,7 @@ import unittest
 
 import test_audit
 import test_releases
+from management_fixture import method_report
 
 ROOT = test_releases.ROOT
 PM = "jebiga_project_manager"
@@ -34,6 +35,11 @@ class ManagementTests(unittest.TestCase):
         path.write_text(json.dumps(value, ensure_ascii=False))
         return path
 
+    def observed(self, quote):
+        with (self.task / "observations.md").open("a") as f:
+            print(quote, file=f)
+        return {"status": "confirmed", "source": "observations.md", "quote": quote}
+
     def manage(self, action, *args, fail=False):
         changing = action in ("propose", "decide", "suspend", "step", "improve")
         base = ("--base", str(self.version)) if changing else ()
@@ -55,7 +61,12 @@ class ManagementTests(unittest.TestCase):
             profile = self.task / (work + ".toml")
             profile.write_text(f'task="{work}"\ndecision="1"\nresult="Результат {work}"\n[required]\ndelivery=2\n')
         q = ("qualify", self.n)
-        self.cli(*q, "define", profile, "--catalog", self.methods / "qualification/competencies.toml")
+        extra = ("--method", "lean") if "apply_lean" in skills else ()
+        if extra and work == "STRATEGY":
+            source = profile.read_text()
+            profile = self.task / "reviewer.toml"
+            profile.write_text(source.replace("[required]", "[required]\napply_lean=3"))
+        self.cli(*q, "define", profile, "--catalog", self.methods / "qualification/competencies.toml", *extra)
         self.cli(*q, "candidate", work, who, "--basis", "Испытание")
         self.case.issue(work, who)
         for skill in skills:
@@ -65,7 +76,7 @@ class ManagementTests(unittest.TestCase):
                 work,
                 who,
                 skill,
-                "2",
+                "3" if skill == "apply_lean" and work == "STRATEGY" else "2",
                 "pass",
                 "--reviewer",
                 "jebiga_staffing",
@@ -89,6 +100,8 @@ class ManagementTests(unittest.TestCase):
                 self.assertIn(f"[{method['title']}]({method['source']})", rows[0])
 
         tracks = json.loads(guide.split("```json\n", 1)[1].split("```", 1)[0])
+        for fact in tracks["entry"]["facts"].values():
+            self.observed(fact["quote"])
         report = self.manage("assess", self.file("tracks.json", tracks))["entry"]
         self.assertEqual(set(report["options"]), {"lean", "six_sigma", "lean_six_sigma"})
         self.assertEqual(report["shortlist"]["improvement"], ["lean_six_sigma"])
@@ -104,6 +117,15 @@ class ManagementTests(unittest.TestCase):
         self.assertIn("STRATEGY", context)
         catalog = self.manage("methods")
         self.assertGreaterEqual(len(catalog), 18)
+        method = ("method", self.n)
+        self.assertEqual(json.loads(self.cli(*method, "list")).keys(), catalog.keys())
+        step = json.loads(self.cli(*method, "show", "six_sigma", "--step", "measure"))
+        self.assertEqual(step["step"]["id"], "measure")
+        procedure = json.loads(self.cli(*method, "show", "six_sigma"))["practice"]
+        self.assertEqual(step["inputs"], procedure["steps"][0]["output"])
+        self.assertEqual(step["terms"], procedure["terms"])
+        self.assertNotIn("practice", step)
+        self.cli(*method, "show", "six_sigma", "--step", "invalid", fail=True)
         source = self.case.components / "management_methods/methods/management/lean.methodology"
         source.write_text("сломано")
         self.assertEqual(catalog, self.manage("methods"))
@@ -122,25 +144,26 @@ class ManagementTests(unittest.TestCase):
             self.case.components,
             fail=True,
         )
-        tracks = {"line": {"facts": {"variation": "Повторные задержки", "repeatable": "Журнал выдачи"}}}
+        tracks = {"line": {"facts": {"variation": self.observed("Повторные задержки"),
+                                      "repeatable": self.observed("Журнал выдачи")}}}
         path = self.file("tracks.json", tracks)
         report = self.manage("assess", path)["line"]
         self.assertEqual(report["gaps"]["six_sigma"]["missing"], ["measurements"])
         self.assertNotIn("six_sigma", report["options"])
-        tracks["line"]["facts"]["measurements"] = "Замеры за две смены"
+        tracks["line"]["facts"]["measurements"] = self.observed("Замеры за две смены")
         self.assertIn("six_sigma", self.manage("assess", self.file(path.name, tracks))["line"]["options"])
-        tracks["line"]["facts"]["waste"] = "Повторное заполнение"
+        tracks["line"]["facts"]["waste"] = self.observed("Повторное заполнение")
         self.assertEqual(
             self.manage("assess", self.file(path.name, tracks))["line"]["shortlist"]["improvement"],
             ["lean_six_sigma"],
         )
         for key, method in catalog.items():
-            facts = dict.fromkeys(method["when"], "Основание")
+            facts = {k: self.observed("Свидетельство " + k) for k in method["when"]}
             tracks[key] = {"facts": facts, "choice": [key]}
         report = self.manage("assess", self.file(path.name, tracks))
         for key in catalog:
             self.assertIn(key, report[key]["options"])
-        tracks["agile"]["facts"]["irreversible"] = "Предстоит литьё"
+        tracks["agile"]["facts"]["irreversible"] = self.observed("Предстоит литьё")
         self.manage("assess", self.file(path.name, tracks), fail=True)
 
     def test_local_method_and_simple_management(self):
@@ -165,10 +188,17 @@ class ManagementTests(unittest.TestCase):
         self.cli("new", "--team", "small")
         methods = self.cli("manage", "JEBIGA-002", "methods")
         self.assertIn("sample", json.loads(methods))
+        self.cli("compose", "pilot", "--goal", "Испытать инструкцию", "--entry", PM,
+                 "--method", "sample", "--from", self.case.components)
+        self.cli("new", "--team", "pilot")
+        self.assertEqual(set(json.loads(self.cli("method", "JEBIGA-003", "list"))), {"sample"})
+        self.cli("manage", "JEBIGA-003", "methods", fail=True)
         self.assertNotIn("sample", self.manage("methods"))
         self.assertNotIn(DIRECTOR, self.cli("context", "JEBIGA-002"))
         self.assertEqual(self.cli("manage", "JEBIGA-002", "methods"), methods)
         self.assertNotIn("execution", (self.task.parent / "JEBIGA-002/team/small.team").read_text())
+        (self.task.parent / "JEBIGA-002/observations.md").write_text(
+            (ROOT / "examples/management/observations.md").read_text())
         self.assertIn(
             "project",
             json.loads(self.cli("manage", "JEBIGA-002", "assess", ROOT / "examples/management/tracks.json")),
@@ -186,6 +216,7 @@ class ManagementTests(unittest.TestCase):
                 "choice": ["waterfall", "v_model"],
             }
         }
+        selection["route"]["facts"] = {k: self.observed(v) for k, v in selection["route"]["facts"].items()}
         self.manage("assess", self.file("choices.json", selection), fail=True)
         selection["route"].update(facts={"unknown": "Нет исполнителя"}, choice=[])
         report = self.manage("assess", self.file("choices.json", selection))
@@ -194,8 +225,22 @@ class ManagementTests(unittest.TestCase):
         self.cli("brief", self.n, "--work", "MANAGE", fail=True)
         self.assertFalse((self.task / "management-history.json").exists())
 
+    def test_negative_evidence_and_unknown_status_do_not_select_methods(self):
+        facts = {"repeatable": self.observed("Проверка повторяется"), "variation": self.observed("Есть разброс"),
+                 "measurements": "Измерений нет, исходные данные не собирали.",
+                 "traceable": "Связи с требованиями отсутствуют", "verification": "Проверки не предусмотрены."}
+        for value in (None, "unknown", "absent", "conflict"):
+            if value:
+                facts["measurements"] = dict(self.observed("Измерений нет"), status=value)
+            options = self.manage("assess", self.file("negative.json", {"one": {"facts": facts}}))["one"]["options"]
+            self.assertFalse({"six_sigma", "v_model"} & options.keys())
+        for bad in ("Измерений нет", "No measurements", "Подмена цитаты"):
+            facts["measurements"] = {"status": "confirmed", "source": "observations.md", "quote": bad}
+            self.manage("assess", self.file("negative.json", {"one": {"facts": facts}}), fail=True)
+
     def test_consent_and_calculation_are_bound_to_evidence(self):
         path = self.setup_plan()
+        self.cli("method", self.n, "grant", "agile", "MANAGE", fail=True)
         data = json.loads(path.read_text())
         original = data["tracks"]["line"]["facts"]
         original["stable"] = "Заказчик утвердил редакцию, тираж, комплектность, место и срок."
@@ -320,8 +365,8 @@ class ManagementTests(unittest.TestCase):
         self.member("lead", PM)
         self.member("executive", DIRECTOR)
         self.member("observer", "jebiga_qa")
-        self.grant("MANAGE", "lead", ["delivery", "tailoring"], self.methods / "management/manage.toml")
-        self.grant("STRATEGY", "executive", ["strategy", "tailoring"], self.methods / "management/strategy.toml")
+        self.grant("MANAGE", "lead", ["delivery", "tailoring", "apply_lean"], self.methods / "management/manage.toml")
+        self.grant("STRATEGY", "executive", ["strategy", "tailoring", "apply_lean"], self.methods / "management/strategy.toml")
         self.grant("CHAPTER", "lead", ["delivery"])
         p = ("plan", self.n)
         chapters = [{"id": "entry", "title": "Выдача", "work": "CHAPTER", "depends": []}]
@@ -358,7 +403,8 @@ class ManagementTests(unittest.TestCase):
             "reason": "Часы пик",
             "wip": 2,
             "tracks": {
-                "line": {"facts": {"waste": "Наблюдение"}, "choice": ["lean"], "reason": "Повторная проверка"}
+                "line": {"facts": {"waste": self.observed("Данные вводят дважды")}, "choice": ["lean"],
+                         "reason": "Повторная проверка"}
             },
             "jobs": {k: {"track": "line", "minutes": 10, "priority": 1} for k in "ABC"},
         }
@@ -523,6 +569,8 @@ class ManagementTests(unittest.TestCase):
             self.step(work, "accept", "--reviewer", "executive")
             self.cli("qualify", self.n, "finish", work, "--proof", evidence.name, "--reason", "Принято")
         self.assertEqual(self.manage("status")["critical_minutes"], 0)
+        self.cli("result", self.n, stdin="Нет протокола", fail=True)
+        method_report(self.case, "lean", "line", self.manage("status")["method_context"], "MANAGE", "STRATEGY")
         for work in ("CHAPTER", "MANAGE", "STRATEGY"):
             self.cli("qualify", self.n, "finish", work, "--proof", "cost.md", "--reason", "Принято")
         for r in json.loads(self.cli("budget", "status"))["active"]:

@@ -24,6 +24,7 @@ def answer(key, text):
 
 def ask(key, branch=None):
     review = dict(focus=key.lower(), signal="ambiguity", authority="decision",
+                  step="examples", applicable=True, blocked=False, applicability="Две трактовки одного правила",
                   gap="Граница правила", checked="Исходные условия и предыдущие ответы",
                   alternatives=[dict(answer="Да", effect="Включить случай"), dict(answer="Нет", effect="Исключить случай")],
                   neutral=True, plain=True)

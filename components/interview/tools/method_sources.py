@@ -95,6 +95,9 @@ def trial(name, item):
         "alternatives": [{"answer": "Да", "effect": "Учесть"}, {"answer": "Нет", "effect": "Исключить"}],
     }
     node = {"question": item["example"]}
+    if "practice" in item:
+        review.update(step=item["practice"]["steps"][0]["id"], applicable=True,
+                      blocked=False, applicability=item["practice"]["inputs"])
     techniques.check({"nodes": {}}, node, review, {name: item})
     try:
         techniques.check(

@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import teams
 
-from . import governance, publications
+from . import governance, practice, publications
 
 FIELDS = {
     *governance.FLAGS,
@@ -39,6 +39,7 @@ def commands(parser):
     cmd.add_argument("--service", help="Роль кадровой службы")
     cmd.add_argument("--expertise", action="append", default=[], metavar="ROLE=NAME")
     cmd.add_argument("--part", action="append", default=[], help="Часть сценария")
+    cmd.add_argument("--method", action="append", default=[], help="Локальный пакет из .jebiga/extensions")
     cmd.add_argument("--publication", action="append", default=[], help="Формат документа")
     cmd.add_argument("--version", default="1.0.0")
     cmd.add_argument("--archive", type=Path, help="Сохранить ZIP без установки")
@@ -212,13 +213,21 @@ def build(args, read, extensions=None):
     for path, raw in files.items():
         if path.endswith(".publication"):
             publications.template(raw, Path(path).name)
-    if config.get("governance") and extensions:
+    requested = set(args.method)
+    if requested and (not extensions or not all(teams.NAME.fullmatch(k) for k in requested)):
+        raise ValueError("Проверьте имена локальных методик.")
+    if extensions and (config.get("governance") or requested):
         for path in sorted(teams.checked(extensions).glob("*.methodology")):
+            if not config.get("governance") and path.stem not in requested:
+                continue
             key = "methods/local/" + path.name
             if key in files:
                 raise ValueError("Повтор файла " + key)
             files[key] = teams.read_file(extensions, path.name)
             flow["methods"].append(key)
+    packages = practice.catalog(files)
+    if missing := requested - packages.keys():
+        raise ValueError("Нет пакета с процедурой — " + ", ".join(sorted(missing)))
     if config.get("governance") and not governance.catalog(files):
         raise ValueError("Нужны описания методологий.")
     if config.get("governance") and entry != governance.profiles(files, config)["MANAGE"]["role"]:
@@ -247,6 +256,7 @@ def run(api, repo, args):
                 args.entry,
                 args.goal,
                 args.part,
+                args.method,
                 args.publication,
                 args.member,
                 args.service,
