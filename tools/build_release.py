@@ -3,28 +3,32 @@
 import argparse
 import ast
 import json
-from pathlib import Path
 import sys
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
-
+from contextlib import nullcontext
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import install
 
 sys.path.insert(0, str(ROOT / install.SKILL / "scripts"))
-import jebiga
 import connections
+import jebiga
+
 import teams
 
 
 def archive(path, contents):
-    with ZipFile(path, "w") as bundle:
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as bundle:
         for filename, data in sorted(contents.items()):
             item = ZipInfo(filename)
             item.external_attr = 0o100644 << 16
             bundle.writestr(item, data, compress_type=ZIP_DEFLATED)
-    print(path)
+    return path, buffer.getvalue(), ""
 
 
 def build_core(output):
@@ -34,12 +38,12 @@ def build_core(output):
     contents[f"{name}/install.py"] = (ROOT / "install.py").read_bytes()
     contents[f"{name}/README.md"] = (ROOT / "docs/core.md").read_bytes()
     contents[f"{name}/CORE"] = (jebiga.CORE_VERSION + "\n").encode()
-    archive(output / (name + ".zip"), contents)
+    return archive(output / (name + ".zip"), contents)
 
 
 def build_module(output, name):
     metadata, files = install.module_payload(name)
-    archive(output / f"jebiga-{metadata['name']}-{metadata['version']}.zip", files)
+    return archive(output / f"jebiga-{metadata['name']}-{metadata['version']}.zip", files)
 
 
 def build_adapter(output, name):
@@ -59,8 +63,7 @@ def build_adapter(output, name):
     path = output / f"jebiga-adapter-{name}-{versions[0]}.py"
     if path.exists() and path.read_bytes() != source:
         raise ValueError("Увеличьте версию изменённого адаптера.")
-    path.write_bytes(source)
-    print(path)
+    return path, source, ""
 
 
 def build_components(output, version):
@@ -89,7 +92,7 @@ def build_components(output, version):
         with ZipFile(target) as previous:
             if contents != {k: previous.read(k) for k in previous.namelist()}:
                 raise ValueError("Каталог компонентов изменился. Увеличьте версию.")
-    archive(target, contents)
+    return archive(target, contents)
 
 
 def build_team(output, name):
@@ -105,7 +108,7 @@ def build_team(output, name):
     path = output / f"jebiga-team-{name}-{team.config['version']}.zip"
     if path.exists() and teams.from_archive(path).files != team.files:
         raise ValueError("Пакет команды изменился. Увеличьте версию.")
-    archive(path, {key: value.encode("utf-8") for key, value in team.files.items()})
+    return archive(path, {key: value.encode("utf-8") for key, value in team.files.items()})
 
 
 def build_agent(output, name):
@@ -114,8 +117,7 @@ def build_agent(output, name):
         raise ValueError(f"Не найдена роль {name}.")
     jebiga.describe(name, roles[name])
     path = output / (name + ".agent")
-    path.write_text(roles[name], encoding="utf-8")
-    print(path)
+    return path, roles[name].encode("utf-8"), ""
 
 
 def build_catalog(output, version, kind):
@@ -138,8 +140,67 @@ def build_catalog(output, version, kind):
     raw = json.dumps(pack, sort_keys=True, ensure_ascii=False, indent=2) + "\n"
     if path.exists() and path.read_text(encoding="utf-8") != raw:
         raise ValueError("Пакет с такой версией уже существует. Увеличьте версию.")
-    path.write_text(raw, encoding="utf-8")
-    print(f"{path} · профилей — {len(entries)}")
+    return path, raw.encode("utf-8"), f" · профилей — {len(entries)}"
+
+
+def packages(args):
+    for kind in jebiga.PACKS:
+        if version := getattr(args, kind):
+            yield build_catalog(args.output, version, kind)
+    for name in args.agent:
+        yield build_agent(args.output, name)
+    for name in args.adapter:
+        yield build_adapter(args.output, name)
+    for name in args.team:
+        yield build_team(args.output, name)
+    if args.module:
+        yield build_module(args.output, args.module)
+    if args.components:
+        yield build_components(args.output, args.components)
+    if args.core:
+        yield build_core(args.output)
+
+
+def older_versions(target):
+    """Сравнить только выпуски того же компонента и формата."""
+    prefix, separator, version = target.stem.rpartition("-")
+    if not separator:  # У файла .agent нет номера версии.
+        return
+    current = jebiga.version_key(version)
+    for other in target.parent.iterdir():
+        name, _, number = other.stem.rpartition("-")
+        if name != prefix or other.suffix != target.suffix or not teams.VERSION.fullmatch(number):
+            continue
+        if other.is_symlink() or not other.is_file():
+            continue
+        previous = jebiga.version_key(number)
+        if previous > current:
+            raise ValueError(f"В dist/ уже есть {other.name}. Для прежней версии укажите другой каталог через --output.")
+        if previous < current:
+            yield other
+
+
+def build(args):
+    output = teams.checked(args.output)
+    output.mkdir(parents=True, exist_ok=True)
+    local = output.resolve() == ROOT / "dist"
+    lock = jebiga.assignment_lock(output, ".build.lock") if local else nullcontext()
+    with lock, TemporaryDirectory(dir=output) as staging:
+        files = {}
+        obsolete = set()
+        for target, data, note in packages(args):
+            if target.parent != output or target.is_symlink() or (target.exists() and not target.is_file()):
+                raise ValueError(f"Проверьте путь выпуска — {target}")
+            if local:
+                obsolete.update(older_versions(target))
+            (Path(staging) / target.name).write_bytes(data)
+            files[target] = note
+        for target in files:
+            (Path(staging) / target.name).replace(target)
+        for old in obsolete:
+            old.unlink()
+        for target, note in files.items():
+            print(f"{target}{note}")
 
 
 if __name__ == "__main__":
@@ -152,26 +213,12 @@ if __name__ == "__main__":
     parser.add_argument("--agent", action="append", default=[], help="Сохранить роль как файл .agent")
     parser.add_argument("--roles", metavar="X.Y.Z", help="Собрать каталог указанной версии")
     parser.add_argument("--expertise", metavar="X.Y.Z", help="Собрать каталог экспертиз")
-    parser.add_argument("--output", type=Path, default=ROOT / "dist")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist",
+                        help="В dist/ хранится последняя версия каждого компонента. В другом каталоге сохраняются все версии.")
     args = parser.parse_args()
     if not any((args.core, args.module, args.components, args.roles, args.expertise, args.team, args.agent, args.adapter)):
         parser.error("Укажите --core, --module, --components, --adapter, --roles, --expertise, --agent или --team.")
     try:
-        args.output.mkdir(parents=True, exist_ok=True)
-        for kind in jebiga.PACKS:
-            if version := getattr(args, kind):
-                build_catalog(args.output, version, kind)
-        for name in args.agent:
-            build_agent(args.output, name)
-        for name in args.adapter:
-            build_adapter(args.output, name)
-        for name in args.team:
-            build_team(args.output, name)
-        if args.module:
-            build_module(args.output, args.module)
-        if args.components:
-            build_components(args.output, args.components)
-        if args.core:
-            build_core(args.output)
-    except (OSError, ValueError) as exc:
+        build(args)
+    except (OSError, ValueError, BadZipFile) as exc:
         sys.exit(f"Ошибка сборки JEBIGA. {exc}")
