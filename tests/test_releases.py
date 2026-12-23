@@ -35,10 +35,10 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.10.0", "--components", "0.2.0",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.10.0", "--components", "0.2.1",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
         self.module = self.out / "jebiga-management-0.9.0.zip"
-        with ZipFile(self.out / "jebiga-components-0.2.0.zip") as pack:
+        with ZipFile(self.out / "jebiga-components-0.2.1.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
         self.package = self.out / "jebiga-roles-0.10.0.json"
@@ -212,10 +212,13 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         self.run_cli(self.cli, "use", "research")
         self.run_cli(self.cli, "new")
         task = self.first.parent / "JEBIGA-002"
-        self.assertIn("Основной чат — jebiga_project_manager", self.run_cli(self.cli, "context", task.name))
+        context = self.run_cli(self.cli, "context", task.name)
+        self.assertIn("Основной чат — jebiga_project_manager", context)
+        self.assertIn("Не просите заказчика выбирать профиль или методику интервью", context)
         brief = self.run_cli(self.cli, "brief", task.name, ANALYST)
         self.assertIn("интервью", brief)
         self.assertIn("requirements_interview", brief)
+        self.assertIn("Сами выбирайте профиль и методику интервью", brief)
         self.assertNotIn("requirements_interview", self.run_cli(self.cli, "list"))
         self.assertNotIn("интервью", (task / "roles" / (ANALYST + ".toml")).read_text())
         self.assertNotIn("после каждых 12", self.run_cli(self.cli, "brief", task.name, "jebiga_project_manager").lower())
