@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from zipfile import ZipFile
 
@@ -457,6 +458,37 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         self.assertIn("blocked", self.run_cli(*q, "status"))
         self.assertIn("методика изменилась", self.run_cli(*q, "compare", "DISCOVERY"))
         self.run_cli(*grant, fail=True)
+
+    def test_editor_guide_keeps_role_and_optional_method_separate(self):
+        self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
+        guide = (ROOT / "docs/usage.md").read_text().split("### Как создать агента", 1)[1]
+        guide = guide.split("### Как определить и проверить компетенцию", 1)[0]
+        role, method = re.findall(r"```toml\n(.*?)```", guide, re.S)
+        _, start, equip = re.findall(r"```sh\n(.*?)```", guide, re.S)
+        folder = self.project / ".jebiga/extensions"
+
+        def commands(block):
+            for line in block.splitlines():
+                if line.startswith('python3 "$jebiga" '):
+                    yield self.run_cli(self.cli, *shlex.split(line)[2:])
+
+        editor = tomllib.loads(role)["name"]
+        instructions = tomllib.loads(method)["instructions"][editor].strip()
+        (folder / f"{editor}.agent").write_text(role)
+        *_, before = commands(start)
+        self.assertIn(tomllib.loads(role)["developer_instructions"].strip(), before)
+        self.assertNotIn(instructions, before)
+
+        (folder / "time_limits.expertise").write_text(method)
+        steps = commands(equip)
+        next(steps)  # extend добавляет методику в каталог задачи.
+        self.assertEqual(self.run_cli(self.cli, "brief", "JEBIGA-001", editor), before)
+        _, after = steps
+        self.assertIn(before.strip(), after)
+        self.assertIn(instructions, after)
+        self.run_cli(self.cli, "new", "--no-team")
+        self.run_cli(self.cli, "add", "JEBIGA-002", editor)
+        self.assertEqual(self.run_cli(self.cli, "brief", "JEBIGA-002", editor), before)
 
     def test_qualification_guide_works_offline(self):
         self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
