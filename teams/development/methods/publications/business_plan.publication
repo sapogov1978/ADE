@@ -1,0 +1,8 @@
+name = "business_plan"
+title = "Бизнес-план"
+audience = "Заказчик"
+access = "internal"
+layout = "report"
+accent = "#09746c"
+sections = ["problem", "chapters", "tasks", "budget", "cashflow?"]
+request = false

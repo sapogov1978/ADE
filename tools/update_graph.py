@@ -76,12 +76,18 @@ def add_catalog(root):
             connect(node, roles[name], "uses", file)
         if "staffing" in config:
             connect(node, roles[config["staffing"]["service"]], "uses", file)
+        if "audit" in config:
+            connect(node, roles[config["audit"]["role"]], "uses", file)
         workflow = file.with_name(config["workflow"] + ".workflow")
         flow = link(workflow, workflow.name, loader, "load()")
         connect(node, flow, "uses", file)
         for method in tomllib.loads(workflow.read_text(encoding="utf-8")).get("methods", []):
             if method.endswith(".expertise"):
                 connect(flow, topics[file.parent / method], "uses", workflow)
+            elif method.endswith(".publication"):
+                template = file.parent / method
+                publication = link(template, template.name, SKILL / "scripts/policy/publications.py", "catalog()")
+                connect(flow, publication, "uses", workflow)
     team = Path("teams/development")
     tool = team / "tools/interview.py"
     refs = root / team / "methods/interview"

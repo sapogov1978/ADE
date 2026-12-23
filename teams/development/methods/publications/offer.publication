@@ -1,0 +1,8 @@
+name = "offer"
+title = "Коммерческое предложение"
+audience = "Для согласования с заказчиком"
+access = "internal"
+layout = "report"
+accent = "#086f75"
+sections = ["chapter:offer"]
+request = true

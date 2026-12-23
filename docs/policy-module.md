@@ -33,13 +33,13 @@
 
 Модуль может определить `resolve_run(repo, task, rev, args)`. Тогда Core разрешает пропустить роль и профиль в команде `run`. Под блокировками проекта и задачи модуль заполняет `args.role` и `args.runtime` по назначению. Функция `prepare_run` проверяет их соответствие допуску независимо от способа выбора. Для ручной выдачи `before_brief` может заполнить пропущенную роль и адрес `args.recipient`.
 
-При наличии дополнительных адресов в `roster.addresses` Core включает их в список участников для обмена сообщениями. Для персональных инструкций модуль передаёт `subject` в `agent_brief` и предоставляет метод `roster.methods(role, subject)`. Пример реализации приведён в [management 0.7.0](../.agents/skills/jebiga/scripts/policy/__init__.py).
+При наличии дополнительных адресов в `roster.addresses` Core включает их в список участников для обмена сообщениями. Для персональных инструкций модуль передаёт `subject` в `agent_brief` и предоставляет метод `roster.methods(role, subject)`. Пример реализации приведён в [management 0.8.0](../.agents/skills/jebiga/scripts/policy/__init__.py).
 
 Без `prepare_run` Core вызывает `before_brief` и выдаёт инструкции роли. Если `requires_work` требует дополнительной проверки, Core блокирует такой запуск. Для управления средами по ADR-0006 нужен management 0.2.0 или совместимый модуль.
 
 ## Как потребовать согласование перед выдачей задания
 
-В management 0.7.0 команда может включить проверку согласованного документа. Для этого задайте `qualification_required = true` и добавьте раздел `[handoff]` в файл команды. В примере ниже используется [команда development](../teams/development/development.team).
+В management 0.8.0 команда может включить проверку согласованного документа. Для этого задайте `qualification_required = true` и добавьте раздел `[handoff]` в файл команды. В примере ниже используется [команда development](../teams/development/development.team).
 
 ```toml
 [handoff]
@@ -59,4 +59,10 @@ database = "interview.sqlite"
 
 ## Как подключить независимый аудит
 
-В management 0.7.0 команда может добавить раздел `[audit]` по [примеру development](../teams/development/development.team). Включите `qualification_required` и `staffing.employee_required`. Укажите отдельную роль в `role` и номер задания в `work`. В `profile` и `catalog` укажите пути к файлам из списка `methods` сценария. В `plan` укажите имя итогового документа внутри задачи. Его появление включает проверку перед выдачей рабочих инструкций и приёмкой результата. Для подключения сотрудника используйте [команды аудита](../.agents/skills/jebiga/references/audit.md).
+В management 0.8.0 команда может добавить раздел `[audit]` по [примеру development](../teams/development/development.team). Включите `qualification_required` и `staffing.employee_required`. Укажите отдельную роль в `role` и номер задания в `work`. В `profile` и `catalog` укажите пути к файлам из списка `methods` сценария. В `plan` укажите имя итогового документа внутри задачи. Его появление включает проверку перед выдачей рабочих инструкций и приёмкой результата. Для подключения сотрудника используйте [команды аудита](../.agents/skills/jebiga/references/audit.md).
+
+## Как подключить документы
+
+В модуле management 0.8.0 команда `plan` работает с настройками `[audit]` и допусками сотрудников. Укажите отдельный файл JSON для плана в каталоге задачи. В сценарии добавьте в `methods` [шаблоны документов](../teams/development/methods/publications). Они входят в снимок команды. Локальные шаблоны храните в `.jebiga/extensions/`. Модуль сохраняет использованный шаблон и контрольную сумму документа в журнале задачи.
+
+[ADR-0010](adr/0010-project-publications.md) · [Порядок сборки](../.agents/skills/jebiga/references/publications.md) · [Учебный пример](../examples/plan/README.md)

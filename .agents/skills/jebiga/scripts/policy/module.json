@@ -1,10 +1,13 @@
 {
   "name": "management",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "api": 1,
   "files": [
     "scripts/policy/__init__.py",
     "scripts/policy/audit.py",
+    "scripts/policy/plan.py",
+    "scripts/policy/publications.py",
+    "references/publications.md",
     "references/audit.md",
     "scripts/policy/staffing.py",
     "scripts/policy/employees.py",

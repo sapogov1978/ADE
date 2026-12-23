@@ -37,8 +37,8 @@ class TestReleases(unittest.TestCase):
         self.build = ROOT / "tools/build_release.py"
         self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.10.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.7.0.zip"
-        self.team = self.out / "jebiga-team-development-0.16.0.zip"
+        self.module = self.out / "jebiga-management-0.8.0.zip"
+        self.team = self.out / "jebiga-team-development-0.17.0.zip"
         self.package = self.out / "jebiga-roles-0.10.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None, settings=None):
@@ -513,6 +513,9 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 
     def test_qualification_runtime_guide_works_offline(self):
         self.staffed_project()
+        self.admit_analyst()
+
+    def admit_analyst(self, request="1"):
         adapter = self.home / "reader.py"
         adapter.write_text("""
 import json, sys
@@ -538,6 +541,8 @@ print(json.dumps(reply))
                 body = shlex.split(line)[1]
             if line.strip().startswith('python3 "$jebiga" '):
                 args = shlex.split(line.replace("RUN_ID", trial))[2:]
+                if args[:3] == ["staff", "JEBIGA-001", "approve"]:
+                    args[3] = request
                 output = self.run_cli(self.cli, *args, stdin=body)
                 if args[0] == "staff":
                     continue

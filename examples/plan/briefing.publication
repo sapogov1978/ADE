@@ -1,0 +1,8 @@
+name = "briefing"
+title = "Памятка для встречи"
+audience = "Организаторы выставки"
+access = "public"
+layout = "report"
+accent = "#25569D"
+sections = ["chapter:design", "chapter:verification"]
+request = true

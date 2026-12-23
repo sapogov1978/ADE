@@ -1,0 +1,8 @@
+name = "financial_model"
+title = "Финансовая модель"
+audience = "Заказчик и финансовый специалист"
+access = "internal"
+layout = "report"
+accent = "#14694b"
+sections = ["budget", "cashflow"]
+request = true

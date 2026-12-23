@@ -1,0 +1,8 @@
+name = "investment_memo"
+title = "Инвестиционный меморандум"
+audience = "Заказчик и финансовый специалист"
+access = "internal"
+layout = "report"
+accent = "#3c5488"
+sections = ["chapter:market", "chapter:investment", "budget", "cashflow", "chapter:risks"]
+request = true

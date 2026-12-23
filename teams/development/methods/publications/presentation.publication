@@ -1,0 +1,8 @@
+name = "presentation"
+title = "Проект в двух словах"
+audience = "Для внешнего показа"
+access = "public"
+layout = "slides"
+accent = "#09746c"
+sections = ["chapters"]
+request = false

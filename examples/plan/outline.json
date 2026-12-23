@@ -1,0 +1,10 @@
+{
+  "title": "Как сократить очередь на выставку",
+  "public_title": "На выставку без долгого ожидания",
+  "limits": {"EUR": "180"},
+  "chapters": [
+    {"id": "research", "title": "Где группа теряет время", "work": "DISCOVERY", "depends": []},
+    {"id": "design", "title": "Что изменим на входе", "work": "DISCOVERY", "depends": ["research"]},
+    {"id": "verification", "title": "Как проверить результат", "work": "VERIFY", "depends": ["design"]}
+  ]
+}

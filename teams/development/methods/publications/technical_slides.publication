@@ -1,0 +1,8 @@
+name = "technical_slides"
+title = "Техническая презентация"
+audience = "Технические специалисты"
+access = "internal"
+layout = "slides"
+accent = "#355e97"
+sections = ["chapter:design", "chapter:verification"]
+request = true

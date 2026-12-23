@@ -79,8 +79,30 @@ class TestAudit(unittest.TestCase):
             return json.loads(value)
 
     def test_final_audit(self):
+        self.check_final_audit(managed=False)
+
+    def test_assembled_plan_needs_permission_to_proceed(self):
+        self.doc.unlink()
+        self.case.admit_analyst("2")
+        self.check_final_audit(managed=True)
+
+    def check_final_audit(self, managed):
         self.audit(*self.open, "--author", "lead", fail=True)
         self.case.record_interview(approval="Все верно", draft_version=1)
+        if managed:
+            command = ("plan", self.task.name)
+            examples = test_releases.ROOT / "examples/plan"
+            spec = json.loads((examples / "outline.json").read_text())
+            spec["chapters"] = [dict(spec["chapters"][1], depends=[])]
+            (self.task / "outline.json").write_text(json.dumps(spec))
+            self.cli(*command, "outline", self.task / "outline.json", "--base", "0")
+            chapter = (examples / "design.json").read_text().replace("observations.md", "cost.md")
+            (self.task / "design.json").write_text(chapter)
+            self.cli(*command, "submit", "design", self.task / "design.json", "--base", "0")
+            self.audit(*self.open, "--author", "lead", fail=True)
+            self.cli(*command, "review", "design", "1", "approve", "--statement", "Согласовано")
+            self.cli(*command, "build")
+        original = self.doc.read_text()
         self.audit(*self.open, "--author", "IRIS", fail=True)
         self.audit(*self.open, "--author", "lead", "--source", "../private.md", fail=True)
         job = self.audit(*self.open, "--author", "lead")
@@ -132,24 +154,42 @@ class TestAudit(unittest.TestCase):
         self.cli("result", task, stdin="До решения", fail=True)
         self.cli(*b, "close", str(reserve["id"]), "--reason", "Завершено")
         self.audit(
-            "decide", "1", "revise", "--statement", "Исправить смету", "--correction-work", "unknown", fail=True
+            "decide",
+            "1",
+            "revise",
+            "--statement",
+            "Исправить смету",
+            "--correction-work",
+            "unknown",
+            fail=True,
         )
         self.audit("decide", "1", "approve", "--statement", "Утверждаю с рисками", "--accept-risks")
         self.cli("result", task, stdin="Готово", fail=True)
+        if managed:
+            self.cli(*command, "handoff", fail=True)
         self.audit("decide", "1", "proceed", "--statement", "Принимаю риски. Начинайте", "--accept-risks")
+        if managed:
+            self.assertEqual(json.loads(self.cli(*command, "handoff"))["tasks"][0]["id"], "ROUTE")
+            self.assertIn("analyst_a", self.audit("show")["latest"]["authors"])
         self.assertIsNone(self.audit("show")["blocked"])
         self.assertEqual(len(self.audit("history")[0]["decisions"]), 2)
         self.assertIn("Дефицит", self.cli("context", task))
         self.doc.write_text('{"days":6}')
         self.assertTrue(self.audit("show")["blocked"])
         self.cli("result", task, stdin="Подмена плана", fail=True)
-        self.doc.write_text('{"days": 5}')
+        self.doc.write_text(original)
         receipt = self.task / report["proof"]
         raw = receipt.read_text()
         receipt.write_text("Подмена заключения")
         self.cli("result", task, stdin="Подмена", fail=True)
         receipt.write_text(raw)
-        self.cli("result", task, stdin="Проверка выполнена")
+        if managed:
+            self.cli(*command, "outline", self.task / "outline.json", "--base", "1")
+            self.cli(*command, "handoff", fail=True)
+            self.cli(*command, "build")
+            self.cli(*command, "handoff", fail=True)
+        else:
+            self.cli("result", task, stdin="Проверка выполнена")
 
     def test_model_requirements_and_rechecks(self):
         self.case.record_interview(approval="Верно", draft_version=1)
@@ -235,7 +275,9 @@ class TestAuditRules(unittest.TestCase):
         from types import SimpleNamespace
         from unittest.mock import patch
 
-        with patch.object(sys, "path", [str(test_releases.ROOT / test_releases.SKILL / "scripts"), *sys.path]):
+        with patch.object(
+            sys, "path", [str(test_releases.ROOT / test_releases.SKILL / "scripts"), *sys.path]
+        ):
             from policy import audit
         files = {"cost.md": "Смета"}
         issue = dict(

@@ -1,0 +1,6 @@
+task = "VERIFY"
+decision = "Проверка порядка входа"
+result = "Составить план наблюдения. Проверить расчёт стоимости и условия остановки."
+[required]
+estimate_review = 1
+fact_checking = 1

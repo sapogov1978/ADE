@@ -9,6 +9,7 @@ import runtime
 
 import teams
 
+from . import plan
 from .budget import amount
 from .qualification import IDENT, Requirements, digest, proof, read_definition, text
 
@@ -105,7 +106,12 @@ def current(task, review):
 def gate(state, rule, handoff, work=None):
     history = reviews(state, rule)
     latest = {(r["kind"], r["document"]): r for r in history}
-    if teams.checked(state.task / rule["plan"]).exists() and ("final", rule["plan"]) not in latest:
+    managed = plan.read(state.task)
+    preparing = managed["outlines"] and work in {p["work"] for p in managed["outlines"][-1]["chapters"]}
+    if managed["outlines"] and not managed["editions"] and not preparing:
+        raise ValueError("Согласуйте главы и соберите редакцию через plan build.")
+    has_plan = bool(managed["editions"]) or teams.checked(state.task / rule["plan"]).exists()
+    if has_plan and not preparing and ("final", rule["plan"]) not in latest:
         raise ValueError("До исполнения бизнес-плана требуется итоговый аудит.")
     for row in latest.values():
         if row["handoff"] != handoff:
@@ -121,6 +127,8 @@ def gate(state, rule, handoff, work=None):
             if proof(state.task, row["receipt"]) != row["checksum"]:
                 raise ValueError("Изменилось заключение аудитора.")
             continue
+        if row["kind"] == "final":
+            plan.current(state.task, rule, handoff)
         current(state.task, row)
         if row["kind"] == "final" and outcome != "proceed":
             raise ValueError("Для реализации требуется прямое поручение заказчика по итоговому аудиту.")
@@ -339,9 +347,15 @@ def run(api, registry, require_handoff, repo, task, rev, args):
             if teams.checked(task / "result.md").exists():
                 raise ValueError("Задача завершена.")
             handoff = require_handoff(task, team, rule["work"])
+            if args.action == "open" and args.kind == "final":
+                doc = plan.current(task, rule, handoff)
+                if doc:
+                    args.author.extend(row["author"] for row in doc["chapters"])
             if args.action != "open":
                 if not history or history[-1]["revision"] != args.revision:
                     raise ValueError("Укажите текущую редакцию проверки из audit show.")
+                if history[-1]["kind"] == "final":
+                    plan.current(task, rule, handoff)
                 if handoff != history[-1]["handoff"]:
                     raise ValueError("Согласованная редакция изменилась. Повторите проверку.")
         else:

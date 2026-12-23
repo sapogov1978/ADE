@@ -9,7 +9,7 @@ import tomllib
 
 import teams
 from teams import field, ROLE
-from . import audit, budget, employees, qualification, staffing
+from . import audit, budget, employees, plan, qualification, staffing
 from .staffing import MODES, PERMISSIONS
 
 
@@ -22,18 +22,19 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 15, 0):
-        raise ValueError("Для management 0.7.0 установите JEBIGA Core 0.15.0 или новее.")
+        raise ValueError("Для management 0.8.0 установите JEBIGA Core 0.15.0 или новее.")
     api = core
 
 
 def commands(parser, brief):
+    plan.commands(parser)
     audit.commands(parser)
     employees.commands(parser)
     staffing.commands(parser)
     qualification.commands(parser)
     budget.commands(parser)
     brief.add_argument("--work", help="Выдать задание только при действующем допуске")
-    return {"staff", "qualify", "budget", "employee", "audit"}
+    return {"staff", "qualify", "budget", "employee", "audit", "plan"}
 
 
 def run(repo, args):
@@ -58,6 +59,13 @@ def run(repo, args):
     if args.command == "budget":
         return manage_budget(repo, args)
     task, rev = api.open_task(args.task)
+    if args.command == "plan":
+        with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
+            team = teams.snapshot(task)
+            handoff = None if args.action in ("formats", "history") else require_handoff(task, team)
+            result = plan.run(api, registry(repo, task, rev), team, args, handoff, audit.gate)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.command == "audit":
         with api.assignment_lock(task, "audit.lock"):
             result = audit.run(api, registry, require_handoff, repo, task, rev, args)
