@@ -1,5 +1,7 @@
 # Бюджет проекта
 
+Для оценок и операций с бюджетом нужны [два сотрудника](verification.md). В примерах автор расчёта имеет имя `writer`. Перед каждой командой с `--review` получите редакцию через `--for-review` и передайте исходные данные проверяющему. Он готовит отдельный файл `check-*.json` для этой операции. Просмотр состояния и истории доступен без протокола.
+
 Выполняйте команды в корне проекта. Начните с `python3 .agents/skills/jebiga/scripts/jebiga.py budget status`. В поле `enabled` видно, установлены ли лимиты. Для всех задач проекта действует один журнал `.jebiga/budget.json`. Используйте `budget history` для проверки смет, решений и списаний.
 
 До первого утверждения лимитов Core сохраняет прежний порядок работы. Можно оценить затраты через `budget forecast`. Уточните у заказчика, какие расходы он разрешает. Не считайте отсутствие лимита согласием на расходы.
@@ -48,7 +50,7 @@ high = 1
 
 ```sh
 jebiga=.agents/skills/jebiga/scripts/jebiga.py
-python3 "$jebiga" budget forecast review.toml
+python3 "$jebiga" budget forecast review.toml --prepared-by writer --review check-forecast.json
 ```
 
 Прогноз составит от 5 до 10 кредитов и одно место. Команда `forecast` не записывает расходы и не создаёт резерв. Для платной подготовки оценки сначала согласуйте стоимость самой оценки.
@@ -58,7 +60,7 @@ python3 "$jebiga" budget forecast review.toml
 Значения задают полный лимит проекта в каждой единице. Первая команда ниже допустима только после явного решения заказчика. Для расходуемых ресурсов используйте `--limit`, для временно занятых мест используйте `--capacity`. Повторите параметр для каждого ресурса. При следующем изменении перечислите только изменяемые значения. Остальные сохранятся.
 
 ```sh
-python3 "$jebiga" budget set --limit credit=20 --capacity slot=1 --decision "Заказчик утвердил 20 кредитов и одно место"
+python3 "$jebiga" budget set --limit credit=20 --capacity slot=1 --decision "Заказчик утвердил 20 кредитов и одно место" --prepared-by writer --review check-set.json
 python3 "$jebiga" new --team editing
 python3 "$jebiga" qualify JEBIGA-001 define work.toml --catalog competencies.toml
 python3 "$jebiga" qualify JEBIGA-001 candidate W1 editor1 jebiga_editor --basis "Проверяет текст"
@@ -71,25 +73,25 @@ python3 "$jebiga" qualify JEBIGA-001 candidate W1 editor1 jebiga_editor --basis 
 Для примера проверка занимает не больше времени, чем разбор документа. В реальном проекте подготовьте отдельную смету испытания. Ниже номера записей соответствуют пустому проекту. В своём проекте подставьте номера из ответов команд. Идентификатор резерва — поле `id` в ответе `overhead` или `reserve`.
 
 ```sh
-python3 "$jebiga" budget overhead JEBIGA-001 trial.2 review.toml
+python3 "$jebiga" budget overhead JEBIGA-001 trial.2 review.toml --prepared-by writer --review check-overhead.json
 python3 "$jebiga" qualify JEBIGA-001 trial W1 editor1
 ```
 
 Проведите [контрольное задание](qualification.md#2-проведите-проверку) и сохраните протокол в `.jebiga/tasks/JEBIGA-001/check.md`. Укажите только фактические результаты и расходы. В примере испытание заняло две минуты и кандидат прошёл проверку.
 
 ```sh
-python3 "$jebiga" budget spend 2 --actual credit=5 --evidence "Протокол испытания. Две минуты"
-python3 "$jebiga" budget close 2 --reason "Испытание завершено, затраты сверены"
-python3 "$jebiga" qualify JEBIGA-001 record W1 editor1 unit_check 2 pass --reviewer lead1 --proof check.md --observed "Найден пропуск у числа 25" --method units
+python3 "$jebiga" budget spend 2 --actual credit=5 --evidence "Протокол испытания. Две минуты" --prepared-by writer --review check-spend-trial.json
+python3 "$jebiga" budget close 2 --reason "Испытание завершено, затраты сверены" --prepared-by writer --review check-close-trial.json
+python3 "$jebiga" qualify JEBIGA-001 record W1 editor1 unit_check 2 pass --reviewer hr_examiner --proof check.md --observed "Найден пропуск у числа 25" --method units
 ```
 
 ## Сравните кандидатов и откройте резерв
 
 ```sh
-python3 "$jebiga" budget estimate JEBIGA-001 W1 editor1 review.toml
+python3 "$jebiga" budget estimate JEBIGA-001 W1 editor1 review.toml --prepared-by writer --review check-estimate.json
 python3 "$jebiga" qualify JEBIGA-001 compare W1
 python3 "$jebiga" qualify JEBIGA-001 admit W1 editor1 --reason "Критерии выполнены, ресурсов достаточно"
-python3 "$jebiga" budget reserve JEBIGA-001 W1
+python3 "$jebiga" budget reserve JEBIGA-001 W1 --prepared-by writer --review check-reserve.json
 python3 "$jebiga" brief JEBIGA-001 jebiga_editor --work W1
 python3 "$jebiga" budget status
 ```
@@ -113,9 +115,9 @@ Core сохраняет смету для конкретной записи ка
 Передайте рабочее задание исполнителю. Примите результат и сохраните его в `.jebiga/tasks/JEBIGA-001/review.md`. В примере работа заняла три минуты. Номер рабочего резерва в новом журнале равен 6.
 
 ```sh
-python3 "$jebiga" budget spend 6 --actual credit=7.50 --evidence "Отчёт о проверке. Три минуты"
+python3 "$jebiga" budget spend 6 --actual credit=7.50 --evidence "Отчёт о проверке. Три минуты" --prepared-by writer --review check-spend.json
 python3 "$jebiga" qualify JEBIGA-001 finish W1 --proof review.md --reason "Проверка принята"
-python3 "$jebiga" budget close 6 --reason "Все расходы учтены"
+python3 "$jebiga" budget close 6 --reason "Все расходы учтены" --prepared-by writer --review check-close.json
 python3 "$jebiga" budget status
 python3 "$jebiga" budget history
 ```
@@ -129,8 +131,8 @@ python3 "$jebiga" budget history
 Для увеличения лимита можно подать заявку. Укажите новый полный лимит. В следующем примере вместо `N` подставьте номер заявки. Только после явного решения заказчика запишите `approve` или `reject` и его основание.
 
 ```sh
-python3 "$jebiga" budget request --limit credit=30 --reason "Потребуется повторная проверка"
-python3 "$jebiga" budget decide N approve --decision "Заказчик утвердил лимит 30 кредитов"
+python3 "$jebiga" budget request --limit credit=30 --reason "Потребуется повторная проверка" --prepared-by writer --review check-request.json
+python3 "$jebiga" budget decide N approve --decision "Заказчик утвердил лимит 30 кредитов" --prepared-by writer --review check-decide.json
 ```
 
 До одобрения заявки прежний лимит сохраняется. При изменении лимитов отклоните устаревшую заявку и пересчитайте потребность. Для добавления нового вида ресурсов пересмотрите все открытые резервы. Нельзя изменить тип ресурса или снизить лимит ниже суммы расходов и оставшихся обязательств.

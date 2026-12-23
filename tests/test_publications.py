@@ -34,6 +34,7 @@ class TestPublications(unittest.TestCase):
         catalog = self.task / "team/methods/qualification/competencies.toml"
         case.run_cli(*q, "define", EXAMPLE / "verification.toml", "--catalog", catalog)
         case.run_cli(*q, "candidate", "VERIFY", "observer", "--basis", "Контрольное наблюдение")
+        case.issue("VERIFY", "observer")
         for skill in ("estimate_review", "fact_checking"):
             case.run_cli(
                 *q,
@@ -44,7 +45,7 @@ class TestPublications(unittest.TestCase):
                 "1",
                 "pass",
                 "--reviewer",
-                "judge",
+                "jebiga_staffing",
                 "--observed",
                 "Сверил единицы и источник",
                 "--proof",

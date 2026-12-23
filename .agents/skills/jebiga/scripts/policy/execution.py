@@ -1,6 +1,7 @@
 """Граф исполнения и показатели. Действия записывает модуль управления."""
 
 from datetime import datetime
+from decimal import Decimal, localcontext
 from graphlib import CycleError, TopologicalSorter
 from math import isfinite
 
@@ -262,11 +263,13 @@ def experiment(data, task):
             raise ValueError("Проверьте измерения.")
     if data["direction"] not in ("lower", "higher"):
         raise ValueError("Укажите направление изменения.")
-    delta = data["after"] - data["before"]
+    with localcontext() as context:
+        context.prec = 400
+        delta = Decimal(str(data["after"])) - Decimal(str(data["before"]))
     better = delta < 0 if data["direction"] == "lower" else delta > 0
     return {
         "sample": data,
         "checksum": proof(task, text(data["evidence"], "evidence")),
-        "delta": delta,
+        "delta": int(delta) if delta == int(delta) else format(delta, "f"),
         "recommendation": "consider" if better and data["quality_after"] >= data["quality_before"] else "review",
     }

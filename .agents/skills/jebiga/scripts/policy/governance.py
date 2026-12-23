@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 import teams
 
-from . import audit, execution, plan
+from . import audit, execution, plan, verification
 from .qualification import IDENT, digest, levels, proof, text
 
 JOURNAL = "management-history.json"
@@ -33,6 +33,8 @@ def commands(parser):
         "suspend",
     ):
         sub = actions.add_parser(action)
+        if action in ("propose", "improve", "step"):
+            verification.options(sub)
         if action in ("assess", "propose", "improve"):
             sub.add_argument("file", type=Path)
         if action in ("propose", "decide", "step", "improve", "suspend"):
@@ -212,6 +214,9 @@ def current(state, team, handoff, log, approved=True):
         raise ValueError("Согласуйте действующую редакцию управления.")
     if row["basis"] != digest([team.files, handoff]):
         raise ValueError("Изменились основания или методики. Пересмотрите порядок работы.")
+    for source, checksum in row.get("sources", {}).items():
+        if proof(state.task, source) != checksum:
+            raise ValueError("Источник решения изменился. Пересмотрите порядок работы.")
     if team.config.get("execution"):
         doc = plan.current(state.task, team.config["audit"], handoff)
         if not doc or row["plan"] != digest(doc):
@@ -224,9 +229,15 @@ def propose(data, state, team, handoff, methods, log):
     plan.fields(
         data,
         ["tracks", "goal", "authority", "overhead", "alternatives", "reason"] + (["jobs", "wip"] if run else []),
+        ["calculations", "assignments"],
     )
     for key in ("goal", "authority", "overhead", "alternatives", "reason"):
         text(data[key], key)
+        verification.directive(data[key])
+        if verification.CLAIM.search(data[key].replace("ё", "е")):
+            raise ValueError("Поместите решение заказчика в facts с цитатой и точной редакцией.")
+    verification.instructions(data.get("assignments", []))
+    sources = verification.facts(state.task, data["tracks"])
     assess(methods, data["tracks"], True)
     jobs = {}
     doc = None
@@ -237,6 +248,7 @@ def propose(data, state, team, handoff, methods, log):
         jobs = execution.prepare(doc, data, team, methods, state, active(log))
     return {
         "data": data,
+        "sources": sources,
         "jobs": jobs,
         "methods": {k: methods[k] for track in data["tracks"].values() for k in track["choice"]},
         "basis": digest([team.files, handoff]),
@@ -280,6 +292,7 @@ def run(api, state, team, args, require_handoff):
         row = active(log)
         if not row:
             raise ValueError("Сначала подготовьте предложение.")
+        current(state, team, require_handoff(state.task, team), log, False)
         return preview(row, row["methods"], phase(log))
     if action == "methods":
         return {
@@ -289,6 +302,8 @@ def run(api, state, team, args, require_handoff):
     if action in ("assess", "propose", "improve"):
         data = json.loads(teams.checked(args.file).read_text(encoding="utf-8"))
     if action == "assess":
+        verification.facts(task, data)
+        verification.equations(data)
         return assess(methods, data)
     if action == "status":
         try:
@@ -297,7 +312,7 @@ def run(api, state, team, args, require_handoff):
             return {"version": len(log), "phase": phase(log), "hold": str(error)}
     if args.base != len(log) or teams.checked(task / "result.md").exists():
         raise ValueError("Задача закрыта или изменилась версия журнала. Сверьте manage status.")
-    event = {"action": action, "id": len(log) + 1, "at": plan.now(), "parent": log[-1]["digest"] if log else None}
+    event = {"action": action, "id": len(log) + 1, "parent": log[-1]["digest"] if log else None}
     if action == "suspend":
         if phase(log) != "approve":
             raise ValueError("Нет действующего решения.")
@@ -308,6 +323,14 @@ def run(api, state, team, args, require_handoff):
             if phase(log) == "approve":
                 raise ValueError("Сначала приостановите прежний порядок через suspend.")
             event.update(propose(data, state, team, handoff, methods, log))
+            figures = verification.calculations(data.get("calculations", []))
+            task_numbers = {key: verification.numbers(data[key]) for key in
+                            ("goal", "authority", "overhead", "alternatives", "reason")}
+            event["verification"] = verification.confirm(
+                api.STATE, args, [event, [e["digest"] for e in state.ledger.events]],
+                {"calculations": figures, "numbers": task_numbers,
+                 "minutes": {k: j["minutes"] for k, j in event["jobs"].items()}},
+                event["managers"]["MANAGE"]["agent"])
         else:
             row = current(state, team, handoff, log, action != "decide")
             if action == "decide":
@@ -318,6 +341,8 @@ def run(api, state, team, args, require_handoff):
                 )
             elif action == "improve":
                 event.update(execution.experiment(data, task))
+                event["verification"] = verification.confirm(
+                    api.STATE, args, event, {"delta": event["delta"]}, row["managers"]["MANAGE"]["agent"])
             else:
                 if not row["jobs"]:
                     raise ValueError("Для графика нужен компонент execution.")
@@ -325,6 +350,17 @@ def run(api, state, team, args, require_handoff):
                 if args.event != "block" and leaders(state, team) != row["managers"]:
                     raise ValueError("Проверьте допуски руководителей.")
                 event.update(execution.transition(api.STATE, state, row, log, args))
+                if args.event == "forecast":
+                    event["verification"] = verification.confirm(
+                        api.STATE, args, event, {"remaining": event["position"]["remaining"]},
+                        row["managers"]["MANAGE"]["agent"])
+                elif args.event == "submit":
+                    node = execution.positions(row, log)[args.work]
+                    event["position"]["verification"] = verification.document(
+                        api.STATE, task, args, node["agent"], [event, node["grant"]])
+                elif args.for_review or args.review or args.prepared_by:
+                    raise ValueError("Для step пересчёт нужен при forecast или submit.")
+    event["at"] = plan.now()
     event["digest"] = digest(event)
     api.write_atomic(task / JOURNAL, plan.encode(log + [event]))
     if action == "propose":
@@ -367,7 +403,7 @@ def gate(state, team, handoff, work=None, finish=None):
     if finish:
         if finish.proof != node["proof"] or proof(state.task, finish.proof) != node["checksum"]:
             raise ValueError("Закройте задание по принятой версии результата.")
-        return
+        return node.get("verification")
     print("Входные данные — " + job["inputs"])
     print("Приёмка — " + job["acceptance"])
     print("Остановка — " + job["stop"])
@@ -411,6 +447,12 @@ def preview(row, methods, status):
                 ]
             )
         lines.append("")
+    for item in data.get("calculations", []):
+        lines.extend([f"**{item['name']}** · {item['formula']} = {item['value']} {item['unit']}", item["basis"], ""])
+    for item in data.get("assignments", []):
+        lines.extend([f"**{item['owner']}** · {item['action']} {item['object']} · {item['due']}",
+                      "Источник — " + item["source"], "Приёмка — " + item["acceptance"],
+                      "Остановка — " + item["stop"], ""])
     if row["jobs"]:
         lines.extend(
             [

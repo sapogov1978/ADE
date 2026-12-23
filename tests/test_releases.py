@@ -11,6 +11,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from management_fixture import reviewed
 from zipfile import ZipFile
 
 
@@ -35,13 +36,13 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.11.0", "--components", "0.3.0",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.12.0", "--components", "0.4.0",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.10.0.zip"
-        with ZipFile(self.out / "jebiga-components-0.3.0.zip") as pack:
+        self.module = self.out / "jebiga-management-0.11.0.zip"
+        with ZipFile(self.out / "jebiga-components-0.4.0.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
-        self.package = self.out / "jebiga-roles-0.11.0.json"
+        self.package = self.out / "jebiga-roles-0.12.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None, settings=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), JEBIGA_HOME=str(self.home / "absent"))
@@ -49,11 +50,14 @@ class TestReleases(unittest.TestCase):
             for key in ("LANG", "LANGUAGE", "LC_MESSAGES", "LC_ALL"):
                 env.pop(key, None)
             env.update(settings)
+        if not fail and args[0] == self.cli:
+            args = (self.cli, *reviewed(self.project, self.cli, args[1:], env))
         result = subprocess.run([sys.executable, *args], cwd=self.project, env=env,
                                 capture_output=True, text=True, input=stdin)
         if fail:
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("Traceback", result.stderr)
+            return result.stdout + result.stderr
         else:
             self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
@@ -301,7 +305,14 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         return self.out / "jebiga-expertise-0.1.0.json"
 
     def staff(self, *args, **kwargs):
+        if args[0] in ("trial", "check"):
+            args = (*args, "--issuer", "jebiga_staffing")
         return self.run_cli(self.cli, "staff", "JEBIGA-001", *args, **kwargs)
+
+    def issue(self, work, agent, case="Проверить критерии на контрольном примере"):
+        name = f"case-{work}-{agent}.md"
+        (self.first / name).write_text(case)
+        self.staff("issue", work, agent, "--issuer", "jebiga_staffing", "--case", name)
 
     def propose(self, *args, **kwargs):
         return self.staff("propose", *args, "--stage", "Проверка", "--reason", "Два канала заказа",
@@ -443,7 +454,13 @@ runpy.run_path(sys.argv[0], run_name="__main__")
             if " decide N " in line:
                 self.assertIsNotNone(request, "До решения нужна заявка на бюджет")
                 line = line.replace(" decide N ", f" decide {request} ")
-            result = self.run_cli(self.cli, *shlex.split(line)[2:])
+            args = shlex.split(line)[2:]
+            if args[0] == "budget" and args[1] not in ("status", "history"):
+                self.assertEqual(args[-4:-1], ["--prepared-by", "writer", "--review"])
+                self.assertRegex(args[-1], r"^check-[a-z-]+[.]json$")
+                # Подставляем учебный протокол для текущей редакции временного проекта.
+                args = args[:-4]
+            result = self.run_cli(self.cli, *args)
             if " request " in line:
                 request = json.loads(result)["id"]
             if " budget status" in line:
@@ -476,8 +493,9 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         self.run_cli(*q, "candidate", "DISCOVERY", "ba", ANALYST, "--basis", "Ведёт интервью")
         grant = (*q, "admit", "DISCOVERY", "ba", "--reason", "Проверено")
         self.run_cli(*grant, fail=True)
+        self.issue("DISCOVERY", "ba")
         (self.first / "check.md").write_text("Варианты уточнения цели")
-        self.run_cli(*q, "record", "DISCOVERY", "ba", "discovery", "2", "pass", "--reviewer", "pm",
+        self.run_cli(*q, "record", "DISCOVERY", "ba", "discovery", "2", "pass", "--reviewer", "jebiga_staffing",
                      "--proof", "check.md", "--observed", "Цель уточнена", "--method", "requirements_interview")
         self.run_cli(*grant)
         self.update_reservation(package, "0.2.0", "[instructions]", 'develops = ["discovery"]\n[instructions]')
@@ -565,8 +583,14 @@ print(json.dumps(reply))
         for line in example.splitlines():
             if line.startswith("echo "):
                 body = shlex.split(line)[1]
+                if " > .jebiga/tasks/" in line:
+                    (self.first / "case.md").write_text(body)
             if line.strip().startswith('python3 "$jebiga" '):
                 args = shlex.split(line.replace("RUN_ID", trial))[2:]
+                if "--trial" in args:
+                    self.assertEqual(args[-2], "<")
+                    body = (self.project / args[-1]).read_text()
+                    args = args[:-2]
                 if args[:3] == ["staff", "JEBIGA-001", "approve"]:
                     args[3] = request
                 output = self.run_cli(self.cli, *args, stdin=body)
@@ -643,10 +667,11 @@ print(json.dumps(reply))
         self.run_cli(*q, "define", work, "--catalog", folder / "competencies.toml")
         self.run_cli(*q, "candidate", "CHECK_FACTS", "observer", "--basis", "Проверить полноту")
         self.record_interview(changes=[clear], fail=True)
+        self.issue("CHECK_FACTS", "observer")
         (self.first / "trial.md").write_text("Проверил вход двух групп")
         for skill in ("group_activity_design", "observation_planning"):
             self.run_cli(*q, "record", "CHECK_FACTS", "observer", skill, "2", "pass",
-                         "--observed", "Выполнено", "--reviewer", "lead", "--proof", "trial.md")
+                         "--observed", "Выполнено", "--reviewer", "jebiga_staffing", "--proof", "trial.md")
         self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Испытание пройдено")
         self.run_cli(self.cli, "brief", self.first.name, "--work", "CHECK_FACTS")
         self.record_interview(changes=[clear], fail=True)
@@ -657,8 +682,10 @@ print(json.dumps(reply))
         self.run_cli(*q, "define", work, "--catalog", catalog)
         self.run_cli(*q, "candidate", "CHECK_FACTS", "observer", "--basis", "Сверить источники")
         self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Нет испытания", fail=True)
-        self.run_cli(*q, "record", "CHECK_FACTS", "observer", "fact_checking", "2", "pass",
-                     "--observed", "Выявил расхождения", "--reviewer", "lead", "--proof", "trial.md")
+        self.issue("CHECK_FACTS", "observer", "Новая проверка источников и критериев")
+        for skill, level in (("fact_checking", "2"), ("group_activity_design", "2"), ("observation_planning", "2")):
+            self.run_cli(*q, "record", "CHECK_FACTS", "observer", skill, level, "pass",
+                         "--observed", "Выявил расхождения", "--reviewer", "jebiga_staffing", "--proof", "trial.md")
         self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Проверены источники")
         expert.update(revision=2)
         clear.update(revision=2)
@@ -718,15 +745,20 @@ print(json.dumps(reply))
         self.run_cli(*define)
         self.run_cli(*q, "candidate", "E1", "observer", "jebiga_qa", "--basis", "Проверка сценария")
         (self.first / "trial.md").write_text("Протокол испытания")
-        for skill in ("group_activity_design", "observation_planning"):
-            self.run_cli(*q, "record", "E1", "observer", skill, "2", "pass",
-                         "--observed", "Выполнено", "--reviewer", "lead", "--proof", "trial.md")
+        self.staff("issue", "E1", "observer", "--issuer", "jebiga_staffing", "--case", "trial.md", fail=True)
+        def verify():
+            self.issue("E1", "observer")
+            for skill in ("group_activity_design", "observation_planning"):
+                self.run_cli(*q, "record", "E1", "observer", skill, "2", "pass",
+                             "--observed", "Выполнено", "--reviewer", "jebiga_staffing", "--proof", "trial.md")
         grant = (*q, "admit", "E1", "observer", "--reason", "Уровни подтверждены")
         brief = (self.cli, "brief", "JEBIGA-001", "jebiga_qa", "--work", "E1")
         self.propose("recruitment", "jebiga_qa", "--employee", "observer")
         self.run_cli(*grant, fail=True)
         self.staff("approve", "1", "--decision", "Подключить")
         self.run_cli(*brief, fail=True)
+        self.run_cli(*grant, fail=True)
+        verify()
         self.run_cli(*grant)
         self.assertIn("observer", self.run_cli(*brief))
         document = self.first / "problem-v1.md"
@@ -739,6 +771,8 @@ print(json.dumps(reply))
         self.run_cli(*brief, fail=True)
         self.propose("recruitment", "jebiga_qa", "--employee", "observer")
         self.run_cli(*brief, fail=True)
+        self.run_cli(*grant, fail=True)
+        verify()
         self.run_cli(*grant)
         self.assertIn("observer", self.run_cli(*brief))
         self.record_interview(feedback="Уточните состав группы.", draft_version=1)

@@ -25,7 +25,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".jebiga"
 TASK = re.compile(r"JEBIGA-[0-9]{3,}")
-CORE_VERSION = "0.17.1"
+CORE_VERSION = "0.18.0"
 PACKS = {"roles": ("jebiga-roles/1", "catalogs", ROLE),
          "expertise": ("jebiga-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -774,6 +774,7 @@ def execute(repo, args):
         config, source_code = runtime.read_profile(STATE, args.runtime)
         runtime.require_available(STATE, config)
         if policy and hasattr(policy, "prepare_run"):
+            args.input_context = context
             binding = policy.prepare_run(repo, task, rev, args, config)
         else:
             if policy:
@@ -826,6 +827,8 @@ def main():
             sub.add_argument("names", nargs="+")
         if action == "brief":
             brief = sub
+        if action == "result" and policy and hasattr(policy, "result_options"):
+            policy.result_options(sub)
     workspace.commands(commands)
     runner = runtime.commands(commands, resolve=hasattr(policy, "resolve_run"))
     extra = policy.commands(commands, brief) if policy else set()
@@ -916,6 +919,8 @@ def main():
                     if args.command == "result":
                         if policy:
                             policy.before_result(repo, task, rev)
+                            if hasattr(policy, "review_result") and not policy.review_result(task, result_text, args):
+                                return
                         return record_result(task, result_text)
         else:
             rev = revision(repo)

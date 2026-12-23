@@ -47,6 +47,9 @@ def commands(parser):
             sub.add_argument("--proof", required=True, help="Путь к файлу доказательства внутри задачи")
         if action in ("admit", "finish"):
             sub.add_argument("--reason", required=True)
+        if action == "finish":
+            from .verification import options
+            options(sub)
 
 
 def text(value, field, pattern=None):
@@ -77,6 +80,7 @@ def proof(task, file):
 
 
 def read_definition(path, catalog_path):
+    from .verification import directive
     profile = tomllib.loads(checked(path).read_text(encoding="utf-8"))
     allowed = {"task", "decision", "result", "role", "required", "preferred", "conditions",
                "reasons", "access", "independent_of", "runtime"}
@@ -85,6 +89,7 @@ def read_definition(path, catalog_path):
     text(profile.get("task"), "task", IDENT)
     text(profile.get("decision"), "decision")
     text(profile.get("result"), "result")
+    directive(profile["result"])
     if "role" in profile:
         text(profile["role"], "role", ROLE)
     strings(profile, "access", NAME)
@@ -226,7 +231,7 @@ def read_log(task):
         raise ValueError("Проверьте журнал квалификации.")
     for i, row in enumerate(data, 1):
         if (not isinstance(row, dict) or row.get("id") != i or row.get("task") != task.name
-                or row.get("action") not in ("define", "candidate", "record", "admit", "finish", "audit_decision")
+                or row.get("action") not in ("define", "candidate", "issue", "record", "admit", "finish", "audit_decision")
                 or not row.get("work") or not row.get("revision")
                 or row.get("digest") != digest({k: v for k, v in row.items() if k != "digest"})):
             raise ValueError(f"Проверьте запись {i} в журнале квалификации.")
@@ -236,7 +241,8 @@ def read_log(task):
 class Registry:
     """Журнал одной задачи. Для каждого задания действует последний профиль."""
 
-    def __init__(self, task, identity, ledger, directory, employee_required):
+    def __init__(self, task, identity, ledger, directory, employee_required, service=None):
+        self.service = service
         self.employee_required = employee_required
         self.directory = directory
         self.task = task
@@ -332,18 +338,45 @@ class Registry:
             if missing:
                 raise ValueError("В среде отсутствуют инструменты — " + ", ".join(sorted(missing)))
 
-    def binding(self, actor):
+    def trial_profile(self, actor):
         identity = self.identity(actor["role"], actor["agent"])
         signature = {"employee": actor["employee"], "term": identity["term"]} if actor.get("employee") else {}
         return dict(purpose="trial", work=self.work, revision=self.rev, agent=actor["agent"], **signature,
                     candidate=actor["id"], role=actor["role"], role_version=identity["version"],
                     methods=identity["methods"])
 
+    def issue(self, agent, case):
+        self.trial(agent)
+        if not self.service or agent.casefold() == self.service.casefold():
+            raise ValueError("Нужна отдельная кадровая служба.")
+        case = relative(case)
+        checksum = proof(self.task, case)
+        text((self.task / case).read_text(encoding="utf-8"), "case")
+        return self.event("issue", self.work, revision=self.rev, issuer=self.service, agent=agent,
+                          role=self.candidates[agent]["role"],
+                          case=case, checksum=checksum, binding=self.trial_profile(self.candidates[agent]))
+
+    def issued(self, actor):
+        row = next((e for e in reversed(self.log) if e["action"] == "issue" and e["work"] == self.work
+                    and e["agent"] == actor["agent"]), None)
+        if (not row or row["issuer"] != self.service or row["binding"] != self.trial_profile(actor)
+                or proof(self.task, row["case"]) != row["checksum"]):
+            raise ValueError("Кадровая служба должна выдать актуальное задание через staff issue.")
+        return row
+
+    def binding(self, actor):
+        result = self.trial_profile(actor)
+        if self.service:
+            result["issue"] = self.issued(actor)["digest"]
+        return result
+
     def trial(self, agent):
         if agent not in self.candidates or self.finished:
             raise ValueError("Нужен кандидат для текущей версии открытого задания.")
         role = self.candidates[agent]["role"]
         self.check_runtime(self.candidates[agent])
+        if self.service and not self.identity(role, agent)["member"]:
+            raise ValueError("Сначала назначьте сотрудника и его экспертизы. Рабочий допуск оформите после испытания.")
         if any(key.startswith("required.") for key in self.req.errors):
             raise ValueError("Исправьте обязательные требования перед испытанием.")
         criteria = {}
@@ -366,6 +399,7 @@ class Registry:
     def record(self, args):
         actor = self.candidates[args.agent]
         self.check_runtime(actor)
+        issue = self.issued(actor) if self.service else None
         config = actor.get("runtime")
         run = None
         if config:
@@ -376,6 +410,10 @@ class Registry:
         elif args.run_id:
             raise ValueError("У кандидата не указана среда исполнения.")
         reviewer = text(args.reviewer, "reviewer", IDENT)
+        if issue and reviewer != self.service:
+            raise ValueError("Итог испытания регистрирует кадровая служба команды.")
+        if issue and proof(self.task, args.proof) == issue["checksum"]:
+            raise ValueError("Для оценки нужен протокол с ответом кандидата, а не условие испытания.")
         if reviewer.casefold() == args.agent.casefold():
             raise ValueError("Самооценка не подтверждает квалификацию.")
         skill = args.skill
@@ -391,7 +429,7 @@ class Registry:
                           role_version=identity["version"], skill=skill, level=args.level,
                           conditions=definitions[skill]["conditions"], criteria=definitions[skill]["criteria"],
                           signatures=signatures, method=args.method, methods=methods,
-                          reviewer=reviewer, outcome=args.outcome,
+                          reviewer=reviewer, outcome=args.outcome, issue=issue["digest"] if issue else None,
                           observed=text(args.observed, "observed"), proof=args.proof,
                           checksum=proof(self.task, args.proof))
 
@@ -408,6 +446,10 @@ class Registry:
         if actor["role"] != check["role"] or identity["version"] != check["role_version"]:
             return "роль изменилась"
         try:
+            if check["methods"] != self.methods(identity, name, check["method"]):
+                return "методика изменилась"
+            if self.service and self.issued(actor)["digest"] != check.get("issue"):
+                return "проверьте результат последнего задания кадровой службы"
             if actor.get("runtime"):
                 run = check["run"]
                 file = runtime.receipt_path(self.task, run["id"])
@@ -416,8 +458,6 @@ class Registry:
                 limit = self.req.profile.get("runtime", {}).get("max_trial_ms")
                 if limit and run["elapsed_ms"] > limit:
                     return "превышено время контрольного запуска"
-            if check["methods"] != self.methods(identity, name, check["method"]):
-                return "методика изменилась"
             if check["signatures"][str(minimum)] != digest(self.req.expand(name, minimum)[2]):
                 return "условия, критерии или зависимости изменились"
             if proof(self.task, check["proof"]) != check["checksum"]:
@@ -529,7 +569,7 @@ class Registry:
             result.append(row)
         return result
 
-    def run(self, args):
+    def run(self, args, accepted_review=None):
         if args.action == "define":
             return self.define(args.profile, args.catalog)
         if args.action == "status":
@@ -544,11 +584,13 @@ class Registry:
         if args.action == "candidate":
             return self.candidate(args)
         if args.action == "finish":
+            from .verification import document
             grant = self.authorized()
             self.ledger.require_funding(self.task.name, self.work, grant)
+            check = accepted_review or document(self.task.parents[1], self.task, args, grant["agent"], grant["digest"])
             return self.event("finish", self.work, revision=self.rev, admission=grant["id"],
                               reason=text(args.reason, "reason"), proof=args.proof,
-                              checksum=proof(self.task, args.proof))
+                              checksum=proof(self.task, args.proof), verification=check)
         if args.agent not in self.candidates:
             raise ValueError("Укажите кандидата для текущей версии задания.")
         if args.action == "record":

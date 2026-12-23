@@ -1,12 +1,14 @@
 """Общий бюджет проекта и независимые резервы заданий по ADR-0004."""
 
 from datetime import datetime, timezone
+from fractions import Fraction
 import json
 from pathlib import Path
 import re
 import tomllib
 
 from .qualification import IDENT, digest, text
+from . import verification
 from teams import NAME, checked
 
 
@@ -16,6 +18,8 @@ def commands(parser):
     for action in ("status", "history", "forecast", "set", "request", "decide", "estimate",
                    "reserve", "overhead", "spend", "close"):
         sub = actions.add_parser(action, allow_abbrev=False)
+        if action not in ("status", "history"):
+            verification.options(sub)
         if action in ("set", "request"):
             sub.add_argument("--limit", action="append", default=[], metavar="UNIT=VALUE")
             sub.add_argument("--capacity", action="append", default=[], metavar="UNIT=VALUE")
@@ -90,6 +94,11 @@ def forecast(path):
         total["low"] += rate * low
         total["high"] += rate * high
     plan["totals"] = {u: {k: display(v) for k, v in bounds.items()} for u, bounds in totals.items()}
+    for unit, bounds in plan["totals"].items():
+        for key, reported in bounds.items():
+            expected = sum(Fraction(i["rate"]) * Fraction(i[key]) for i in plan["items"] if i["unit"] == unit)
+            if Fraction(reported) != expected:
+                raise ValueError("Независимый пересчёт сметы не совпал с итогом.")
     return plan
 
 
@@ -163,6 +172,27 @@ class Ledger:
 
     def available(self, unit, exclude=None):
         return self.limits[unit] - self.spent.get(unit, 0) - self.reserved(unit, exclude)
+
+    def verify(self, args, result):
+        forecast_only = args.action == "forecast"
+        row = None if forecast_only else self.events[-1]
+        entry = result if forecast_only else {k: v for k, v in row.items() if k not in ("at", "digest")}
+        parent = self.events if forecast_only else self.events[:-1]
+        figures = {k: entry[k] for k in ("limits", "ceiling", "actual", "excess") if k in entry}
+        if "plan" in entry:
+            figures["totals"] = entry["plan"]["totals"]
+        if args.action == "decide":
+            figures["limits"] = self.events[args.request - 1]["limits"]
+        figures["resources"] = self.status()["resources"]
+        for totals in figures["resources"].values():
+            if Fraction(totals["limit"]) != sum(Fraction(totals[k]) for k in ("spent", "reserved", "available")):
+                raise ValueError("Суммы по бюджету не сходятся.")
+        review = verification.confirm(self.path.parent, args,
+                                      [digest([e["digest"] for e in parent]), entry], figures)
+        if row is not None:
+            row["verification"] = review
+            row["digest"] = digest({k: v for k, v in row.items() if k != "digest"})
+        result["verification"] = review
 
     def status(self):
         resources = {}

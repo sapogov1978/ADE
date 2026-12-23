@@ -57,6 +57,7 @@ class ManagementTests(unittest.TestCase):
         q = ("qualify", self.n)
         self.cli(*q, "define", profile, "--catalog", self.methods / "qualification/competencies.toml")
         self.cli(*q, "candidate", work, who, "--basis", "Испытание")
+        self.case.issue(work, who)
         for skill in skills:
             self.cli(
                 *q,
@@ -67,7 +68,7 @@ class ManagementTests(unittest.TestCase):
                 "2",
                 "pass",
                 "--reviewer",
-                "judge",
+                "jebiga_staffing",
                 "--observed",
                 "Обнаружил потерю допуска",
                 "--proof",
@@ -193,6 +194,48 @@ class ManagementTests(unittest.TestCase):
         self.cli("brief", self.n, "--work", "MANAGE", fail=True)
         self.assertFalse((self.task / "management-history.json").exists())
 
+    def test_consent_and_calculation_are_bound_to_evidence(self):
+        path = self.setup_plan()
+        data = json.loads(path.read_text())
+        original = data["tracks"]["line"]["facts"]
+        original["stable"] = "Заказчик утвердил редакцию, тираж, комплектность, место и срок."
+        self.assertIn("согласования", self.cli("manage", self.n, "assess",
+                      self.file("check.json", data["tracks"]), fail=True))
+        evidence = self.task / "approval.md"
+        evidence.write_text("Согласую описание задачи v1. Макета пока нет.")
+        record = dict(object="макет", version="v1", source=evidence.name, quote="Согласую описание задачи v1.")
+        original["stable"] = record
+        self.cli("manage", self.n, "assess", self.file("check.json", data["tracks"]), fail=True)
+        record["object"] = "описание задачи"
+        request = ("manage", self.n, "propose", path, "--base", "0")
+        for field, bad in (("overhead", "Смета 200 + 40 + 660 = 840."), ("reason", "Проверить резерв.")):
+            self.file(path.name, dict(data, **{field: bad}))
+            message = self.cli(*request, "--for-review", fail=True)
+            self.assertIn("равенстве" if field == "overhead" else "резерва", message)
+        formula = dict(name="cost", formula="200 + 40 + 660", value="840", unit="шт", basis="Ведомость")
+        data["calculations"] = [formula]
+        self.file(path.name, data)
+        self.assertIn("формулой", self.cli(*request, "--for-review", fail=True))
+        formula["value"] = "900"
+        data["assignments"] = [dict(owner="lead", action="Сверить", object="остаток резерва №3",
+                                    source="budget status", due="до запуска", acceptance="Доступно 5 кредитов",
+                                    stop="При дефиците отменить передачу")]
+        incomplete = dict(data["assignments"][0])
+        del incomplete["stop"]
+        self.file(path.name, dict(data, assignments=[incomplete]))
+        self.assertIn("stop", self.cli(*request, "--for-review", fail=True))
+        self.file(path.name, data)
+        self.assertIn("--review", self.cli(*request, fail=True))
+        self.assertEqual(self.manage("status")["version"], 0)
+        self.manage("propose", path)
+        preview = self.cli("manage", self.n, "preview")
+        self.assertIn("200 + 40 + 660 = 900", preview)
+        self.assertIn("остаток резерва №3", preview)
+        self.assertIn("Согласую описание задачи v1.", preview)
+        evidence.write_text("Прошу пересмотреть задачу.")
+        self.cli("manage", self.n, "preview", fail=True)
+        self.manage("decide", "approve", "--statement", "Принимаю", fail=True)
+
     def setup_plan(self):
         self.cli("budget", "set", "--limit", "credit=100", "--decision", "Лимит")
         self.member("lead", PM)
@@ -280,6 +323,7 @@ class ManagementTests(unittest.TestCase):
         )
         work = test_audit.WORK
         self.cli("budget", "overhead", self.n, f"trial.{job['candidate']}", ROOT / "examples/audit/trial.toml")
+        self.case.issue(work, "iris", "Проба")
         run = json.loads(self.cli("run", self.n, "--work", work, "--trial", "iris", stdin="Проба"))
         q = ("qualify", self.n)
         for skill, level in job["required"].items():
@@ -296,7 +340,7 @@ class ManagementTests(unittest.TestCase):
                 "--observed",
                 "Сверил",
                 "--reviewer",
-                "judge",
+                "jebiga_staffing",
                 "--proof",
                 "cost.md",
             )
@@ -343,25 +387,33 @@ class ManagementTests(unittest.TestCase):
         self.step("A", "assign")
         self.step("A", "start")
         result = self.task / "answer.md"
+        result.write_text("200 + 40 + 660 = 840")
+        self.step("A", "submit", "--proof", result.name, "--for-review", fail=True)
+        result.write_text("200 + 660 = 860")
+        self.step("A", "submit", "--proof", result.name, fail=True)
         result.write_text("Первая версия")
         finish = ("qualify", self.n, "finish", "A", "--proof", result.name, "--reason", "Проверено")
         self.cli(*finish, fail=True)
         self.step("A", "submit", "--proof", result.name)
         self.step("A", "accept", "--reviewer", "observer", fail=True)
-        result.write_text("Уточнение")
+        result.write_text("Уточнение. 200 + 660 = 860")
         self.step("A", "accept", "--reviewer", "lead", fail=True)
         self.step("A", "revise", "--reviewer", "lead")
         self.step("A", "start")
-        self.step("A", "submit", "--proof", result.name)
+        draft = json.loads(self.cli("manage", self.n, "step", "A", "submit", "--proof", result.name,
+                                    "--base", str(self.version), "--reason", "Проверка", "--for-review"))
+        self.assertEqual(draft["figures"]["numbers"], ["200", "660", "860"])
+        draft.update(reviewer="checker", decision="confirm", evidence="Сверены обе позиции сметы")
+        self.step("A", "submit", "--proof", result.name, "--review", self.file("check-submit.json", draft))
         self.step("A", "accept", "--reviewer", "lead")
-        self.cli(*finish)
+        self.assertEqual(json.loads(self.cli(*finish))["verification"]["reviewer"], "checker")
         self.assertEqual(self.manage("status")["dependency_ready"], ["B", "C"])
         self.assertEqual(self.manage("portfolio")["busy"], {})
         self.step("B", "assign")
         self.step("B", "start")
         result.write_text("Подмена")
         self.cli("brief", self.n, "--work", "B", fail=True)
-        result.write_text("Уточнение")
+        result.write_text("Уточнение. 200 + 660 = 860")
         sample = {
             "change": "Один контроль",
             "metric": "Время",
@@ -376,6 +428,8 @@ class ManagementTests(unittest.TestCase):
             "conditions": "Одна смена",
         }
         self.assertEqual(self.manage("improve", self.file("sample.json", sample))["recommendation"], "review")
+        sample.update(before=0.3, after=0.1)
+        self.assertEqual(self.manage("improve", self.file("sample.json", sample))["delta"], "-0.2")
         self.manage("suspend", "--reason", "Изменилась цель")
         self.cli("brief", self.n, "--work", "B", fail=True)
         self.manage("propose", path)

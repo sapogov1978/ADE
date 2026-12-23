@@ -1,6 +1,8 @@
 # Как собрать документы проекта
 
-В модуле `management` 0.10.0 при сборке команды укажите `--part planning`, кадровую службу и нужные форматы через `--publication ИМЯ`. Для каждого формата повторите параметр. Менеджер ведёт один план. Специалисты готовят главы. Заказчик видит документы на своём языке. Служебные файлы остаются в каталоге задачи.
+Перед записью структуры, каждой редакции главы и сборкой плана получите [независимый пересчёт](verification.md). Вместо `--review ФАЙЛ` сначала укажите `--for-review`. Повторите ту же команду с протоколом проверяющего.
+
+В модуле `management` 0.11.0 при сборке команды укажите `--part planning`, кадровую службу и нужные форматы через `--publication ИМЯ`. Для каждого формата повторите параметр. Менеджер ведёт один план. Специалисты готовят главы. Заказчик видит документы на своём языке. Служебные файлы остаются в каталоге задачи.
 
 ## Порядок работы
 
@@ -34,7 +36,7 @@
 ```sh
 j=.agents/skills/jebiga/scripts/jebiga.py
 t=JEBIGA-001
-python3 "$j" plan "$t" outline outline.json --base 0
+python3 "$j" plan "$t" outline outline.json --base 0 --prepared-by writer --review outline-review.json
 python3 "$j" plan "$t" status
 ```
 
@@ -77,7 +79,7 @@ python3 "$j" plan "$t" status
 ## Как согласовать главу
 
 ```sh
-python3 "$j" plan "$t" submit research research.json --base 0
+python3 "$j" plan "$t" submit research research.json --base 0 --review research-1.json
 python3 "$j" plan "$t" preview research --format pdf
 ```
 
@@ -85,7 +87,7 @@ python3 "$j" plan "$t" preview research --format pdf
 
 ```sh
 python3 "$j" plan "$t" review research 1 revise --statement "Покажите исходные наблюдения"
-python3 "$j" plan "$t" submit research research.json --base 1
+python3 "$j" plan "$t" submit research research.json --base 1 --review research-2.json
 python3 "$j" plan "$t" preview research --format pdf
 ```
 
@@ -104,7 +106,7 @@ python3 "$j" plan "$t" history
 Когда все главы согласованы, соберите редакцию. Для PDF установите Chrome или Chromium. Для просмотра без браузера в командной строке выберите `--format html`. Файлы сохраняются в `.jebiga/tasks/JEBIGA-001/publications/`. Перед показом проверьте подписи, единицы и переносы страниц.
 
 ```sh
-python3 "$j" plan "$t" build
+python3 "$j" plan "$t" build --prepared-by writer --review totals-review.json
 python3 "$j" plan "$t" formats
 python3 "$j" plan "$t" publish business_plan --format pdf
 python3 "$j" plan "$t" publish presentation --format pdf

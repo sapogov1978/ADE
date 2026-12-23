@@ -9,7 +9,7 @@ import tomllib
 
 import teams
 from teams import field, ROLE
-from . import audit, budget, compose, employees, governance, plan, qualification, staffing
+from . import audit, budget, compose, employees, governance, plan, qualification, staffing, verification
 from .staffing import MODES, PERMISSIONS
 
 
@@ -21,8 +21,8 @@ API = 1
 
 def connect(core):
     global api
-    if core.version_key(core.CORE_VERSION) < (0, 17, 0):
-        raise ValueError("Для management 0.10.0 установите JEBIGA Core 0.17.0 или новее.")
+    if core.version_key(core.CORE_VERSION) < (0, 18, 0):
+        raise ValueError("Для management 0.11.0 установите JEBIGA Core 0.18.0 или новее.")
     api = core
 
 
@@ -40,6 +40,34 @@ def commands(parser, brief):
 
 
 def run(repo, args):
+    try:
+        return dispatch(repo, args)
+    except verification.Preview as request:
+        print(json.dumps(request.args[0], ensure_ascii=False, indent=2))
+
+
+def result_options(parser):
+    parser.set_defaults(action="result")
+    verification.options(parser)
+
+
+def review_result(task, content, args):
+    qualification.text(content, "result")
+    if api.check_path(task / "result.md").exists():
+        raise ValueError("Задача уже завершена.")
+    verification.directive(content)
+    if not (verification.quantitative(content) or args.review or args.for_review):
+        return True
+    try:
+        check = verification.confirm(api.STATE, args, content, verification.numbers(content))
+    except verification.Preview as request:
+        print(json.dumps(request.args[0], ensure_ascii=False, indent=2))
+        return False
+    api.write_atomic(teams.checked(task / "result-review.json"), plan.encode(check))
+    return True
+
+
+def dispatch(repo, args):
     if args.command == "compose":
         api.STATE.mkdir(exist_ok=True)
         with api.assignment_lock(api.STATE, "project.lock"):
@@ -254,7 +282,8 @@ def registry(repo, task, rev, ledger=None):
         return dict(member=member, version=qualification.digest(raw), methods=methods, term=term)
 
     return qualification.Registry(task, identity, ledger or budget.Ledger(api.STATE), directory,
-                                  bool(roster and roster.rules.get("employee_required")))
+                                  bool(roster and roster.rules.get("employee_required")),
+                                  roster.rules["service"] if roster else None)
 
 
 def manage_budget(repo, args):
@@ -274,16 +303,26 @@ def manage_budget(repo, args):
                 result = ledger.run(args, state)
         else:
             result = ledger.run(args)
+        if args.action not in ("history", "status"):
+            ledger.verify(args, result)
         if len(ledger.events) != count:
             api.write_atomic(ledger.path, json.dumps(ledger.events, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
-def trial(repo, task, rev, state, agent):
+def trial(repo, task, rev, state, agent, context=None):
     role, criteria = state.trial(agent)
+    if state.service:
+        issued = state.issued(state.candidates[agent])
+        case = teams.read_file(task, issued["case"]).strip()
+        if context is not None and case != context:
+            raise ValueError("Передайте без изменений задание, которое выдала кадровая служба.")
     if "audit" in state.profiles[state.work] and not state.ledger.limits:
         raise ValueError("Для испытания аудитора нужны лимит и резерв.")
     state.ledger.require_overhead(task.name, f"trial.{state.candidates[agent]['id']}")
+    if state.service:
+        print(f"Задание кадровой службы {state.service} · № {issued['id']}")
+        print(case)
     print("Только для контрольного задания. Рабочего допуска нет.")
     print(json.dumps(criteria, ensure_ascii=False, indent=2))
     if state.identity(role, agent)["member"]:
@@ -300,11 +339,12 @@ def qualify(repo, task, rev, args):
     if args.action == "trial":
         state.select(args.work)
         return trial(repo, task, rev, state, args.agent)
+    accepted_review = None
     if args.action == "finish":
         team = teams.snapshot(task)
-        governance.gate(state, team, require_handoff(task, team), args.work, args)
+        accepted_review = governance.gate(state, team, require_handoff(task, team), args.work, args)
     count = len(state.log)
-    result = state.run(args)
+    result = state.run(args, accepted_review)
     team = teams.snapshot(task)
     rule = team.config.get("audit") if team else None
     if rule:
@@ -351,8 +391,10 @@ def prepare_run(repo, task, rev, args, config):
         actor = state.candidates.get(args.trial)
         if not actor or actor["role"] != args.role or actor.get("runtime") != config:
             raise ValueError("Проверьте кандидата, роль и среду контрольного запуска.")
-        trial(repo, task, rev, state, args.trial)
+        trial(repo, task, rev, state, args.trial, args.input_context)
         return state.binding(actor)
+    if args.work:
+        verification.directive(args.input_context)
     if not args.work and requires_work(task, teams.snapshot(task)):
         raise ValueError("Для запуска нужен допуск. Укажите --work.")
     binding = before_brief(repo, task, rev, args, config)
@@ -396,7 +438,12 @@ def before_brief(repo, task, rev, args, config=None):
             args.recipient = "@" + args.subject
         reservation = state.ledger.require_funding(task.name, work, grant)
         if reservation:
-            print(f"Резерв #{reservation}")
+            row = state.ledger.active[reservation]
+            print(f"Резерв #{reservation} · budget status · задание {work}")
+            for unit, ceiling in row["ceiling"].items():
+                free = budget.display(budget.amount(ceiling) - row["used"].get(unit, 0))
+                print(f"{unit} · зарезервировано {ceiling} · остаток резерва {free}")
+            print("При нехватке остатка остановите работу и передайте менеджеру расчёт дефицита.")
         print(f"Задание {work} · версия {state.rev} · исполнитель {grant['agent']}")
         print(state.req.profile["result"])
         print("Решение — " + state.req.profile["decision"])
@@ -478,6 +525,8 @@ def manage_staff(repo, task, rev, args):
     team = teams.snapshot(task)
     if not team or "staffing" not in team.config:
         raise ValueError("В этой задаче нет кадровой службы.")
+    if args.action in ("issue", "trial", "check") and args.issuer != team.config["staffing"]["service"]:
+        raise ValueError("Выдавать и проверять контрольные задания может только кадровая служба команды.")
     if args.action in ("service", "status"):
         if args.action == "service":
             name = team.config["staffing"]["service"]
@@ -488,6 +537,14 @@ def manage_staff(repo, task, rev, args):
     with api.assignment_lock(task):
         if api.check_path(task / "result.md").exists():
             raise ValueError("Задача уже завершена.")
+        if args.action == "issue":
+            require_handoff(task, team, args.work)
+            state = registry(repo, task, rev)
+            state.select(args.work)
+            issued = state.issue(args.agent, args.case)
+            api.write_atomic(task / "qualifications.json", json.dumps(state.log, ensure_ascii=False, indent=2) + "\n")
+            print(json.dumps(issued, ensure_ascii=False, indent=2))
+            return
         roster = staffing.Roster(task, team)
         directory = employees.Directory(api.STATE)
         roles, topics = api.current_catalog(repo, rev, task)

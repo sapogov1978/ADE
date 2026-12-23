@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from management_fixture import reviewed
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +39,8 @@ class TestBudget(unittest.TestCase):
         return result.stderr if fail else result.stdout
 
     def b(self, *args, fail=False):
-        out = self.command("budget", *args, fail=fail)
+        command = ("budget", *args)
+        out = self.command(*(command if fail else reviewed(self.project, self.cli, command, self.env)), fail=fail)
         return out if fail else json.loads(out)
 
     def q(self, *args, task=TASK, fail=False):
@@ -62,6 +64,42 @@ class TestBudget(unittest.TestCase):
 
     def limits(self, value="100", capacity="1"):
         self.b("set", "--limit", "rusk=" + value, "--capacity", "slot=" + capacity, "--decision", "Согласовано")
+
+    def test_independent_review_is_bound_to_numbers_input_and_ledger(self):
+        raw = ("budget", "set", "--limit", "credit=900", "--decision", "Лимит на тираж")
+        self.assertIn("--review", self.command(*raw, fail=True))
+        args = reviewed(self.project, self.cli, raw, self.env)
+        path = args[-1]
+        check = json.loads(path.read_text())
+        self.assertEqual(check["figures"]["limits"], {"credit": "900"})
+        self.command("employee", "register", "reader", "jebiga_checker", "--manual", "--basis", "Читатель")
+        for invalid in (dict(check, reviewer="writer"), dict(check, decision="reject"),
+                        dict(check, reviewer="reader"), dict(check, evidence=" "),
+                        dict(check, figures={"limits": {"credit": "840"}}), dict(check, reviewer="missing")):
+            path.write_text(json.dumps(invalid))
+            self.command(*args, fail=True)
+        path.write_text(json.dumps(check))
+        self.command(*[a if a != "credit=900" else "credit=940" for a in args], fail=True)
+        self.assertEqual(self.b("history"), [])
+        self.command("new")
+        result = ("result", "JEBIGA-002", "--prepared-by", "writer")
+        self.assertIn("равенстве", self.command(*result, stdin="200 + 40 + 660 = 840", fail=True))
+        self.command(*result, stdin="200 + 40 + 660 = 900", fail=True)
+        for bad in ("1/0 = 3", "2 х 5 = 12", "2 × 3 = 6. 2 + 3 = 6.", "0,1 + 0,2 = 0,31"):
+            self.command(*result, "--for-review", stdin=bad, fail=True)
+        exact = "Итого 0,1 + 0,2 = 0,3."
+        receipt = json.loads(self.command(*result, "--for-review", stdin=exact))
+        self.assertEqual(receipt["figures"], ["0,1", "0,2", "0,3"])
+        receipt.update(decision="confirm", reviewer="checker", evidence="Десятые доли сверены с заявками")
+        proof = self.project / "receipt.json"
+        proof.write_text(json.dumps(receipt))
+        self.command(*result, "--review", proof, stdin=exact + " Новое условие.", fail=True)
+        self.command(*result, "--review", proof, stdin=exact)
+        self.assertTrue((self.state / "tasks/JEBIGA-002/result-review.json").is_file())
+        saved = json.loads(self.command(*args))
+        self.assertEqual(saved["verification"]["reviewer"], "checker")
+        self.command(*args, fail=True)
+        self.assertEqual(len(self.b("history")), 1)
 
     def admit(self, name, task=TASK, fail=False):
         return self.q("admit", "F1", name, "--reason", "Выбран по протоколу", task=task, fail=fail)
@@ -126,9 +164,11 @@ class TestBudget(unittest.TestCase):
         for task in (TASK, "JEBIGA-002"):
             self.candidate("pilot", task=task)
             self.admit("pilot", task=task)
-        processes = [subprocess.Popen([sys.executable, self.cli, "budget", "reserve", task, "F1"],
+        commands = [reviewed(self.project, self.cli, ("budget", "reserve", task, "F1"), self.env)
+                    for task in (TASK, "JEBIGA-002")]
+        processes = [subprocess.Popen([sys.executable, self.cli, *command],
                                       cwd=self.project, env=self.env, stdout=subprocess.PIPE,
-                                      stderr=subprocess.PIPE, text=True) for task in (TASK, "JEBIGA-002")]
+                      stderr=subprocess.PIPE, text=True) for command in commands]
         for proc in processes:
             self.assertNotIn("Traceback", proc.communicate(timeout=20)[1])
         self.assertEqual(sum(p.returncode == 0 for p in processes), 1)

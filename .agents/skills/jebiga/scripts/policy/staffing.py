@@ -22,6 +22,11 @@ def commands(parser):
     actions = staff.add_subparsers(dest="action", required=True)
     actions.add_parser("status", help="Показать состав, назначения и решения")
     actions.add_parser("service", help="Получить инструкции кадровой службы")
+    issue = actions.add_parser("issue", allow_abbrev=False, help="Выдать контрольное задание сотруднику")
+    issue.add_argument("work")
+    issue.add_argument("agent")
+    issue.add_argument("--issuer", required=True, help="Кадровая служба команды")
+    issue.add_argument("--case", required=True, help="Файл задания внутри каталога задачи")
     review = actions.add_parser("review", help="Подготовить заявки на проверку изменившихся методик")
     review.add_argument("--stage", required=True)
     policy = actions.add_parser("policy", help="Записать решение пользователя о режиме для этой задачи")
@@ -39,6 +44,8 @@ def commands(parser):
     for name in ("approve", "reject", "trial", "check"):
         command = actions.add_parser(name)
         command.add_argument("number", type=int)
+        if name in ("trial", "check"):
+            command.add_argument("--issuer", required=True)
         if name in ("approve", "reject"):
             command.add_argument("--decision", required=True)
         if name == "check":
@@ -316,7 +323,9 @@ class Roster:
             item.update(status=self.next_status(item), decision=required(args.decision), approved=now())
         elif args.action == "trial" and status == "testing":
             item["trial"] = now()
-        elif args.action == "check" and status == "testing" and item.get("trial"):
+            item["issuer"] = args.issuer
+        elif (args.action == "check" and status == "testing" and item.get("trial")
+              and item.get("issuer") == args.issuer):
             item.update(status="applied" if args.result == "pass" else "failed",
                         evidence=required(args.evidence), checked=now())
         else:

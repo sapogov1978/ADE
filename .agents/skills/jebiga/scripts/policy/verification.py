@@ -1,0 +1,210 @@
+"""Расчёты и протокол независимой проверки конкретной редакции."""
+
+import ast
+from fractions import Fraction
+import json
+from pathlib import Path
+import re
+
+import teams
+from .employees import Directory
+from .qualification import IDENT, digest, proof, text
+
+
+class Preview(Exception):
+    """Команда завершилась до записи. Блокировки освобождает вызывающий код."""
+
+
+def options(parser):
+    parser.add_argument("--prepared-by", help="Автор расчёта, если его не определяет допуск")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--for-review", action="store_true", help="Показать редакцию для проверки без записи")
+    mode.add_argument("--review", type=Path, help="Протокол независимого пересчёта JSON")
+
+
+def calculation(source):
+    # Только десятичные литералы. Не исполняем код и не используем двоичные float.
+    source = text(source, "formula").translate(str.maketrans("×÷−,", "*/-."))
+    if len(source) > 256 or not re.fullmatch(r"[0-9.+*/() \t-]+", source):
+        raise ValueError("Допустимы числа, скобки и операции +, -, *, /.")
+    def number(node):
+        if isinstance(node, ast.Constant):
+            literal = ast.get_source_segment(source, node)
+            if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", literal):
+                return Fraction(literal)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+            value = number(node.operand)
+            return -value if isinstance(node.op, ast.USub) else value
+        if isinstance(node, ast.BinOp):
+            left, right = number(node.left), number(node.right)
+            if isinstance(node.op, ast.Add):
+                return left + right
+            if isinstance(node.op, ast.Sub):
+                return left - right
+            if isinstance(node.op, ast.Mult):
+                return left * right
+            if isinstance(node.op, ast.Div) and right:
+                return left / right
+        raise ValueError("Недопустимая операция или деление на ноль.")
+    try:
+        return number(ast.parse(source, mode="eval").body)
+    except (SyntaxError, RecursionError) as error:
+        raise ValueError("Проверьте запись формулы.") from error
+
+
+def calculations(rows):
+    if not isinstance(rows, list):
+        raise ValueError("Для calculations нужен список расчётов.")
+    results = {}
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"name", "formula", "value", "unit", "basis"}:
+            raise ValueError("Укажите name, formula, value, unit и basis для каждого расчёта.")
+        name = text(row["name"], "name", IDENT)
+        unit = text(row["unit"], "unit")
+        text(row["basis"], "basis")
+        value = text(row["value"], "value")
+        if name in results or not re.fullmatch(r"-?[0-9]{1,64}(?:\.[0-9]{1,30})?", value):
+            raise ValueError("Укажите уникальное имя и точное десятичное значение строкой.")
+        if calculation(row["formula"]) != Fraction(value):
+            raise ValueError("Результат не совпадает с формулой — " + name)
+        results[name] = dict(value=value, unit=unit)
+    return results
+
+
+def quantitative(content):
+    return bool(re.search(
+        r"[\d=%€$£₽×÷±]|\b(?:расход|доход|лимит|смет|бюджет|стоимост|плат[её]ж|финанс|тариф|цен[ауые]|"
+        r"прибыл|убыт|сумм|расч[её]т|формул|budget|price|cost|revenue|payment|income|expense|profit|formula)",
+        content, re.I))
+
+
+def numbers(content):
+    return re.findall(r"[-−]?[0-9]+(?:[.,][0-9]+)?%?", content)
+
+
+def equations(value):
+    """Не пропускаем ошибочное или неоднозначное равенство через текстовые поля."""
+    if isinstance(value, dict):
+        for item in value.values():
+            equations(item)
+    elif isinstance(value, list):
+        for item in value:
+            equations(item)
+    elif isinstance(value, str):
+        for line in value.splitlines():
+            if "=" not in line:
+                continue
+            line = re.sub(r"https?://\S+", "", line)
+            line = re.sub(r"(?<=\d)\s*[xх]\s*(?=\d)", "*", line, flags=re.I)
+            for match in re.finditer(r"(?<![<>=!])=(?!=)", line):
+                left, right = line[:match.start()], line[match.end():]
+                if not re.search(r"\d", left) or not re.search(r"\d", right):
+                    continue
+                lhs = re.search(r"[\d.,()+*/×÷− \t-]+$", left)
+                rhs = re.match(r"[\d.,()+*/×÷− \t-]+", right)
+                if not lhs or not rhs or not lhs[0].strip() or not rhs[0].strip():
+                    raise ValueError("Вынесите равенство в отдельный расчёт с единицей и основанием.")
+                a, b = lhs[0].strip().lstrip("., "), rhs[0].strip().rstrip(".,")
+                if calculation(a) != calculation(b):
+                    raise ValueError("Ошибка в равенстве — " + a + " = " + b)
+
+
+def confirm(root, args, data, figures, author=None, exclude=()):
+    """Сначала проверяем входные данные. Протокол записывает владелец журнала."""
+    equations(data)
+    if not args.for_review and not args.review:
+        raise ValueError("Нужен независимый пересчёт. Получите редакцию через --for-review и приложите --review.")
+    if author and args.prepared_by and author != args.prepared_by:
+        raise ValueError("Автор расходится с назначением.")
+    directory = Directory(root)
+    writer = directory.check(text(author or args.prepared_by, "prepared-by", IDENT))
+    scope = [args.command, getattr(args, "task", None), args.action]
+    revision = digest([str(root.resolve()), scope, writer["digest"], data, figures])
+    request = dict(scope=scope, author=writer["agent"], revision=revision, figures=figures)
+    if args.for_review:
+        raise Preview(request)
+    review = json.loads(teams.checked(args.review).read_text(encoding="utf-8"))
+    if (not isinstance(review, dict) or set(review) != set(request) | {"reviewer", "evidence", "decision"}
+            or review["decision"] != "confirm" or any(digest(review[k]) != digest(v) for k, v in request.items())):
+        raise ValueError("Сверьте редакцию, автора и результаты независимого пересчёта.")
+    reviewer = text(review["reviewer"], "reviewer", IDENT)
+    if reviewer.casefold() in {x.casefold() for x in (writer["agent"], *exclude)}:
+        raise ValueError("Нужен другой сотрудник. Автор не может проверить собственный расчёт.")
+    checker = directory.check(reviewer)
+    if "calculation_review" not in checker["access"]:
+        raise ValueError("Проверяющему нужны полномочия calculation_review.")
+    text(review["evidence"], "evidence")
+    equations(review["evidence"])
+    return dict(review, author_profile=writer["digest"], reviewer_profile=checker["digest"])
+
+
+def document(root, task, args, author, binding):
+    """Проверяем выданный результат до передачи руководителю или отдельной приёмки."""
+    checksum = proof(task, args.proof)
+    try:
+        content = teams.read_file(task, args.proof)
+    except UnicodeDecodeError:
+        # Для двоичного результата независимый просмотр обязателен.
+        content = None
+    if content is not None:
+        directive(content)
+        if not (quantitative(content) or args.for_review or args.review):
+            return None
+    return confirm(root, args, [args.work, binding, args.proof, checksum, content],
+                   {"numbers": numbers(content) if content is not None else None}, author)
+
+
+def directive(value):
+    if isinstance(value, str) and re.search(
+        r"\b(?:провер(?:ить|ь|ьте|им|ю|яет|ка)|свер(?:ить|ь|ьте|им|ю|ка)|check|verify)\s+"
+        r"(?:the\s+)?(?:резерв[а]?|reserve)\b(?=\s*(?:$|[.,;!?»”]|и\s|and\s))", value, re.I
+    ):
+        raise ValueError("Уточните вид резерва, источник, требуемую величину и действие при дефиците.")
+
+
+def instructions(rows):
+    if not isinstance(rows, list):
+        raise ValueError("Для assignments нужен список поручений.")
+    keys = {"owner", "action", "object", "source", "due", "acceptance", "stop"}
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != keys:
+            raise ValueError("Укажите owner, action, object, source, due, acceptance и stop.")
+        for key in keys:
+            if text(row[key], key).casefold() in {"?", "-", "tbd", "уточнить", "позже"}:
+                raise ValueError("Уточните поручение — " + key)
+        directive(row["action"] + " " + row["object"])
+
+
+CLAIM = re.compile(
+    r"\b(?:заказчик\s+(?:уже\s+)?(?:утвердил|согласовал|одобрил|разрешил|принял)\w*"
+    r"|(?:утвержден\w*|согласован\w*|одобрен\w*)\s+(?:с\s+)?заказчиком"
+    r"|заказчиком\s+(?:утвержден|согласован|одобрен)\w*"
+    r"|(?:customer|client)\s+(?:has\s+)?approved|approved\s+by\s+the\s+(?:customer|client))\b", re.I
+)
+
+
+def facts(task, tracks):
+    """Статус согласования берём из дословного решения об объекте и версии."""
+    files = {}
+    if not isinstance(tracks, dict):
+        raise ValueError("Проверьте направления работы.")
+    for row in tracks.values():
+        if not isinstance(row, dict) or not isinstance(row.get("facts"), dict):
+            raise ValueError("Проверьте сведения по направлению.")
+        directive(row.get("reason"))
+        for key, item in row["facts"].items():
+            if isinstance(item, str):
+                directive(item)
+                if CLAIM.search(item.replace("ё", "е")):
+                    raise ValueError("Для согласования нужны объект, редакция, источник и точные слова заказчика.")
+                continue
+            if not isinstance(item, dict) or set(item) != {"object", "version", "source", "quote"}:
+                raise ValueError("Для решения нужны object, version, source и quote.")
+            obj, version, source, quote = (text(item[k], k) for k in ("object", "version", "source", "quote"))
+            files[source] = proof(task, source)
+            if (quote not in teams.read_file(task, source)
+                    or not re.search(r"(?<!\w)" + re.escape(obj) + r"(?!\w)", quote, re.I)
+                    or not re.search(r"(?<!\w)" + re.escape(version) + r"(?!\w)", quote)):
+                raise ValueError("Цитата должна содержать предмет решения и точную редакцию из источника.")
+            row["facts"][key] = f"«{quote}» ({source})"
+    return files

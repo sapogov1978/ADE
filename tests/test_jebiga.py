@@ -52,6 +52,8 @@ class TestJEBIGA(unittest.TestCase):
         return self.call(sys.executable, self.repo / "install.py", self.project, **kwargs)
 
     def jebiga(self, *args, **kwargs):
+        if args[:1] == ("staff",) and args[2] in ("trial", "check"):
+            args = (*args, "--issuer", "jebiga_staffing")
         return self.call(sys.executable, self.runner, *args, **kwargs)
 
     def test_install_preserves_project_git_settings_and_hooks(self):
@@ -221,6 +223,9 @@ class TestJEBIGA(unittest.TestCase):
                  "--stage", "Интервью", "--reason", "Доступен", "--goal", "Требования")
         self.jebiga("staff", "JEBIGA-001", "approve", "1", "--decision", "Согласовано")
         self.jebiga(*q, "candidate", "DISCOVERY", "ba1", "--basis", "Ведёт интервью")
+        (self.first / "case.md").write_text("Проведите интервью.")
+        self.jebiga("staff", "JEBIGA-001", "issue", "DISCOVERY", "ba1",
+                    "--issuer", "jebiga_staffing", "--case", "case.md")
         trial = self.jebiga(*q, "trial", "DISCOVERY", "ba1")
         self.assertIn("два разных ответа", trial)
         self.assertIn("requirements_interview", trial)
@@ -228,7 +233,7 @@ class TestJEBIGA(unittest.TestCase):
         grant = (*q, "admit", "DISCOVERY", "ba1", "--reason", "Проверены два варианта")
         self.jebiga(*grant, fail=True)
         (self.first / "trial.md").write_text("Выделена очередь. Вопрос о цели. Разобраны два ответа.")
-        self.jebiga(*q, "record", "DISCOVERY", "ba1", "discovery", "2", "pass", "--reviewer", "lead",
+        self.jebiga(*q, "record", "DISCOVERY", "ba1", "discovery", "2", "pass", "--reviewer", "jebiga_staffing",
                  "--proof", "trial.md", "--observed", "Два действия", "--method", "requirements_interview")
         self.jebiga(*grant)
         self.assertIn("ba1", self.jebiga(*brief, "--work", "DISCOVERY"))

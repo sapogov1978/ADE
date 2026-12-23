@@ -118,6 +118,7 @@ class TestAudit(unittest.TestCase):
         estimate = examples / "review.toml"
         self.cli(*b, "set", "--limit", "credit=20", "--decision", "Лимит")
         trial = ("run", task, "--work", WORK, "--trial", "iris")
+        self.case.issue(WORK, "iris", (examples / "trial.txt").read_text())
         self.cli(*trial, stdin="Проба", fail=True)
         h = json.loads(self.cli(*b, "overhead", task, f"trial.{job['candidate']}", examples / "trial.toml"))
         row = json.loads(self.cli(*trial, stdin=(examples / "trial.txt").read_text()))
@@ -137,7 +138,7 @@ class TestAudit(unittest.TestCase):
                 "--observed",
                 "Нашёл ошибку",
                 "--reviewer",
-                "reviewer",
+                "jebiga_staffing",
                 "--proof",
                 "proof.md",
             )

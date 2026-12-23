@@ -5,6 +5,7 @@ import re
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
+from fractions import Fraction
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -12,7 +13,7 @@ from workspace import analyse
 
 import teams
 
-from . import budget, publications
+from . import budget, publications, verification
 from .qualification import IDENT, digest, levels, proof, text
 
 JOURNAL = "plan-history.json"
@@ -22,10 +23,12 @@ def commands(parser):
     cmd = parser.add_parser("plan", help="Согласовать главы, собрать документ и подготовить задания")
     cmd.add_argument("task")
     actions = cmd.add_subparsers(dest="action", required=True)
-    for name in ("status", "history", "formats", "build", "handoff"):
+    for name in ("status", "history", "formats", "handoff"):
         actions.add_parser(name)
+    verification.options(actions.add_parser("build"))
     for name in ("outline", "submit"):
         sub = actions.add_parser(name)
+        verification.options(sub)
         if name == "submit":
             sub.add_argument("chapter")
         sub.add_argument("file", type=Path)
@@ -159,6 +162,7 @@ def chapter(task, data, limits):
         text(job["id"], "id", IDENT)
         for key in ("result", "inputs", "acceptance", "stop"):
             text(job[key], key)
+            verification.directive(job[key])
         ids(job["depends"])
         if not levels(job["required"]) or resources(job["cost"]).keys() != limits.keys():
             raise ValueError("Укажите компетенции и стоимость во всех единицах сметы.")
@@ -223,7 +227,7 @@ def assemble(task, log, handoff):
     parts, jobs, cash = [], [], []
     for key in nodes:
         row = log["chapters"][key][-1]
-        parts.append(row)
+        parts.append({k: v for k, v in row.items() if k != "verification"})
         if cash and row["content"].get("cashflow"):
             raise ValueError("Объедините периоды денежного потока в одной главе.")
         cash.extend(row["content"].get("cashflow", []))
@@ -243,7 +247,7 @@ def assemble(task, log, handoff):
     return dict(
         schema=1,
         task=task.name,
-        outline=spec,
+        outline={k: v for k, v in spec.items() if k != "verification"},
         chapters=parts,
         tasks=jobs,
         totals={k: budget.display(v) for k, v in totals.items()},
@@ -290,6 +294,7 @@ def run(api, state, team, args, handoff, gate):
             raise ValueError("Сверьте номер структуры через plan status.")
         data = json.loads(teams.checked(args.file).read_text(encoding="utf-8"))
         outline(data, rule)
+        audit = verification.confirm(api.STATE, args, [task.name, args.base, handoff, data], data["limits"])
         if not log["outlines"] and teams.checked(task / rule["plan"]).exists():
             raise ValueError("Сохраните существующий документ отдельно до начала сборки.")
         log["outlines"].append(
@@ -299,6 +304,7 @@ def run(api, state, team, args, handoff, gate):
                 handoff=handoff,
                 language=api.project_language(),
                 version=args.base + 1,
+                verification=audit,
             )
         )
     if not log["outlines"]:
@@ -333,6 +339,11 @@ def run(api, state, team, args, handoff, gate):
             state.ledger.require_funding(task.name, part["work"], grant)
             data = json.loads(teams.checked(args.file).read_text(encoding="utf-8"))
             files = chapter(task, data, spec["limits"])
+            figures = dict(costs={j["id"]: j["cost"] for j in data.get("tasks", [])},
+                           cashflow=data.get("cashflow", []), chart=data.get("chart"),
+                           public_chart=data.get("public", {}).get("chart"))
+            audit = verification.confirm(api.STATE, args, [spec, key, args.base, nodes, data, files],
+                                         figures, grant["agent"])
             if rule["plan"] in files:
                 raise ValueError("План не может быть основанием собственной главы.")
             versions.append(
@@ -344,6 +355,7 @@ def run(api, state, team, args, handoff, gate):
                     handoff=handoff,
                     dependencies={k: nodes[k]["version"] for k in part["depends"]},
                     author=grant["agent"],
+                    verification=audit,
                     role=grant["role"],
                     admission=grant["id"],
                     date=now(),
@@ -377,8 +389,23 @@ def run(api, state, team, args, handoff, gate):
         }:
             raise ValueError("Идентификатор задания уже занят командой.")
         editions = log["editions"]
+        balances = {}
+        for unit, total in data["totals"].items():
+            if Fraction(total) != sum(Fraction(job["cost"][unit]) for job in data["tasks"]):
+                raise ValueError("Итог сметы расходится со стоимостью заданий.")
+        if data["cashflow"]:
+            initial = next(iter(data["totals"].values()))
+            balance, expected = -budget.amount(initial), -Fraction(initial)
+            for line in data["cashflow"]:
+                balance += budget.amount(line["income"]) - budget.amount(line["expense"])
+                expected += Fraction(line["income"]) - Fraction(line["expense"])
+                balances[line["period"]] = budget.display(balance)
+                if Fraction(balances[line["period"]]) != expected:
+                    raise ValueError("Остаток расходится с денежным потоком.")
+        audit = verification.confirm(api.STATE, args, data, dict(totals=data["totals"], balances=balances),
+                                     exclude=[c["author"] for c in data["chapters"]])
         if not editions or editions[-1]["digest"] != digest(data):
-            editions.append(dict(digest=digest(data), date=now()))
+            editions.append(dict(digest=digest(data), date=now(), verification=audit))
         number = len(editions)
         body = encode(dict(data, edition=number))
         folder = teams.checked(task / "editions")

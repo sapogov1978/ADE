@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from zipfile import ZipFile
+from management_fixture import reviewed
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,7 +90,8 @@ class TestWorkspace(unittest.TestCase):
         self.run_cli("--core", "--module", "management", ".", script=ROOT / "install.py")
         self.assertFalse(self.data("budget", "status")["enabled"])
         self.assertEqual(self.data("memory", "project", "get", "purpose")["version"], 1)
-        self.run_cli("budget", "set", "--limit", "slot=3", "--decision", "Решение владельца")
+        command = ("budget", "set", "--limit", "slot=3", "--decision", "Решение владельца")
+        self.run_cli(*reviewed(self.project, self.cli, command, self.env))
         self.run_cli("result", TASK, stdin="Без допуска", fail=True)
         folder = self.skill / "scripts/policy"
         folder.rename(self.project / "absent")
@@ -139,7 +141,8 @@ def context(repo, task, rev, team): print('Проверка рукописи')
         self.run_cli("new")
         marker = self.state / "required-policy"
         self.assertEqual(marker.read_text().strip(), "management")
-        self.run_cli("budget", "set", "--limit", "slot=3", "--decision", "Решение")
+        command = ("budget", "set", "--limit", "slot=3", "--decision", "Решение")
+        self.run_cli(*reviewed(self.project, self.cli, command, self.env))
         self.skill.rename(self.project / "previous-skill")
         marker.unlink()
         self.assertIn("management", self.run_cli("--core", ".", script=ROOT / "install.py", fail=True))

@@ -67,6 +67,9 @@ class TestRuntime(unittest.TestCase):
         return result.stderr if fail else result.stdout
 
     def data(self, *args, **opts):
+        from management_fixture import reviewed
+        if not opts.get("fail"):
+            args = reviewed(self.project, self.cli, args, self.env)
         return json.loads(self.command(*args, **opts))
 
     def add(self, name="reader", model="v1", *extra, fail=False, adapter=None):

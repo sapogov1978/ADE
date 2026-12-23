@@ -4,7 +4,7 @@
 
 ## Когда нужна проверка
 
-В модуле management 0.10.0 выберите компонент `audit` и укажите кадровую службу при сборке команды. Если вы подключили интервью, сначала согласуйте описание проблемы. Для обычного интервью аудитор не нужен. Заказчик может запросить проверку в любой момент после согласования.
+В модуле management 0.11.0 выберите компонент `audit` и укажите кадровую службу при сборке команды. Если вы подключили интервью, сначала согласуйте описание проблемы. Для обычного интервью аудитор не нужен. Заказчик может запросить проверку в любой момент после согласования.
 
 | Вид | Что передать |
 |---|---|
@@ -40,26 +40,27 @@ python3 "$j" audit "$t" open final business-plan.json --author lead --author ana
 
 ## Как проверить квалификацию и расходы
 
-Используйте отдельные сметы для испытания и аудита. Утвердите [лимиты проекта](budget.md) и откройте резерв испытания. В примере номер кандидата равен 2. Замените его значением `candidate`. Подготовьте контрольное задание без материалов проверяемого проекта.
+Используйте отдельные сметы для испытания и аудита. Утвердите [лимиты проекта](budget.md) и откройте резерв испытания. В примере номер кандидата равен 2. Замените его значением `candidate`. Кадровая служба готовит контрольное задание без материалов проекта и сохраняет его в файле `trial.txt` в каталоге задачи. Для каждой операции с бюджетом нужен [независимый пересчёт](verification.md).
 
 ```sh
-python3 "$j" budget overhead "$t" trial.2 trial.toml
-python3 "$j" run "$t" --work PROJECT_AUDIT --trial iris < trial.txt
+python3 "$j" budget overhead "$t" trial.2 trial.toml --prepared-by writer --review trial-cost.json
+python3 "$j" staff "$t" issue PROJECT_AUDIT iris --issuer jebiga_staffing --case trial.txt
+python3 "$j" run "$t" --work PROJECT_AUDIT --trial iris < ".jebiga/tasks/$t/trial.txt"
 ```
 
-Включите в испытание противоречие между двумя главами, зависимые источники и ошибку в расчётах. Независимый проверяющий оценивает каждое умение по критериям из `team/methods/qualification/competencies.toml`. Сохраните протокол испытания в каталоге задачи. Укажите номер запуска, наблюдение и подтверждённый уровень для каждого умения. Ниже показана одна запись. Повторите команду для `fact_checking` и `estimate_review` уровня 2. Уровень 3 нужен для `project_audit`.
+Включите в испытание противоречие между двумя главами, зависимые источники и ошибку в расчётах. Кадровая служба оценивает каждое умение по критериям из `team/methods/qualification/competencies.toml`. Сохраните протокол испытания в каталоге задачи. Укажите номер запуска, наблюдение и подтверждённый уровень для каждого умения. Ниже показана одна запись. Повторите команду для `fact_checking` и `estimate_review` уровня 2. Уровень 3 нужен для `project_audit`.
 
 ```sh
-python3 "$j" qualify "$t" record PROJECT_AUDIT iris project_audit 3 pass --reviewer examiner --proof trial.md --run-id RUN_ID --observed "Нашёл расхождение сроков и предложил проверяемые варианты"
+python3 "$j" qualify "$t" record PROJECT_AUDIT iris project_audit 3 pass --reviewer jebiga_staffing --proof trial.md --run-id RUN_ID --observed "Нашёл расхождение сроков и предложил проверяемые варианты"
 ```
 
 Запишите фактические расходы и закройте резерв испытания. Оформите смету основной проверки, допуск и отдельный резерв. Выполните запуск только при разрешении на передачу всех перечисленных материалов. При повторной проверке исполнитель также получит предыдущее заключение по документу.
 
 ```sh
-python3 "$j" budget estimate "$t" PROJECT_AUDIT iris review.toml
+python3 "$j" budget estimate "$t" PROJECT_AUDIT iris review.toml --prepared-by writer --review audit-cost.json
 python3 "$j" qualify "$t" compare PROJECT_AUDIT
 python3 "$j" qualify "$t" admit PROJECT_AUDIT iris --reason "Подтверждены три компетенции"
-python3 "$j" budget reserve "$t" PROJECT_AUDIT
+python3 "$j" budget reserve "$t" PROJECT_AUDIT --prepared-by writer --review reserve.json
 python3 "$j" audit "$t" run 1
 python3 "$j" audit "$t" show
 ```
