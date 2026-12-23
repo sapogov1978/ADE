@@ -35,7 +35,7 @@ def template(raw, filename):
     for key in sections:
         if key.startswith("chapter:"):
             text(key[8:], "chapter", IDENT)
-        elif key not in ("chapters", "problem", "tasks", "budget", "cashflow", "cashflow?"):
+        elif key not in ("chapters", "problem", "problem?", "tasks", "budget", "cashflow", "cashflow?"):
             raise ValueError("Неизвестный раздел " + key)
         elif spec["access"] == "public" and key != "chapters":
             raise ValueError("Внешний документ может содержать только открытые тексты глав.")
@@ -86,10 +86,12 @@ def project(doc, spec):
             if not selected:
                 raise ValueError("Нет согласованного материала для раздела " + key)
             blocks.extend(("chapter", section) for section in selected)
-        elif key == "problem":
+        elif key in ("problem", "problem?"):
             if not doc["outline"]["problem"]:
+                if key == "problem?":
+                    continue
                 raise ValueError("Нет согласованного описания проблемы.")
-            blocks.append((key, doc["outline"]["problem"]))
+            blocks.append(("problem", doc["outline"]["problem"]))
         elif key in ("cashflow", "cashflow?"):
             if not doc["cashflow"]:
                 if key == "cashflow?":

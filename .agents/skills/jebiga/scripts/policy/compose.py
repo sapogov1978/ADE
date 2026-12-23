@@ -1,0 +1,261 @@
+"""Сборка локальной команды из выбранных ролей и частей сценария."""
+
+import json
+import tomllib
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+import teams
+
+from . import publications
+
+FIELDS = {
+    "name",
+    "description",
+    "needs",
+    "requires",
+    "instructions",
+    "card",
+    "methods",
+    "tools",
+    "qualification_required",
+    "service_required",
+    "handoff",
+    "expertise",
+    "audit",
+}
+
+
+def commands(parser):
+    cmd = parser.add_parser("compose", help="Собрать команду для одной цели")
+    cmd.add_argument("name", nargs="?")
+    cmd.add_argument("--list", action="store_true", help="Показать части сценария и форматы документов")
+    cmd.add_argument("--from", dest="folder", type=Path, help="Каталог компонентов")
+    cmd.add_argument("--goal", help="Цель и порядок работы")
+    cmd.add_argument("--entry", help="Ведущая роль")
+    cmd.add_argument("--member", action="append", default=[])
+    cmd.add_argument("--service", help="Роль кадровой службы")
+    cmd.add_argument("--expertise", action="append", default=[], metavar="ROLE=NAME")
+    cmd.add_argument("--part", action="append", default=[], help="Часть сценария")
+    cmd.add_argument("--publication", action="append", default=[], help="Формат документа")
+    cmd.add_argument("--version", default="1.0.0")
+    cmd.add_argument("--archive", type=Path, help="Сохранить ZIP без установки")
+
+
+def source(api, repo, rev, folder):
+    """В режиме Git читаем только обычные файлы одной ревизии."""
+    if folder is None and not api.standalone():
+        paths = {}
+        for entry in api.git(repo, "ls-tree", "-rz", rev, "components/").split("\0"):
+            if not entry:
+                continue
+            info, path = entry.split("\t", 1)
+            mode, kind, blob = info.split()
+            if kind != "blob" or mode not in ("100644", "100755"):
+                raise ValueError("Ожидался обычный файл — " + path)
+            paths[path.removeprefix("components/")] = blob
+
+        def read(name):
+            if teams.relative(name) not in paths:
+                raise ValueError("В каталоге нет файла " + name)
+            return api.git(repo, "cat-file", "blob", paths[name])
+
+        return paths.keys(), read
+    root = teams.checked(folder if folder is not None else api.STATE / "components")
+    if folder is not None and not root.is_dir():
+        raise ValueError("Не найден каталог компонентов.")
+    keys = [
+        p.relative_to(root).as_posix()
+        for pattern in ("*/component.toml", "publications/*.publication")
+        for p in root.glob(pattern)
+    ]
+    return keys, lambda name: teams.read_file(root, name)
+
+
+def describe(read, name):
+    if not teams.NAME.fullmatch(name):
+        raise ValueError("Проверьте имя компонента.")
+    data = tomllib.loads(read(name + "/component.toml"))
+    if data.keys() - FIELDS or teams.field(data, "name", teams.NAME) != name:
+        raise ValueError("Проверьте описание компонента " + name)
+    for key in ("description", "instructions"):
+        teams.field(data, key)
+    if "card" in data:
+        teams.field(data, "card")
+    for field, pattern in (("needs", teams.NAME), ("requires", teams.ROLE)):
+        teams.strings(data, field, pattern)
+    for key in ("service_required", "qualification_required"):
+        if key in data and data[key] is not True:
+            raise ValueError("Требование компонента должно иметь значение true — " + key)
+    return data
+
+
+def listing(keys, read):
+    parts, formats = {}, {}
+    for path in sorted(keys):
+        file = Path(path)
+        if len(file.parts) != 2:
+            continue
+        if file.name == "component.toml":
+            part = describe(read, file.parent.name)
+            parts[part["name"]] = {
+                k: part[k]
+                for k in ("description", "requires", "needs", "service_required", "expertise", "audit")
+                if k in part
+            }
+        elif file.parent.name == "publications" and file.suffix == ".publication":
+            spec = publications.template(read(path), file.name)
+            formats[spec["name"]] = spec["title"]
+    return {"parts": parts, "publications": formats}
+
+
+def manifest(fields):
+    """Скалярные поля и массивы строк в открытом формате команды."""
+    rows = []
+    for key, value in fields.items():
+        if not teams.NAME.fullmatch(key):
+            raise ValueError("Проверьте имя поля в компоненте.")
+        if isinstance(value, dict):
+            rows.append(f"\n[{key}]")
+            rows.append(manifest(value))
+        else:
+            rows.append(key + " = " + json.dumps(value, ensure_ascii=False))
+    return "\n".join(rows) + "\n"
+
+
+def build(args, read):
+    name = teams.field(vars(args), "name", teams.NAME)
+    goal = teams.field(vars(args), "goal")
+    entry = teams.field(vars(args), "entry", teams.ROLE)
+    config = {
+        "name": name,
+        "description": goal,
+        "version": args.version,
+        "entry": entry,
+        "members": args.member,
+        "workflow": name,
+    }
+    flow = {"name": name, "description": goal, "requires": [], "methods": [], "tools": []}
+    files, expertise, rules = {}, {}, {}
+    instructions = [goal]
+    cards = []
+    added = []
+
+    def assign(role, topic):
+        if not teams.ROLE.fullmatch(role) or not teams.NAME.fullmatch(topic):
+            raise ValueError("Укажите назначение в виде РОЛЬ=ЭКСПЕРТИЗА.")
+        assigned = expertise.setdefault(role, [])
+        if topic not in assigned:
+            assigned.append(topic)
+
+    def include(part, chain):
+        if part in added:
+            return
+        if part in chain:
+            raise ValueError("Цикл компонентов — " + " → ".join((*chain, part)))
+        data = describe(read, part)
+        for dep in data.get("needs", []):
+            include(dep, (*chain, part))
+        for role in data.get("requires", []):
+            if role not in flow["requires"]:
+                flow["requires"].append(role)
+        if data.get("service_required") and not args.service:
+            raise ValueError("Для компонента " + part + " укажите кадровую службу через --service.")
+        if data.get("qualification_required"):
+            config["qualification_required"] = True
+        for key in ("audit", "handoff"):
+            if key in data:
+                if key in rules or not isinstance(data[key], dict):
+                    raise ValueError("Проверьте правило " + key)
+                rules[key] = data[key]
+        assignments = data.get("expertise", {})
+        if not isinstance(assignments, dict) or any(not teams.ROLE.fullmatch(role) for role in assignments):
+            raise ValueError("Проверьте раздел expertise.")
+        for role in assignments:
+            for topic in teams.strings(assignments, role, teams.NAME):
+                assign(role, topic)
+        for key in ("methods", "tools"):
+            for path in teams.strings(data, key):
+                if not teams.relative(path).startswith(key + "/") or path in files:
+                    raise ValueError("Проверьте путь компонента " + path)
+                files[path] = read(part + "/" + path)
+                flow[key].append(path)
+        instructions.append(data["instructions"].strip())
+        if "card" in data:
+            cards.append(data["card"].strip())
+        added.append(part)
+
+    for part in args.part:
+        include(part, ())
+    for request in args.expertise:
+        role, _, topic = request.partition("=")
+        assign(role, topic)
+    if expertise:
+        config["expertise"] = expertise
+    if args.service is not None:
+        config["staffing"] = {"service": args.service, "employee_required": True}
+    config.update(rules)
+    for key in args.publication:
+        if not teams.NAME.fullmatch(key):
+            raise ValueError("Проверьте имя формата документа.")
+        file = key + ".publication"
+        path = "methods/publications/" + file
+        if path in files:
+            raise ValueError("Повтор формата " + key)
+        files[path] = read("publications/" + file)
+        flow["methods"].append(path)
+    for path, raw in files.items():
+        if path.endswith(".publication"):
+            publications.template(raw, Path(path).name)
+    if cards:
+        flow["template"] = "task.md"
+        files["task.md"] = "# JEBIGA-NNN\n\n" + goal + "\n\n" + "\n\n".join(cards) + "\n"
+    flow["instructions"] = "\n\n".join(instructions)
+    files[name + ".team"] = manifest(config)
+    files[name + ".workflow"] = manifest(flow)
+    team = teams.load(name, files.__getitem__)
+    for rule in ("profile", "catalog"):
+        if "audit" in rules and rules["audit"][rule] not in team.files:
+            raise ValueError("Нет материала для аудита — " + rule)
+    return team, added
+
+
+def run(api, repo, args):
+    rev = api.revision(repo)
+    keys, read = source(api, repo, rev, args.folder)
+    if args.list:
+        if any(
+            (
+                args.name,
+                args.archive,
+                args.entry,
+                args.goal,
+                args.part,
+                args.publication,
+                args.member,
+                args.service,
+                args.expertise,
+            )
+        ):
+            raise ValueError("Для просмотра каталога укажите только --list и при необходимости --from.")
+        return listing(keys, read)
+    team, parts = build(args, read)
+    if args.archive:
+        api.validate_team(team, *api.current_catalog(repo, rev))
+        buffer = BytesIO()
+        with ZipFile(buffer, "w") as archive:
+            for path, content in sorted(team.files.items()):
+                archive.writestr(ZipInfo(path), content.encode("utf-8"), compress_type=ZIP_DEFLATED)
+        with teams.checked(args.archive).open("xb") as out:
+            out.write(buffer.getvalue())
+    else:
+        api.register_team(repo, rev, team)
+    return {
+        "name": args.name,
+        "participants": team.participants,
+        "service": args.service,
+        "parts": parts,
+        "publications": args.publication,
+        "archive": str(args.archive) if args.archive else None,
+    }

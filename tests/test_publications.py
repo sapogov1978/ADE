@@ -14,14 +14,19 @@ class TestPublications(unittest.TestCase):
         self.case = case = test_releases.TestReleases()
         self.addCleanup(case.doCleanups)
         case.setUp()
-        case.staffed_project()
+        self.task = case.first
+
+    def setup_documents(self, name, *formats):
+        case = self.case
+        case.staffed_project(name, "Подготовить материалы выставки", test_releases.ANALYST,
+                             parts=("interview", "planning"), formats=formats)
         case.admit_analyst()
         case.prepare_problem()
-        self.task = case.first
         shutil.copy(EXAMPLE / "observations.md", self.task)
         self.plan("outline", EXAMPLE / "outline.json", "--base", "0", fail=True)
         case.record_interview(approval="Согласовано", draft_version=1)
         self.plan("outline", EXAMPLE / "outline.json", "--base", "0")
+        self.assertEqual(set(self.plan("formats")), set(formats))
 
         case.propose("recruitment", "jebiga_qa", "--employee", "observer")
         case.staff("approve", "2", "--decision", "Назначить наблюдателя")
@@ -76,6 +81,7 @@ class TestPublications(unittest.TestCase):
         return (self.task / self.plan("publish", name, *args)["path"]).read_text()
 
     def test_consent_sources_and_editions(self):
+        self.setup_documents("consent_sources_and_editions", "business_plan", "presentation")
         self.submit("design", fail=True)
         self.submit("research")
         self.submit("research", fail=True)
@@ -114,6 +120,7 @@ class TestPublications(unittest.TestCase):
         self.plan("publish", "presentation", fail=True)
 
     def test_request_and_disclosure(self):
+        self.setup_documents("request_and_disclosure", "business_plan", "presentation", "financial_model", "investment_memo")
         self.prepare(private="research")
         internal = self.publish("business_plan")
         self.assertIn("Группа ждёт у входа.", internal)
@@ -165,6 +172,7 @@ class TestPublications(unittest.TestCase):
         self.plan("formats", fail=True)
 
     def test_supplementary_documents(self):
+        self.setup_documents("supplementary_documents", "technical_slides", "offer", "investment_memo")
         self.prepare()
         self.assertIn(
             "Техническая презентация", self.publish("technical_slides", "--request", "Нужны слайды")
@@ -201,6 +209,7 @@ class TestPublications(unittest.TestCase):
         self.assertNotIn("Текст · Риски", offer)
 
     def test_limits_and_cycles(self):
+        self.setup_documents("limits_and_cycles", "business_plan")
         spec = json.loads((EXAMPLE / "outline.json").read_text())
         spec["chapters"][0]["depends"] = ["verification"]
         path = self.task / "revised.json"

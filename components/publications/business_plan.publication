@@ -4,5 +4,5 @@ audience = "Заказчик"
 access = "internal"
 layout = "report"
 accent = "#09746c"
-sections = ["problem", "chapters", "tasks", "budget", "cashflow?"]
+sections = ["problem?", "chapters", "tasks", "budget", "cashflow?"]
 request = false

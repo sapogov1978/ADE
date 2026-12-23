@@ -137,14 +137,19 @@ class TestJEBIGA(unittest.TestCase):
         self.jebiga("add", "JEBIGA-002", "jebiga_example")
         self.assertEqual((self.first.parent / "JEBIGA-002/roles/jebiga_example.toml").read_bytes(), new.read_bytes())
 
-    def add_development_team(self):
-        shutil.copytree(ROOT / "teams", self.repo / "teams", ignore=shutil.ignore_patterns("__pycache__"))
+    def assemble(self, name, goal, *options):
+        shutil.copytree(ROOT / "components", self.repo / "components", ignore=shutil.ignore_patterns("__pycache__"))
         self.commit()
+        self.install()
+        self.assertIn("Доступные команды — нет", self.jebiga("list"))
+        self.jebiga("compose", name, "--entry", "jebiga_project_manager", "--goal", goal,
+                    "--service", "jebiga_staffing", *options)
+        self.assertIn("Выбор команды — отключён", self.jebiga("list"))
+        self.jebiga("use", name)
 
     def test_employee_examples_use_their_own_providers_from_claude_code(self):
         shutil.copytree(ROOT / "adapters", self.repo / "adapters", ignore=shutil.ignore_patterns("__pycache__"))
-        self.add_development_team()
-        self.install()
+        self.assemble("providers", "Подобрать сотрудников для проверки и подготовки текста")
         self.jebiga("new")
         guide = (self.runner.parent.parent / "references/model-setup.md").read_text()
         examples = {
@@ -175,15 +180,19 @@ class TestJEBIGA(unittest.TestCase):
         self.assertFalse((self.first / "runs").exists())
 
     def test_git_team_is_selected_by_configuration_and_frozen_for_open_tasks(self):
-        self.add_development_team()
-        self.install()
-        self.assertIn("development", self.jebiga("list"))
+        self.assemble("survey", "Согласовать проблему", "--member", "jebiga_business_analyst", "--part", "interview")
+        # Проверяем именно пользовательский каталог Git в одноразовой копии.
+        folder = self.repo / "teams"
+        folder.mkdir()
+        (self.project / ".jebiga/teams/survey").rename(folder / "survey")
+        self.commit()
+        self.assertIn("survey", self.jebiga("list"))
         self.jebiga("new")
         before = self.jebiga("context", "JEBIGA-001")
         self.assertIn("Основной чат — jebiga_project_manager", before)
         self.assertEqual({p.stem for p in (self.first / "roles").iterdir()},
                          {"jebiga_business_analyst", "jebiga_project_manager"})
-        guide = self.repo / "teams/development/methods/interview/interview.md"
+        guide = self.repo / "teams/survey/methods/interview/interview.md"
         guide.write_text("Обновлённая методика")
         self.commit()
         self.jebiga("new")
@@ -197,8 +206,7 @@ class TestJEBIGA(unittest.TestCase):
         self.assertFalse((self.first.parent / "JEBIGA-003/team").exists())
 
     def test_discovery_qualification_for_initial_member(self):
-        self.add_development_team()
-        self.install()
+        self.assemble("admission", "Проверить допуск к интервью", "--member", "jebiga_business_analyst", "--part", "interview")
         self.jebiga("new")
         folder = self.first / "team/methods/qualification"
         q = ("qualify", "JEBIGA-001")
@@ -227,8 +235,7 @@ class TestJEBIGA(unittest.TestCase):
         self.jebiga("result", "JEBIGA-001", stdin="Допуск не заменяет согласование", fail=True)
 
     def test_local_role_trial_and_installed_interview(self):
-        self.add_development_team()
-        self.install()
+        self.assemble("prototype", "Проверить замысел игры", "--member", "jebiga_business_analyst", "--part", "interview")
         analyst = self.repo / "roles/product/jebiga_business_analyst.toml"
         analyst.write_text(analyst.read_text() + "\n# Проверяем локальный профиль.\n")
         snapshot = analyst.read_bytes()
@@ -257,8 +264,7 @@ class TestJEBIGA(unittest.TestCase):
         self.assertEqual(json.loads(self.call(sys.executable, self.first.parent / "JEBIGA-002/team/tools/interview.py"))["version"], 0)
 
     def test_extend_profile_catalog_after_install(self):
-        self.add_development_team()
-        self.install()
+        self.assemble("museum", "Исследовать передачу экспонатов", "--member", "jebiga_business_analyst", "--part", "interview")
         self.jebiga("new")
         cmd = [sys.executable, self.first / "team/tools/interview.py"]
         profiles = self.first / "team/methods/interview/profiles"
@@ -310,13 +316,9 @@ class TestJEBIGA(unittest.TestCase):
 
     def test_staffing_review_compares_only_instructions_for_each_role(self):
         shutil.copytree(ROOT / "expertise", self.repo / "expertise")
-        self.add_development_team()
-        config = self.repo / "teams/development/development.team"
-        config.write_text(config.read_text().replace('members = ["jebiga_business_analyst"]',
-                          'members = ["jebiga_business_analyst", "jebiga_qa"]').replace(
-                          '[expertise]', '[expertise]\njebiga_qa = ["stock_reservation"]'))
-        self.commit()
-        self.install()
+        self.assemble("reservation", "Сверить компетенции по работе с бронью",
+                      "--member", "jebiga_business_analyst", "--member", "jebiga_qa",
+                      "--expertise", "jebiga_qa=stock_reservation")
         self.jebiga("new")
         staff = ("staff", "JEBIGA-001")
         review = (*staff, "review", "--stage", "Приёмка")
@@ -348,8 +350,7 @@ class TestJEBIGA(unittest.TestCase):
         self.assertEqual(before, self.jebiga(*qa))
 
     def test_staffing_stale_trial_revocation_and_project_isolation(self):
-        self.add_development_team()
-        self.install()
+        self.assemble("pickup", "Проверить порядок выдачи", "--member", "jebiga_business_analyst")
         source = self.project / ".jebiga/extensions/order_pickup.expertise"
         original = (ROOT / "examples" / source.name).read_text()
         source.write_text(original)

@@ -61,36 +61,31 @@ def add_catalog(root):
         role = tomllib.loads(file.read_text(encoding="utf-8"))
         roles[role["name"]] = link(file, role["name"], core, "profiles()")
     topics = {}
-    for file in sorted((root / "expertise").rglob("*.toml")) + sorted((root / "teams").rglob("*.expertise")):
+    components = root / "components"
+    for file in sorted((root / "expertise").rglob("*.toml")) + sorted(components.rglob("*.expertise")):
         topic = tomllib.loads(file.read_text(encoding="utf-8"))
         node = topics[file] = link(file, file.stem, core, "agent_brief()")
         for name in topic["instructions"]:
             if name not in roles:
                 sys.exit(f"В экспертизе {file.stem} не найдена роль {name}.")
             connect(node, roles[name], "supports", file)
-    loader = SKILL / "scripts/teams.py"
-    for file in sorted((root / "teams").glob("*/*.team")):
-        config = tomllib.loads(file.read_text(encoding="utf-8"))
-        node = link(file, file.stem, loader, "load()")
-        for name in [config["entry"], *config.get("members", [])]:
-            connect(node, roles[name], "uses", file)
-        if "staffing" in config:
-            connect(node, roles[config["staffing"]["service"]], "uses", file)
-        if "audit" in config:
-            connect(node, roles[config["audit"]["role"]], "uses", file)
-        workflow = file.with_name(config["workflow"] + ".workflow")
-        flow = link(workflow, workflow.name, loader, "load()")
-        connect(node, flow, "uses", file)
-        for method in tomllib.loads(workflow.read_text(encoding="utf-8")).get("methods", []):
+    parts = {file.parent.name: (link(file, file.parent.name, SKILL / "scripts/policy/compose.py",
+                                      "describe()"), file) for file in sorted(components.glob("*/component.toml"))}
+    for node, file in parts.values():
+        part = tomllib.loads(file.read_text(encoding="utf-8"))
+        for name in part.get("needs", []):
+            connect(node, parts[name][0], "uses", file)
+        for name in part.get("requires", []):
+            connect(node, roles[name], "requires", file)
+        if "audit" in part:
+            connect(node, roles[part["audit"]["role"]], "requires", file)
+        for method in part.get("methods", []):
             if method.endswith(".expertise"):
-                connect(flow, topics[file.parent / method], "uses", workflow)
-            elif method.endswith(".publication"):
-                template = file.parent / method
-                publication = link(template, template.name, SKILL / "scripts/policy/publications.py", "catalog()")
-                connect(flow, publication, "uses", workflow)
-    team = Path("teams/development")
-    tool = team / "tools/interview.py"
-    refs = root / team / "methods/interview"
+                connect(node, topics[file.parent / method], "uses", file)
+    for file in sorted((components / "publications").glob("*.publication")):
+        link(file, file.name, SKILL / "scripts/policy/publications.py", "template()")
+    tool = Path("components/interview/tools/interview.py")
+    refs = components / "interview/methods/interview"
     link(refs / "coverage.json", "core", tool, "method()")
     for file in sorted((refs / "profiles").glob("*.json")):
         profile = json.loads(file.read_text(encoding="utf-8"))

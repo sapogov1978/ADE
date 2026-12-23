@@ -46,4 +46,4 @@ flowchart TD
 
 Система проверяет состав данных, ссылки на локальные файлы, версии, суммы и зависимости. Специалисты проверяют смысл, актуальность внешних источников, полноту и согласованность выводов. Ответ заказчика и разрешение на показ фиксирует менеджер. Система хранит материалы локально в каталоге задачи.
 
-[Инструкция для команды](../../.agents/skills/jebiga/references/publications.md) · [Учебный пример](../../examples/plan/README.md) · [Шаблоны](../../teams/development/methods/publications)
+[Инструкция для команды](../../.agents/skills/jebiga/references/publications.md) · [Учебный пример](../../examples/plan/README.md) · [Шаблоны](../../components/publications)

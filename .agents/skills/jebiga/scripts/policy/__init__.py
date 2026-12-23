@@ -9,7 +9,7 @@ import tomllib
 
 import teams
 from teams import field, ROLE
-from . import audit, budget, employees, plan, qualification, staffing
+from . import audit, budget, compose, employees, plan, qualification, staffing
 from .staffing import MODES, PERMISSIONS
 
 
@@ -21,12 +21,13 @@ API = 1
 
 def connect(core):
     global api
-    if core.version_key(core.CORE_VERSION) < (0, 15, 0):
-        raise ValueError("Для management 0.8.0 установите JEBIGA Core 0.15.0 или новее.")
+    if core.version_key(core.CORE_VERSION) < (0, 17, 0):
+        raise ValueError("Для management 0.9.0 установите JEBIGA Core 0.17.0 или новее.")
     api = core
 
 
 def commands(parser, brief):
+    compose.commands(parser)
     plan.commands(parser)
     audit.commands(parser)
     employees.commands(parser)
@@ -34,10 +35,16 @@ def commands(parser, brief):
     qualification.commands(parser)
     budget.commands(parser)
     brief.add_argument("--work", help="Выдать задание только при действующем допуске")
-    return {"staff", "qualify", "budget", "employee", "audit", "plan"}
+    return {"staff", "qualify", "budget", "employee", "audit", "plan", "compose"}
 
 
 def run(repo, args):
+    if args.command == "compose":
+        api.STATE.mkdir(exist_ok=True)
+        with api.assignment_lock(api.STATE, "project.lock"):
+            result = compose.run(api, repo, args)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.command == "employee":
         api.STATE.mkdir(exist_ok=True)
         with api.assignment_lock(api.STATE, "project.lock"):

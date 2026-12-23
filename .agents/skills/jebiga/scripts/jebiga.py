@@ -25,7 +25,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".jebiga"
 TASK = re.compile(r"JEBIGA-[0-9]{3,}")
-CORE_VERSION = "0.16.2"
+CORE_VERSION = "0.17.0"
 PACKS = {"roles": ("jebiga-roles/1", "catalogs", ROLE),
          "expertise": ("jebiga-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -676,15 +676,22 @@ def current_catalog(repo, rev, task=None):
 
 def install_team(repo, archive):
     team = teams.from_archive(archive)
+    installed = register_team(repo, revision(repo), team)
     name = team.config["name"]
-    rev = revision(repo)
+    if installed:
+        print(f"Установлена команда {name}. Для выбора выполните use {name}.")
+    else:
+        print(f"Команда {name} уже доступна.")
+
+
+def register_team(repo, rev, team):
+    name = team.config["name"]
+    validate_team(team, *current_catalog(repo, rev))
     choices, _ = team_catalog(repo, rev)
     if name in choices:
         if choices[name]().files == team.files:
-            print(f"Команда {name} уже доступна.")
-            return
+            return False
         raise ValueError(f"Имя команды занято — {name}. Существующие файлы сохранены.")
-    validate_team(team, *current_catalog(repo, rev))
     folder = check_path(STATE / "teams")
     folder.mkdir(exist_ok=True)
     dest = check_path(folder / name)
@@ -694,7 +701,7 @@ def install_team(repo, archive):
         staged = Path(tmp) / "data"
         team.save(staged)
         staged.rename(dest)
-    print(f"Установлена команда {name}. Для выбора выполните use {name}.")
+    return True
 
 
 def method_for(topics, role, name):

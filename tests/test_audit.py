@@ -33,7 +33,8 @@ class TestAudit(unittest.TestCase):
         self.case = case = test_releases.TestReleases()
         self.addCleanup(case.doCleanups)
         case.setUp()
-        case.staffed_project()
+        case.staffed_project("assurance", "Сопоставить план с материалами проверки", test_releases.ANALYST,
+                             parts=("interview", "audit"))
         case.prepare_problem()
         self.task = case.first
         self.doc = self.task / "business-plan.json"

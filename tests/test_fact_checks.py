@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "teams/development/tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "components/interview/tools"))
 import fact_checks
 import interview
 from test_interview import answer, ask, domain, draft, feedback, question, wrap

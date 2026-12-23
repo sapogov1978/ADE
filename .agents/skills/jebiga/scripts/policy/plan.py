@@ -266,6 +266,8 @@ def current(task, rule, handoff):
 
 def run(api, state, team, args, handoff, gate):
     task = state.task
+    if args.action == "formats" and team:
+        return publications.catalog(api.STATE, team)
     rule = team.config.get("audit") if team else None
     if not rule:
         raise ValueError("Для плана подключите команду с проверкой audit.")
@@ -279,8 +281,6 @@ def run(api, state, team, args, handoff, gate):
     log = read(task)
     if action == "history":
         return log
-    if action == "formats":
-        return publications.catalog(api.STATE, team)
     if action == "status" and not log["outlines"]:
         return {"outline": 0}
     if action not in ("status", "preview", "publish") and teams.checked(task / "result.md").exists():

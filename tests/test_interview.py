@@ -1,14 +1,14 @@
 from pathlib import Path
 import json
-import shutil
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import unittest
 
+import test_releases
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "teams/development/tools"))
+sys.path.insert(0, str(ROOT / "components/interview/tools"))
 import interview
 
 
@@ -328,11 +328,11 @@ class TestInterview(unittest.TestCase):
         self.assertFalse(self.state["approved"])
 
     def test_handoff_requires_exact_approved_file_in_task(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        task = Path(temp.name) / ".jebiga/tasks/JEBIGA-001"
-        shutil.copytree(interview.ROOT, task / "team")
-        (task / "revision").touch()
+        case = test_releases.TestReleases()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        case.staffed_project("handoff", "Согласовать выдачу заказа", test_releases.ANALYST, parts=("interview",))
+        task = case.first
         script = task / "team/tools/interview.py"
 
         def cli(action, *, fail=False, **data):

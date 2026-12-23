@@ -63,6 +63,35 @@ def build_adapter(output, name):
     print(path)
 
 
+def build_components(output, version):
+    """Собрать материалы по декларациям без состава команды и выбора по умолчанию."""
+    jebiga.version_key(version)
+    root = teams.checked(ROOT / "components")
+    parts = sorted(root.glob("*/component.toml"))
+    contents = {}
+    for path in parts:
+        name = path.parent.name
+        part = jebiga.policy.compose.describe(lambda key: teams.read_file(root, key), name)
+        contents[f"components/{name}/component.toml"] = path.read_bytes()
+        for key in ("methods", "tools"):
+            for item in teams.strings(part, key):
+                if not item.startswith(key + "/") or item.endswith((".team", ".workflow")):
+                    raise ValueError("Недопустимый файл компонента — " + item)
+                contents[f"components/{name}/{item}"] = teams.read_file(path.parent, item).encode("utf-8")
+    for path in sorted(teams.checked(root / "publications").glob("*.publication")):
+        raw = teams.read_file(path.parent, path.name)
+        jebiga.policy.publications.template(raw, path.name)
+        contents[f"components/publications/{path.name}"] = raw.encode("utf-8")
+    if not contents:
+        raise ValueError("Нет компонентов для сборки.")
+    target = output / f"jebiga-components-{version}.zip"
+    if target.exists():
+        with ZipFile(target) as previous:
+            if contents != {k: previous.read(k) for k in previous.namelist()}:
+                raise ValueError("Каталог компонентов изменился. Увеличьте версию.")
+    archive(target, contents)
+
+
 def build_team(output, name):
     if not jebiga.TOPIC.fullmatch(name):
         raise ValueError("Проверьте имя команды.")
@@ -118,14 +147,15 @@ if __name__ == "__main__":
     parser.add_argument("--core", action="store_true", help="Собрать архив Core")
     parser.add_argument("--module", help="Собрать отдельный модуль правил")
     parser.add_argument("--adapter", action="append", default=[], help="Собрать адаптер исполнения")
+    parser.add_argument("--components", metavar="X.Y.Z", help="Собрать каталог частей сценария и шаблонов")
     parser.add_argument("--team", action="append", default=[], help="Собрать команду и её сценарий")
     parser.add_argument("--agent", action="append", default=[], help="Сохранить роль как файл .agent")
     parser.add_argument("--roles", metavar="X.Y.Z", help="Собрать каталог указанной версии")
     parser.add_argument("--expertise", metavar="X.Y.Z", help="Собрать каталог экспертиз")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
-    if not any((args.core, args.module, args.roles, args.expertise, args.team, args.agent, args.adapter)):
-        parser.error("Укажите --core, --module, --adapter, --roles, --expertise, --agent или --team.")
+    if not any((args.core, args.module, args.components, args.roles, args.expertise, args.team, args.agent, args.adapter)):
+        parser.error("Укажите --core, --module, --components, --adapter, --roles, --expertise, --agent или --team.")
     try:
         args.output.mkdir(parents=True, exist_ok=True)
         for kind in jebiga.PACKS:
@@ -139,6 +169,8 @@ if __name__ == "__main__":
             build_team(args.output, name)
         if args.module:
             build_module(args.output, args.module)
+        if args.components:
+            build_components(args.output, args.components)
         if args.core:
             build_core(args.output)
     except (OSError, ValueError) as exc:
