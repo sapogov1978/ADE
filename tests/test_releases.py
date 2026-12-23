@@ -35,10 +35,10 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.10.0", "--components", "0.1.0",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.10.0", "--components", "0.2.0",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
         self.module = self.out / "jebiga-management-0.9.0.zip"
-        with ZipFile(self.out / "jebiga-components-0.1.0.zip") as pack:
+        with ZipFile(self.out / "jebiga-components-0.2.0.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
         self.package = self.out / "jebiga-roles-0.10.0.json"
@@ -672,7 +672,10 @@ print(json.dumps(reply))
         self.assertIn("d_D -.-> n_Q2", self.run_cli(script, "diagram"))
         reply = dict(op="answer", id="Q2", source="customer", answer="Да", result="Включить группы")
         self.record_interview(changes=[reply], fail=True)
-        self.record_interview(changes=[dict(op="ask", id="Q2", branch="Входы")])
+        self.record_interview(changes=[dict(op="ask", id="Q2", branch="Входы", review=dict(
+            focus="groups", signal="ambiguity", authority="decision", gap="Группы входят отдельно",
+            checked="Обнаружен второй вход", neutral=True, plain=True, alternatives=[
+                dict(answer="Да", effect="Учесть оба входа"), dict(answer="Нет", effect="Оставить основной вход")]))])
         self.record_interview(changes=[reply, dict(op="wrap", id="W2")])
         state = self.record_interview(changes=[dict(op="answer", id="W2", source="customer", answer="Нет", more=False)])
         self.assertEqual(state["unassessed"], ["Q2"])

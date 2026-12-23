@@ -1,0 +1,62 @@
+{
+  "assumption_mapping": {
+    "url": "https://www.strategyzer.com/library/how-assumptions-mapping-can-focus-your-teams-on-running-experiments-that-matter",
+    "anchor": "assumptions mapping",
+    "digest": "d32677bd2044922b2217343a7d5c297218cac49fbbce9904d3e7bb62b2906964"
+  },
+  "critical_incident": {
+    "url": "https://www.nngroup.com/articles/critical-incident-technique/",
+    "anchor": "critical incident",
+    "digest": "1e2f2a82dd52b4d1f277473e46946b48e3294ca2db9d011f60a4d5d261c71b22"
+  },
+  "decision_tables": {
+    "url": "https://camunda.com/dmn/",
+    "anchor": "decision table",
+    "digest": "d99c3272e64fb11a84eb9fd1cb3a2d1a8c8eb68b9ee76b51d1239eb2621a0d62"
+  },
+  "event_storming": {
+    "url": "https://www.eventstorming.com/",
+    "anchor": "eventstorming",
+    "digest": "17bbaa944e5541a8727d19e075798aa630f32c09ba20c8f6a966e9c07f3d6dd1"
+  },
+  "example_mapping": {
+    "url": "https://cucumber.io/blog/bdd/example-mapping-introduction/",
+    "anchor": "example mapping",
+    "digest": "8d10546fc34c3364bb1fa9447a22233ca11f29adc46ea923a3377d5910aef949"
+  },
+  "five_whys": {
+    "url": "https://www.lean.org/lexicon-terms/5-whys/",
+    "anchor": "whys",
+    "digest": "47569b06b6ff9590a60f809d2b8512156fc75d4cfe78de2663056f9ab0123386"
+  },
+  "gap_analysis": {
+    "url": "https://online.hbs.edu/blog/post/gap-analysis",
+    "anchor": "gap analysis",
+    "digest": "a9d69d902bbe6bd0cb51d546259d2b3fcba507147707861f033a75ec414e8f47"
+  },
+  "jobs_to_be_done": {
+    "url": "https://www.christenseninstitute.org/video/what-is-jobs-to-be-done-theory/",
+    "anchor": "jobs to be done",
+    "digest": "188deeab0f6ba7d6907b0a761596e5e1e4f92d5a4291f9f7977853e33752a5dd"
+  },
+  "laddering": {
+    "url": "https://www.uxmatters.com/mt/archives/2009/07/laddering-a-research-interview-technique-for-uncovering-core-values.php",
+    "anchor": "laddering",
+    "digest": "dc1bf01058401927c68fbd3beda094602a7baef67d475a45b536282858701e0e"
+  },
+  "pre_mortem": {
+    "url": "https://hbr.org/2007/09/performing-a-project-premortem",
+    "anchor": "premortem",
+    "digest": "09f1919af6d70d2825a1229845dfb7ef83be1282b10b96ed7bd7d143f9f97399"
+  },
+  "quality_attribute_scenarios": {
+    "url": "https://www.sei.cmu.edu/library/quality-attribute-workshops-qaws-third-edition/",
+    "anchor": "quality attribute",
+    "digest": "5a7cddd756784719a80b4c70a435b6426c6febce8a62a93a92acd1aabf2288dd"
+  },
+  "stakeholder_analysis": {
+    "url": "https://analysisfunction.civilservice.gov.uk/policy-store/stakeholder-mapping/",
+    "anchor": "stakeholder mapping",
+    "digest": "c548cc0425ef69a87e1f95da40e10b434284aac1bc938c5cb646634ae8eb8b32"
+  }
+}

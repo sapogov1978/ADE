@@ -23,7 +23,11 @@ def answer(key, text):
 
 
 def ask(key, branch=None):
-    return dict(op="ask", id=key, **({"branch": branch} if branch else {}))
+    review = dict(focus=key.lower(), signal="ambiguity", authority="decision",
+                  gap="Граница правила", checked="Исходные условия и предыдущие ответы",
+                  alternatives=[dict(answer="Да", effect="Включить случай"), dict(answer="Нет", effect="Исключить случай")],
+                  neutral=True, plain=True)
+    return dict(op="ask", id=key, review=review, **({"branch": branch} if branch else {}))
 
 
 def wrap(key):

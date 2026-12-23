@@ -1,5 +1,5 @@
 task = "DISCOVERY"
-decision = "interview-1"
+decision = "interview-2"
 result = "По итогам интервью составить описание проблемы. Учесть замечания и получить явное согласие заказчика на конкретную редакцию."
 
 [required]

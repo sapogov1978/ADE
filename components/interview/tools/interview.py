@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 
 import fact_checks
+import techniques
+import method_sources
 from fact_checks import field as required
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,6 +79,11 @@ def add_areas(rules, name, areas):
     rules[name] = areas
 
 
+def used_methods(graph):
+    return sorted({node["review_check"]["technique"] for node in graph["nodes"].values()
+                   if "review_check" in node})
+
+
 def method(graph):
     # На действующую задачу влияют только общая методика и выбранные профили.
     folder = references()
@@ -93,6 +100,11 @@ def method(graph):
             data = read_profile(name, files)
             add_areas(rules, name, data.get("areas"))
             guidance[name] = data["guidance"]
+    for name in used_methods(graph):
+        if not techniques.NAME.fullmatch(name):
+            raise ValueError("Проверьте имя методики.")
+        file = check_path(folder / "analysis") / (name + ".expertise")
+        techniques.read(file, method_file(file, files))
     edition = hashlib.sha256(encode(files).encode()).hexdigest()[:16]
     if graph.get("custom_areas"):
         add_areas(rules, "task", graph["custom_areas"])
@@ -348,6 +360,7 @@ def amend(graph, change, rules, task):
         for other, previous in nodes.items():
             if other != key and previous["status"] == "closed" and question_words(previous["question"]) == words:
                 raise ValueError(f"Проверьте ответ на {other}. Уточните только новое условие.")
+        node["review_check"] = techniques.check(graph, node, change.get("review"), techniques.catalog())
         start_question(graph, key, change)
     elif op == "withdraw":
         if graph["pending"] != key:
@@ -370,8 +383,14 @@ def amend(graph, change, rules, task):
             raise ValueError("Решение заказчика требует его ответа.")
         answer = required(change, "answer")
         result = required(change, "result")
-        if node.get("result") != result or node.get("answer") != answer:
+        settled = techniques.focus_keys(change.get("settles", []))
+        if "review_check" in node:
+            settled = sorted({*settled, node["review_check"]["focus"]})
+        signals = change.get("signals", [])
+        suggestions = techniques.recommend(techniques.catalog(), signals) if signals != [] else {}
+        if node.get("result") != result or node.get("answer") != answer or node.get("settles", []) != settled:
             invalidate(graph, key)
+        node.update(settles=settled, suggestions=suggestions)
         node.update(answer=answer, result=result, source=required(change, "source"), status="closed")
         if "clarify" in node:
             graph["research"][node["clarify"] - 1]["resolution"] = result
@@ -579,11 +598,12 @@ def run(db, batch=None, history=False, *, localized=False, task=None):
                 if "draft" in graph:
                     graph["draft"]["stale"] = True
                 previous_profiles = graph["profiles"].copy()
+                previous_methods = used_methods(graph)
                 if previous != edition:
                     for domain in graph.get("domains", {}).values():
                         domain["status"] = "stale"
                 apply(graph, batch, rules, localized=localized, task=task)
-                if graph["profiles"] != previous_profiles:
+                if graph["profiles"] != previous_profiles or previous_methods != used_methods(graph):
                     rules, edition, guidance, files = method(graph)
             else:
                 status = review_status(graph, rules, previous == edition, task)
@@ -604,18 +624,33 @@ def run(db, batch=None, history=False, *, localized=False, task=None):
         status = review_status(graph, rules, previous == edition, task)
         turns = graph["rounds"] + graph.get("withdrawn", 0)
         return dict(graph, **status, version=version, method=edition, guidance=guidance, turns=turns,
+                    resolved=techniques.known(graph), techniques=used_methods(graph),
                     checkpoint=bool(turns and turns % 12 == 0))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", help="Прочитать прежнюю задачу из текущего проекта без записи")
-    parser.add_argument("command", choices=["show", "record", "history", "diagram", "profiles", "handoff", "staffing"],
+    parser.add_argument("command", choices=["show", "record", "history", "diagram", "profiles", "handoff", "staffing", "techniques", "start"],
                         nargs="?", default="show")
+    parser.add_argument("--signal", help="Вид неопределённости для techniques")
+    parser.add_argument("--offline", action="store_true", help="Для start пропустить загрузку страниц")
     args = parser.parse_args()
+    if args.offline and args.command != "start":
+        raise ValueError("Параметр --offline применим только к start.")
+    if args.command == "techniques":
+        library = techniques.catalog()
+        if args.signal:
+            matches = techniques.recommend(library, [args.signal])[args.signal]
+            print(encode({name: library[name] for name in matches}))
+        else:
+            print(encode({name: {k: row[k] for k in ("signal", "use", "version")} for name, row in library.items()}))
+        return
+    if args.signal:
+        raise ValueError("Укажите --signal только для techniques.")
     if args.task is not None:
         prefix = re.fullmatch(r"(JEBIGA|ADE)-[0-9]{3,}", args.task)
-        if args.command in ("record", "staffing") or not prefix:
+        if args.command in ("record", "staffing", "start") or not prefix:
             raise ValueError("Укажите номер прежней задачи и команду чтения.")
         root = ".jebiga" if prefix[1] == "JEBIGA" else ".ade"
         task = check_path(check_path(check_path(Path.cwd() / root) / "tasks") / args.task)
@@ -628,6 +663,8 @@ def main():
     if args.command == "profiles":
         print(encode(profile_catalog()))
         return
+    if args.command == "start":
+        sources = method_sources.refresh(task, offline=args.offline)
     language = check_path(task.parents[1] / "language")
     localized = language.is_file() and language.read_text(encoding="utf-8").strip().split("-")[0] != "ru"
     path = check_path(task / "interview.sqlite")
@@ -636,6 +673,10 @@ def main():
           if args.task is not None else sqlite3.connect(path))
     try:
         state = run(db, batch, args.command == "history", localized=localized, task=task)
+        if args.command == "start":
+            state["source_review"] = {key: row["status"] for key, row in sources["sources"].items()
+                                      if row["status"] != "current"}
+            state["checked"] = sources.get("checked")
         if args.command == "staffing":
             requests = {k: d for k, d in state.get("domains", {}).items()
                         if d["status"] in ("staffing", "unavailable", "checking", "research")}
