@@ -1,5 +1,5 @@
 name = "development"
-version = "0.15.1"
+version = "0.16.0"
 description = "Разработка продукта от интервью до приёмки."
 
 entry = "jebiga_project_manager"
@@ -20,3 +20,10 @@ employee_required = true
 recruitment = "approval"
 training = "approval"
 qualification_update = "approval"
+
+[audit]
+role = "jebiga_project_auditor"
+work = "PROJECT_AUDIT"
+profile = "methods/audit/profile.toml"
+catalog = "methods/qualification/competencies.toml"
+plan = "business-plan.json"

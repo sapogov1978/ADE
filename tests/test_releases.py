@@ -19,6 +19,11 @@ SKILL = Path(".agents/skills/jebiga")
 ANALYST = "jebiga_business_analyst"
 
 
+def next_version(version):
+    base, patch = version.rsplit(".", 1)
+    return f"{base}.{int(patch) + 1}"
+
+
 class TestReleases(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -30,11 +35,11 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.9.3", "--team", "development",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.10.0", "--team", "development",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.6.0.zip"
-        self.team = self.out / "jebiga-team-development-0.15.1.zip"
-        self.package = self.out / "jebiga-roles-0.9.3.json"
+        self.module = self.out / "jebiga-management-0.7.0.zip"
+        self.team = self.out / "jebiga-team-development-0.16.0.zip"
+        self.package = self.out / "jebiga-roles-0.10.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None, settings=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), JEBIGA_HOME=str(self.home / "absent"))
@@ -255,7 +260,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         self.run_cli(self.cli, "new")
         origin = json.loads(self.package.read_text())
         old = origin["roles"]["jebiga_python"]
-        origin["version"] = "0.10.0"
+        origin["version"] = next_version(origin["version"])
         origin["roles"]["jebiga_python"] = old + "\n# Новая редакция\n"
         origin["roles"]["jebiga_extra"] = old.replace("jebiga_python", "jebiga_extra")
         self.package.write_text(json.dumps(origin))
@@ -986,12 +991,13 @@ print(json.dumps(reply))
         expected = self.run_cli(self.cli, "list")
         package = json.loads(self.package.read_text())
         roles = package["roles"]
+        newer = next_version(package["version"])
         changed = dict(roles, jebiga_qa=roles["jebiga_qa"] + "\n# Изменение\n")
         for edits in (dict(format="jebiga-roles/2"), dict(version="../unsafe"), dict(version="0.0.1"),
-                      dict(roles=changed), dict(version="0.10.0", roles=dict(roles, jebiga_qa="invalid")),
-                      dict(version="0.10.0", roles={"jebiga_qa": roles["jebiga_qa"]}),
-                      dict(version="0.10.0", roles=dict(roles, jebiga_business_analyst="invalid"))):
+                      dict(roles=changed), dict(version=newer, roles=dict(roles, jebiga_qa="invalid")),
+                      dict(version=newer, roles={"jebiga_qa": roles["jebiga_qa"]}),
+                      dict(version=newer, roles=dict(roles, jebiga_business_analyst="invalid"))):
             self.package.write_text(json.dumps({**package, **edits}))
             self.run_cli(self.cli, "install-roles", self.package, fail=True)
         self.assertEqual(self.run_cli(self.cli, "list"), expected)
-        self.assertEqual([p.name for p in (self.project / ".jebiga/catalogs").iterdir()], ["0.9.3.json"])
+        self.assertEqual([p.name for p in (self.project / ".jebiga/catalogs").iterdir()], [package["version"] + ".json"])

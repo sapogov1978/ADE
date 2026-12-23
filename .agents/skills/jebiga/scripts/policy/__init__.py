@@ -9,11 +9,11 @@ import tomllib
 
 import teams
 from teams import field, ROLE
-from . import budget, employees, qualification, staffing
+from . import audit, budget, employees, qualification, staffing
 from .staffing import MODES, PERMISSIONS
 
 
-TEAM_FIELDS = {"staffing", "qualification_required", "handoff"}
+TEAM_FIELDS = {"audit", "staffing", "qualification_required", "handoff"}
 NAME = "management"
 GUIDE = ".agents/skills/jebiga/references/management.md"
 API = 1
@@ -22,17 +22,18 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 15, 0):
-        raise ValueError("Для management 0.6.0 установите JEBIGA Core 0.15.0 или новее.")
+        raise ValueError("Для management 0.7.0 установите JEBIGA Core 0.15.0 или новее.")
     api = core
 
 
 def commands(parser, brief):
+    audit.commands(parser)
     employees.commands(parser)
     staffing.commands(parser)
     qualification.commands(parser)
     budget.commands(parser)
     brief.add_argument("--work", help="Выдать задание только при действующем допуске")
-    return {"staff", "qualify", "budget", "employee"}
+    return {"staff", "qualify", "budget", "employee", "audit"}
 
 
 def run(repo, args):
@@ -57,6 +58,11 @@ def run(repo, args):
     if args.command == "budget":
         return manage_budget(repo, args)
     task, rev = api.open_task(args.task)
+    if args.command == "audit":
+        with api.assignment_lock(task, "audit.lock"):
+            result = audit.run(api, registry, require_handoff, repo, task, rev, args)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.action == "trial" or (args.command == "staff" and args.action == "service"):
         api.show_language()
     if args.command == "staff":
@@ -93,6 +99,8 @@ def validate_team(config, entry, members):
             limit = policy["max_members"]
             if type(limit) is not int or limit < len(members) + 1:
                 raise ValueError("Лимит max_members должен вмещать начальный состав.")
+    if "audit" in config:
+        audit.validate(config, entry, members)
 
 
 def services(team):
@@ -114,10 +122,16 @@ def context(repo, task, rev, team):
     if ledger.events:
         print("Бюджет проекта — " + json.dumps(ledger.status()["resources"], ensure_ascii=False))
         print("Проверьте лимиты, заявки и резервы через budget status.")
+    state = None
     if api.check_path(task / "qualifications.json").exists():
-        print("Допуски — " + json.dumps(registry(repo, task, rev, ledger).status(), ensure_ascii=False))
+        state = registry(repo, task, rev, ledger)
+        print("Допуски — " + json.dumps(state.status(), ensure_ascii=False))
     elif requires_work(task, team):
         print("Команда требует проверки квалификации. Создайте профиль через qualify define.")
+    if state and team and "audit" in team.config:
+        history = audit.reviews(state, team.config["audit"])
+        if history:
+            print("Аудит — " + json.dumps(history[-1], ensure_ascii=False))
     if team and "staffing" in team.config:
         show_staff(repo, task, rev, team)
 
@@ -150,12 +164,15 @@ def require_handoff(task, team, work=None):
         with item.open("rb") as stream:
             if file_digest(stream, "sha256").hexdigest() != digest:
                 raise ValueError(error)
+    return qualification.digest(sorted(files))
 
 
 def before_result(repo, task, rev):
     team = teams.snapshot(task)
-    require_handoff(task, team)
+    handoff = require_handoff(task, team)
     state = registry(repo, task, rev)
+    if team and "audit" in team.config:
+        audit.gate(state, team.config["audit"], handoff)
     status = state.status()
     if state.ledger.limits:
         if any(r["task"] == task.name for r in state.ledger.active.values()):
@@ -231,6 +248,8 @@ def manage_budget(repo, args):
 
 def trial(repo, task, rev, state, agent):
     role, criteria = state.trial(agent)
+    if "audit" in state.profiles[state.work] and not state.ledger.limits:
+        raise ValueError("Для испытания аудитора нужны лимит и резерв.")
     state.ledger.require_overhead(task.name, f"trial.{state.candidates[agent]['id']}")
     print("Только для контрольного задания. Рабочего допуска нет.")
     print(json.dumps(criteria, ensure_ascii=False, indent=2))
@@ -250,6 +269,13 @@ def qualify(repo, task, rev, args):
         return trial(repo, task, rev, state, args.agent)
     count = len(state.log)
     result = state.run(args)
+    team = teams.snapshot(task)
+    rule = team.config.get("audit") if team else None
+    if rule:
+        if args.action in ("define", "candidate", "finish") and result["work"] == rule["work"]:
+            raise ValueError("Назначение и заключение аудитора оформляйте через audit.")
+        if args.action == "candidate" and result["role"] == rule["role"]:
+            raise ValueError("Аудитор не участвует в подготовке проверяемых материалов.")
     if args.action == "define":
         require_handoff(task, teams.snapshot(task), result["work"])
     if len(state.log) != count:
@@ -300,13 +326,19 @@ def prepare_run(repo, task, rev, args, config):
 
 def before_brief(repo, task, rev, args, config=None):
     role, work = args.role, args.work
+    team = teams.snapshot(task)
     if work:
-        require_handoff(task, teams.snapshot(task), work)
+        handoff = require_handoff(task, team, work)
     state = registry(repo, task, rev)
+    if work and team and "audit" in team.config:
+        rule = team.config["audit"]
+        if work == rule["work"]:
+            raise ValueError("Для независимого запуска используйте audit run.")
+        if work not in team.config.get("handoff", {}).get("preparation", ()):
+            audit.gate(state, rule, handoff, work)
     if not work:
         if state.profiles or state.ledger.limits:
             raise ValueError("Укажите задание через --work. Сначала проверьте допуск через qualify.")
-        team = teams.snapshot(task)
         if team and "staffing" in team.config and role in staffing.Roster(task, team).named_roles and config:
             raise ValueError("Укажите задание с допуском сотрудника через --work.")
         if team and (team.config.get("qualification_required") or team.config.get("staffing", {}).get("employee_required")):

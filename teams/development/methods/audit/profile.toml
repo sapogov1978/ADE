@@ -1,0 +1,18 @@
+task = "PROJECT_AUDIT"
+role = "jebiga_project_auditor"
+decision = "independent-review-v1"
+result = "Проверить указанную редакцию проекта и передать независимое заключение заказчику."
+access = ["flagship"]
+
+[required]
+project_audit = 3
+fact_checking = 2
+estimate_review = 2
+
+[runtime]
+tools = ["reasoning_max", "new_context", "read_only"]
+
+[reasons]
+project_audit = "При неверных связях между главами согласованный план может оказаться невыполнимым."
+fact_checking = "Ссылки могут не подтверждать вывод или восходить к одному источнику."
+estimate_review = "Сроки, затраты и доступные ресурсы могут расходиться."

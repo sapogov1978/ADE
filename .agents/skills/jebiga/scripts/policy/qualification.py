@@ -226,7 +226,7 @@ def read_log(task):
         raise ValueError("Проверьте журнал квалификации.")
     for i, row in enumerate(data, 1):
         if (not isinstance(row, dict) or row.get("id") != i or row.get("task") != task.name
-                or row.get("action") not in ("define", "candidate", "record", "admit", "finish")
+                or row.get("action") not in ("define", "candidate", "record", "admit", "finish", "audit_decision")
                 or not row.get("work") or not row.get("revision")
                 or row.get("digest") != digest({k: v for k, v in row.items() if k != "digest"})):
             raise ValueError(f"Проверьте запись {i} в журнале квалификации.")
