@@ -30,11 +30,11 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.9.2", "--team", "development",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.9.3", "--team", "development",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
         self.module = self.out / "jebiga-management-0.6.0.zip"
-        self.team = self.out / "jebiga-team-development-0.15.0.zip"
-        self.package = self.out / "jebiga-roles-0.9.2.json"
+        self.team = self.out / "jebiga-team-development-0.15.1.zip"
+        self.package = self.out / "jebiga-roles-0.9.3.json"
 
     def run_cli(self, *args, fail=False, stdin=None, settings=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), JEBIGA_HOME=str(self.home / "absent"))
@@ -994,4 +994,4 @@ print(json.dumps(reply))
             self.package.write_text(json.dumps({**package, **edits}))
             self.run_cli(self.cli, "install-roles", self.package, fail=True)
         self.assertEqual(self.run_cli(self.cli, "list"), expected)
-        self.assertEqual([p.name for p in (self.project / ".jebiga/catalogs").iterdir()], ["0.9.2.json"])
+        self.assertEqual([p.name for p in (self.project / ".jebiga/catalogs").iterdir()], ["0.9.3.json"])
