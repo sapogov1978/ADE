@@ -34,6 +34,12 @@ def feedback(key, text, more):
     return dict(op="answer", id=key, source="customer", answer=text, more=more)
 
 
+def domain(*refs, key="D1", sufficient=True):
+    return dict(op="domain", id=key, topic="Цель работы", depends=list(refs),
+                need="Сверить условия с замыслом", sufficient=sufficient,
+                basis="Подтверждено заказчиком" if sufficient else "Неизвестны исключения")
+
+
 def draft(**updates):
     return dict(dict(title="Выдача заказов", problem="Покупатели ждут выдачи оплаченного заказа.",
                      impact="Некоторые уходят без заказа.", outcome="Получить заказ без повторного визита.",
@@ -79,7 +85,7 @@ class TestInterview(unittest.TestCase):
         self.assertFalse(saved["ready_for_draft"])
         self.commit(question("thanks", areas=["speech"]), ask("thanks", "Благодарность"))
         self.commit(answer("thanks", "Помощь гостям фестиваля"), wrap("end"))
-        self.commit(feedback("end", "Всё.", False))
+        self.commit(feedback("end", "Всё.", False), domain("goal", "thanks"))
         self.assertTrue(self.state["ready_for_draft"])
         other = sqlite3.connect(":memory:")
         self.addCleanup(other.close)
@@ -136,7 +142,7 @@ class TestInterview(unittest.TestCase):
                         feedback("end", "нет", "false"), dict(op="reopen", id="end")):
             with self.assertRaises(ValueError):
                 self.commit(invalid)
-        self.commit(feedback("end", "Нет, всё.", False))
+        self.commit(feedback("end", "Нет, всё.", False), domain("a", "b"))
         self.assertTrue(self.state["ready_for_draft"])
         self.assertFalse(self.state["approved"])
         self.assertNotIn("result", self.state["nodes"]["end"])
@@ -218,11 +224,54 @@ class TestInterview(unittest.TestCase):
         self.assertIn("market", self.state["blockers"])
         self.assertEqual(self.state["rounds"], 1)
 
+    def test_gap_blocks_draft_until_reassessment_or_review(self):
+        self.commit(question("goal", areas=list(self.state["missing"])), answer("goal", "Построить космолёт"))
+        self.assertEqual(self.state["unassessed"], ["goal"])
+        self.assertFalse(self.state["ready_for_draft"])
+        for invalid in (domain(), domain("absent"), dict(domain("goal"), sufficient="yes"),
+                        dict(domain("goal"), basis=" ")):
+            with self.assertRaises(ValueError):
+                self.commit(invalid)
+        self.commit(domain("goal", sufficient=False))
+        self.assertEqual(self.state["domain_blockers"], {"D1": "staffing"})
+        self.commit(dict(op="staffing", id="D1", route="unavailable", search="Каталог проекта",
+                         reason="Нет подтверждённой компетенции", next="Запросить внешнюю проверку"))
+        self.assertEqual(interview.run(self.db)["domain_blockers"], {"D1": "unavailable"})
+        with self.assertRaises(ValueError):
+            self.commit(draft=draft())
+        with self.assertRaises(ValueError):
+            self.commit(domain("goal"))
+        with self.assertRaises(ValueError):
+            self.commit(dict(op="expert", id="D1", finding="Готово", source="Отчёт"))
+        self.commit(answer("goal", "Нужен рисунок для выставки"))
+        self.assertEqual(self.state["domain_blockers"], {"D1": "stale"})
+        self.commit(domain("goal"))
+        self.assertTrue(self.state["ready_for_draft"])
+        self.assertIn("n_goal -.-> d_D1", interview.diagram(self.state))
+
+    def test_one_new_direction_does_not_cancel_independent_review(self):
+        self.commit(question("A", areas=list(self.state["missing"])), answer("A", "Описать выдачу"),
+                    question("B"), answer("B", "Один склад"), domain("A"), domain("B", key="D2"))
+        self.assertTrue(self.state["ready_for_draft"])
+        self.commit(question("C", "A"), answer("C", "Возврат без номера"))
+        self.assertEqual(self.state["unassessed"], ["C"])
+        self.commit(domain("C", key="D3", sufficient=False))
+        for route in ("existing", "recruitment", "training", "qualification_update"):
+            self.commit(dict(op="staffing", id="D3", route=route, search="Роли и методики проекта",
+                             reason="Нужна проверка", agent="ann", skill="reservation"))
+            self.assertEqual(self.state["domain_blockers"], {"D3": "checking"})
+            self.assertFalse(self.state["ready_for_draft"])
+        self.commit(answer("A", "Описать выдачу по доверенности"))
+        self.assertEqual(self.state["domain_blockers"], {"D1": "stale", "D3": "stale"})
+        self.assertEqual(self.state["domains"]["D2"]["status"], "covered")
+        self.assertIn("C", self.state["blockers"])
+
     def test_approval_is_bound_to_revision(self):
         with self.assertRaises(ValueError):
             self.commit(draft=draft())
         for area in list(self.state["missing"]):
             self.commit(question(area, areas=[area]), answer(area, "подтверждено"))
+        self.commit(domain(*self.state["unassessed"]))
         self.assertTrue(self.state["ready_for_draft"])
         self.assertFalse(self.state["ready_for_review"])
         self.assertFalse(self.state["approved"])
@@ -238,6 +287,8 @@ class TestInterview(unittest.TestCase):
         self.assertTrue(self.state["approved"])
         self.assertFalse(self.state["ready_for_review"])
         self.commit(answer("intent", "Изменили цель"))
+        self.assertFalse(self.state["ready_for_draft"])
+        self.commit(domain(*self.state["unassessed"]))
         self.assertTrue(self.state["ready_for_draft"])
         self.assertFalse(self.state["approved"])
         with self.assertRaises(ValueError):
@@ -247,7 +298,7 @@ class TestInterview(unittest.TestCase):
         self.assertFalse(self.state["ready_for_draft"])
 
     def test_feedback_requires_new_document_and_explicit_approval(self):
-        self.commit(question("goal", areas=list(self.state["missing"])), answer("goal", "Без очереди"))
+        self.commit(question("goal", areas=list(self.state["missing"])), answer("goal", "Без очереди"), domain("goal"))
         self.commit(draft=draft())
         for number in (1, 2):
             self.commit(feedback=f"Замечание {number}", draft_version=number)
@@ -257,7 +308,7 @@ class TestInterview(unittest.TestCase):
             if number == 1:
                 with self.assertRaises(ValueError):
                     self.commit(draft=draft(revision_note="Ничего не изменилось"))
-                self.commit(answer("goal", "За один визит"))
+                self.commit(answer("goal", "За один визит"), domain("goal"))
                 self.assertEqual(self.state["draft"]["feedback"], ["Замечание 1"])
             revised = draft(scope=f"Магазин {number}", revision_note="Уточнили место выдачи")
             self.commit(draft=revised)
@@ -293,7 +344,7 @@ class TestInterview(unittest.TestCase):
             return run.stdout
 
         areas = list(self.state["missing"])
-        cli("record", changes=[question("goal", areas=areas), answer("goal", "Получить заказ")])
+        cli("record", changes=[question("goal", areas=areas), answer("goal", "Получить заказ"), domain("goal")])
         cli("handoff", fail=True)
         path = task / "problem-v1.md"
         path.symlink_to(task / "revision")

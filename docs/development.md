@@ -103,7 +103,7 @@ git config --local user.email "dev@example.org"
 Запускайте сборку из чистой копии проверенного коммита. Сценарий читает файлы рабочего каталога. Версию Core задаёт `CORE_VERSION` в `scripts/jebiga.py` навыка. Версию каталога задаёт параметр `--roles`. Артефакты помещаются в `dist/`.
 
 ```sh
-python3 tools/build_release.py --core --module management --roles 0.9.1 --expertise 0.2.0 --team development --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
+python3 tools/build_release.py --core --module management --roles 0.9.2 --expertise 0.2.0 --team development --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
 python3 tools/build_release.py --agent jebiga_project_manager --agent jebiga_business_analyst --agent jebiga_staffing
 ```
 

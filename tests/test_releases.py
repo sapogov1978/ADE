@@ -30,11 +30,11 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.9.1", "--team", "development",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.9.2", "--team", "development",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
         self.module = self.out / "jebiga-management-0.6.0.zip"
-        self.team = self.out / "jebiga-team-development-0.13.0.zip"
-        self.package = self.out / "jebiga-roles-0.9.1.json"
+        self.team = self.out / "jebiga-team-development-0.14.0.zip"
+        self.package = self.out / "jebiga-roles-0.9.2.json"
 
     def run_cli(self, *args, fail=False, stdin=None, settings=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), JEBIGA_HOME=str(self.home / "absent"))
@@ -544,22 +544,88 @@ print(json.dumps(reply))
         self.assertEqual(report["binding"]["agent"], "analyst_a")
         self.assertIn("work Запрос заказчика", report["result"])
 
-    def record_interview(self, **batch):
+    def record_interview(self, fail=False, **batch):
         script = self.first / "team/tools/interview.py"
         state = json.loads(self.run_cli(script))
         batch.update(version=state["version"], method=state["method"])
-        return json.loads(self.run_cli(script, "record", stdin=json.dumps(batch)))
+        result = self.run_cli(script, "record", stdin=json.dumps(batch), fail=fail)
+        if not fail:
+            return json.loads(result)
 
     def prepare_problem(self):
         areas = ["intent", "outcome", "scope", "authority", "success", "assumption"]
         self.record_interview(changes=[
             dict(op="open", id="Q", question="Зачем нужна проверка?", decision="Цель", impact="Критерии",
                  risk="Не учтём посетителей", owner="customer", when="сейчас", areas=areas),
-            dict(op="answer", id="Q", source="customer", answer="Найти очередь", result="Выявить задержку")])
+            dict(op="answer", id="Q", source="customer", answer="Найти очередь", result="Выявить задержку"),
+            dict(op="domain", id="D", depends=["Q"], topic="Цель", need="Сверить запрос",
+                 sufficient=True, basis="Заказчик уточнил цель")])
         self.record_interview(draft=dict(title="Посещение выставки", problem="Группа ждёт у входа.",
                                          impact="Экскурсия задерживается.", outcome="Выявить причину задержки.",
                                          scope="Вход на выставку", details="Сравнить время прихода и входа.",
                                          flow=["Приход группы", "Ожидание", "Вход"]))
+
+    def test_interview_staffing_and_expert_review_on_installed_team(self):
+        self.staffed_project()
+        script = self.first / "team/tools/interview.py"
+        goal = dict(op="open", id="Q", question="Что проверить?", decision="Цель", impact="Сценарий",
+                    risk="Пропустить очередь", owner="customer", when="сейчас",
+                    areas=["intent", "outcome", "scope", "authority", "success", "assumption"])
+        gap = dict(op="domain", id="D", topic="Вход на выставку", depends=["Q"], sufficient=False,
+                   need="Выявить пропуски в наблюдениях", basis="Нет примера входа группы")
+        self.record_interview(changes=[goal, dict(op="answer", id="Q", source="customer",
+                              answer="Очередь на входе", result="Выявить задержки"), gap])
+        request = json.loads(self.run_cli(script, "staffing"))
+        self.assertIn("jebiga_qa", request["catalog"])
+        self.assertIn("Кадров", request["service"])
+        self.assertEqual(request["requests"]["D"]["need"], gap["need"])
+        self.assertNotIn("nodes", request)
+        choice = dict(op="staffing", id="D", route="recruitment", agent="observer", skill="observation_planning",
+                      search="Проверены сотрудники и каталог", reason="Нет действующего наблюдателя")
+        self.record_interview(changes=[choice])
+        expert = dict(op="expert", id="D", revision=1, source="Журнал входа", finding="Есть отдельный вход для групп")
+        clear = dict(expert, no_gaps="Оба входа учтены")
+        self.record_interview(changes=[clear], fail=True)
+        self.propose("recruitment", "jebiga_qa", "--employee", "observer")
+        self.staff("approve", "1", "--decision", "Проверить полноту")
+        folder = ROOT / "examples/qualification"
+        work = self.first / "facts.toml"
+        decision = request["requests"]["D"]["decision"]
+        work.write_text((folder / "exhibition.toml").read_text().replace('"E1"', '"CHECK_FACTS"')
+                        .replace('"R1"', f'"{decision}"'))
+        q = (self.cli, "qualify", self.first.name)
+        self.run_cli(*q, "define", work, "--catalog", folder / "competencies.toml")
+        self.run_cli(*q, "candidate", "CHECK_FACTS", "observer", "--basis", "Проверить полноту")
+        self.record_interview(changes=[clear], fail=True)
+        (self.first / "trial.md").write_text("Проверил вход двух групп")
+        for skill in ("group_activity_design", "observation_planning"):
+            self.run_cli(*q, "record", "CHECK_FACTS", "observer", skill, "2", "pass",
+                         "--observed", "Выполнено", "--reviewer", "lead", "--proof", "trial.md")
+        self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Испытание пройдено")
+        self.run_cli(self.cli, "brief", self.first.name, "--work", "CHECK_FACTS")
+        for invalid in (dict(choice, agent="other"), dict(choice, skill="exhibition_layout")):
+            self.record_interview(changes=[invalid, clear], fail=True)
+        for invalid in (dict(clear, revision=2), expert, dict(expert, questions=["missing"])):
+            self.record_interview(changes=[invalid], fail=True)
+        followup = dict(goal, id="Q2", depends=["Q"], areas=["groups"], question="Учитываем вход групп?")
+        state = self.record_interview(changes=[
+            dict(op="area", name="groups", description="Групповой вход"), followup,
+            dict(expert, questions=["Q2"])])
+        self.assertEqual(state["domains"]["D"]["report"]["agent"], "observer")
+        self.assertEqual(state["blockers"], ["Q2"])
+        self.assertFalse(state["ready_for_draft"])
+        self.assertIn("d_D -.-> n_Q2", self.run_cli(script, "diagram"))
+        state = self.record_interview(changes=[dict(op="answer", id="Q2", source="customer",
+                                                    answer="Да", result="Включить группы")])
+        self.assertEqual(state["unassessed"], ["Q2"])
+        self.assertFalse(state["ready_for_draft"])
+        state = self.record_interview(changes=[dict(gap, id="D2", depends=["Q2"], topic="Группы",
+                                                     sufficient=True, basis="Есть журнал для обеих очередей")])
+        self.assertTrue(state["ready_for_draft"])
+        self.run_cli(script, "staffing", fail=True)
+        state = self.record_interview(changes=[gap, choice])
+        self.assertNotEqual(state["domains"]["D"]["decision"], decision)
+        self.record_interview(changes=[clear], fail=True)
 
     def test_recruitment_does_not_replace_admission_or_restore_it_after_release(self):
         self.staffed_project()
@@ -888,4 +954,4 @@ print(json.dumps(reply))
             self.package.write_text(json.dumps({**package, **edits}))
             self.run_cli(self.cli, "install-roles", self.package, fail=True)
         self.assertEqual(self.run_cli(self.cli, "list"), expected)
-        self.assertEqual([p.name for p in (self.project / ".jebiga/catalogs").iterdir()], ["0.9.1.json"])
+        self.assertEqual([p.name for p in (self.project / ".jebiga/catalogs").iterdir()], ["0.9.2.json"])

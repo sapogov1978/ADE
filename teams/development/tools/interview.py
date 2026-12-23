@@ -6,6 +6,7 @@ import html
 import json
 import re
 import sqlite3
+import subprocess
 import sys
 
 from pathlib import Path
@@ -87,6 +88,7 @@ def method(graph):
     rules, guidance, files = {}, {}, {}
     coverage = json.loads(method_file(folder / "coverage.json", files))
     method_file(folder / "interview.md", files)
+    method_file(folder / "domains.md", files)
     method_file(folder / "requirements_interview.expertise", files)
     add_areas(rules, "core", coverage.get("core") if isinstance(coverage, dict) else None)
     for name in graph["profiles"]:
@@ -115,6 +117,9 @@ def affected(nodes, key):
 
 def invalidate(graph, key, *, parent=None):
     changed = set(affected(graph["nodes"], key))
+    for domain in graph.get("domains", {}).values():
+        if not (changed | {key}).isdisjoint(domain["depends"]):
+            domain["status"] = "stale"
     if parent:
         changed.add(key)
     for k in changed:
@@ -173,7 +178,89 @@ def record_wrap(graph, key, change):
         graph.pop("branch")
 
 
-def amend(graph, change, rules):
+def project_command(task, action, *args):
+    if task is None:
+        raise ValueError("Для проверки нужен проект с установленной командой.")
+    root = task.parents[2]
+    cli = root / ".agents/skills/jebiga/scripts/jebiga.py"
+    result = subprocess.run([sys.executable, cli, action, task.name, *args], cwd=root,
+                            stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or "Проверьте установку JEBIGA.")
+    return result.stdout
+
+
+def expert_admission(task, domain, revision):
+    """Проверить назначение, компетенцию и допуск к проверке фактов."""
+    if type(revision) is not int or revision < 1:
+        raise ValueError("Укажите версию задания CHECK_FACTS в revision.")
+    history = json.loads(project_command(task, "qualify", "history", "CHECK_FACTS"))
+    selection = domain["selection"]
+    definition = next((e for e in reversed(history) if e["action"] == "define"), None)
+    if not definition or definition["profile"]["decision"] != domain["decision"]:
+        raise ValueError("Допуск CHECK_FACTS относится к другой области или к её прежней оценке.")
+    grant = next((e for e in reversed(history) if e["action"] == "admit"), None)
+    status = json.loads(project_command(task, "qualify", "status"))
+    work = next((s for s in status if s["work"] == "CHECK_FACTS"), {})
+    if (not grant or work.get("status") != "admitted" or work.get("funding_issue")
+            or grant["revision"] != revision or work["revision"] != revision
+            or grant["agent"] != selection["agent"] or work["agent"] != selection["agent"]
+            or selection["skill"] not in grant["evidence"]):
+        raise ValueError("Проверьте задание CHECK_FACTS, компетенцию, допуск сотрудника и резерв.")
+    return dict(agent=grant["agent"], role=grant["role"], revision=revision, admission=grant["id"])
+
+
+def assess_domain(graph, key, change, task):
+    domains = graph.setdefault("domains", {})
+    nodes = graph["nodes"]
+    domain = domains.get(key)
+    if change["op"] == "domain":
+        if domain and domain["status"] not in ("stale", "covered", "reviewed"):
+            raise ValueError("Сначала получите заключение или пересмотрите исходные ответы.")
+        refs = strings(change, "depends")
+        if not refs or any(nodes.get(k, {}).get("status") != "closed" or nodes[k].get("kind") == "wrap"
+                           for k in refs):
+            raise ValueError("Свяжите область с подтверждёнными ответами через depends.")
+        if type(change.get("sufficient")) is not bool:
+            raise ValueError("Оцените достаточность компетенций в sufficient.")
+        number = domain["number"] + 1 if domain else 1
+        domains[key] = dict(number=number, decision=f"{key}.{number}",
+                            topic=required(change, "topic"), need=required(change, "need"),
+                            basis=required(change, "basis"), depends=refs,
+                            status="covered" if change["sufficient"] else "staffing")
+        return
+    if not domain or domain["status"] not in ("staffing", "unavailable", "checking"):
+        raise ValueError("Нет действующего запроса на проверку этой области.")
+    if change["op"] == "staffing":
+        route = required(change, "route")
+        selection = dict(route=route, search=required(change, "search"), reason=required(change, "reason"))
+        if route == "unavailable":
+            selection["next"] = required(change, "next")
+            domain["status"] = "unavailable"
+        elif route in ("existing", "training", "qualification_update", "recruitment"):
+            selection.update(agent=required(change, "agent"), skill=required(change, "skill"))
+            domain["status"] = "checking"
+        else:
+            raise ValueError("Проверьте вариант подбора route.")
+        domain["selection"] = selection
+        return
+    if domain["status"] != "checking":
+        raise ValueError("Сначала запросите подбор у кадровой службы.")
+    report = dict(finding=required(change, "finding"), source=required(change, "source"))
+    questions = strings(change, "questions")
+    if questions and "no_gaps" in change:
+        raise ValueError("Укажите новые вопросы или обоснуйте отсутствие пробелов.")
+    for q in questions:
+        if (nodes.get(q, {}).get("status") != "open" or nodes[q].get("kind") == "wrap"
+                or not set(domain["depends"]).intersection(nodes[q]["depends"])):
+            raise ValueError("Свяжите открытые вопросы эксперта с исходными ответами области.")
+    if not questions:
+        report["no_gaps"] = required(change, "no_gaps")
+    report.update(expert_admission(task, domain, change.get("revision")))
+    domain.update(status="reviewed", report=report, questions=questions)
+
+
+def amend(graph, change, rules, task):
     op = required(change, "op")
     nodes = graph["nodes"]
     if op == "profile":
@@ -194,6 +281,9 @@ def amend(graph, change, rules):
     key = required(change, "id")
     if not KEY.fullmatch(key):
         raise ValueError("Недопустимый номер вопроса.")
+    if op in ("domain", "staffing", "expert"):
+        assess_domain(graph, key, change, task)
+        return
     if op == "wrap":
         wrap_branch(graph, key, change)
         return
@@ -254,7 +344,7 @@ def amend(graph, change, rules):
             raise ValueError("Решение заказчика требует его ответа.")
         answer = required(change, "answer")
         result = required(change, "result")
-        if node.get("result") != result:
+        if node.get("result") != result or node.get("answer") != answer:
             invalidate(graph, key)
         node.update(answer=answer, result=result, source=required(change, "source"), status="closed")
         node.pop("review", None)
@@ -294,11 +384,21 @@ def assess(graph, rules):
                 missing.pop(area, None)
         else:
             blockers.append(k)
-    return {"missing": missing, "blockers": blockers,
-            "ready_for_draft": not (missing or blockers or graph["pending"] or graph.get("branch"))}
+    unchecked = {k for k, node in graph["nodes"].items()
+                 if node["status"] == "closed" and node.get("kind") != "wrap"}
+    pending = {}
+    for key, domain in graph.get("domains", {}).items():
+        if domain["status"] != "stale":
+            unchecked.difference_update(domain["depends"])
+        if domain["status"] not in ("covered", "reviewed"):
+            pending[key] = domain["status"]
+    return {"missing": missing, "blockers": blockers, "unassessed": sorted(unchecked),
+            "domain_blockers": pending,
+            "ready_for_draft": not (missing or blockers or unchecked or pending
+                                    or graph["pending"] or graph.get("branch"))}
 
 
-def apply(graph, batch, rules, *, localized=False):
+def apply(graph, batch, rules, *, localized=False, task=None):
     changes = batch.get("changes")
     if not isinstance(changes, list) or not changes:
         raise ValueError("Нужен непустой список changes.")
@@ -309,7 +409,7 @@ def apply(graph, batch, rules, *, localized=False):
             raise ValueError("Операция ask или wrap должна завершать пакет.")
         if localized and change.get("op") == "wrap" and "question" not in change:
             raise ValueError("Для wrap передайте question и decision на языке заказчика.")
-        amend(graph, change, rules)
+        amend(graph, change, rules, task)
         op = change["op"]
         asked = op in ("ask", "wrap")
         if op == "answer" and graph["nodes"][required(change, "id")].get("more"):
@@ -337,6 +437,15 @@ def diagram(state, *, localized=False):
     for key, node in state["nodes"].items():
         for parent in node["depends"]:
             lines.append(f'    n_{parent} --> n_{key}')
+    for key, domain in state.get("domains", {}).items():
+        label = html.escape(" ".join(domain["topic"].split()))
+        marker = {"covered": "✓", "reviewed": "✓", "staffing": "?", "checking": "…",
+                  "unavailable": "!", "stale": "↻"}[domain["status"]]
+        lines.append(f'    d_{key}["{key} · {label} ({marker})"]')
+        for parent in domain["depends"]:
+            lines.append(f'    n_{parent} -.-> d_{key}')
+        for question in domain.get("questions", []):
+            lines.append(f'    d_{key} -.-> n_{question}')
     return "\n".join(lines)
 
 
@@ -437,7 +546,10 @@ def run(db, batch=None, history=False, *, localized=False, task=None):
                 if "draft" in graph:
                     graph["draft"]["stale"] = True
                 previous_profiles = graph["profiles"].copy()
-                apply(graph, batch, rules, localized=localized)
+                if previous != edition:
+                    for domain in graph.get("domains", {}).values():
+                        domain["status"] = "stale"
+                apply(graph, batch, rules, localized=localized, task=task)
                 if graph["profiles"] != previous_profiles:
                     rules, edition, guidance, files = method(graph)
             else:
@@ -464,12 +576,12 @@ def run(db, batch=None, history=False, *, localized=False, task=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", help="Прочитать прежнюю задачу из текущего проекта без записи")
-    parser.add_argument("command", choices=["show", "record", "history", "diagram", "profiles", "handoff"],
+    parser.add_argument("command", choices=["show", "record", "history", "diagram", "profiles", "handoff", "staffing"],
                         nargs="?", default="show")
     args = parser.parse_args()
     if args.task is not None:
         prefix = re.fullmatch(r"(JEBIGA|ADE)-[0-9]{3,}", args.task)
-        if args.command == "record" or not prefix:
+        if args.command in ("record", "staffing") or not prefix:
             raise ValueError("Укажите номер прежней задачи и команду чтения.")
         root = ".jebiga" if prefix[1] == "JEBIGA" else ".ade"
         task = check_path(check_path(check_path(Path.cwd() / root) / "tasks") / args.task)
@@ -490,7 +602,15 @@ def main():
           if args.task is not None else sqlite3.connect(path))
     try:
         state = run(db, batch, args.command == "history", localized=localized, task=task)
-        if args.command == "handoff":
+        if args.command == "staffing":
+            requests = {k: d for k, d in state.get("domains", {}).items()
+                        if d["status"] in ("staffing", "unavailable", "checking")}
+            if not requests or state.get("method_changed"):
+                raise ValueError("Нет актуальных запросов на подбор. Проверьте show.")
+            print(encode(dict(task=task.name, version=state["version"], work="CHECK_FACTS", requests=requests,
+                              service=project_command(task, "staff", "service"),
+                              catalog=project_command(task, "list"))))
+        elif args.command == "handoff":
             if not state["approved"]:
                 raise ValueError("Нет согласованной актуальной редакции описания проблемы.")
             print(state["draft"]["text"], end="")
