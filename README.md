@@ -88,7 +88,7 @@ flowchart TB
 
 **Подключайте методики по задаче.** В сообщениях о бронировании редактору нужно ещё и проверять сроки. Вынесите [порядок проверки](docs/usage.md#как-добавить-методику) в `.expertise`. Теперь для фразы «Бронь действует 10» редактор должен запросить единицу времени. В других задачах тот же редактор может работать без этой проверки. [Проверить компетенцию](docs/usage.md#как-определить-и-проверить-компетенцию) можно на контрольном задании.
 
-**Добавляйте способы управления.** В каталоге есть 18 подходов, включая Agile, Waterfall, Lean и Six Sigma. Для своего подхода опишите условия выбора и действия команды в [файле `.methodology`](.agents/skills/jebiga/references/governance.md#как-добавить-методологию).
+**Добавляйте способы управления.** Менеджер сам выбирает подход для каждого направления работы. В [справочнике по управлению](docs/management-guide.md#методологии) есть 18 подходов и руководств, включая Agile, Waterfall, Lean и Six Sigma. Для своего подхода опишите условия выбора и действия команды в [файле `.methodology`](.agents/skills/jebiga/references/governance.md#как-добавить-методологию).
 
 **Найдите готовую основу.** Ищите описания ролей на [GitHub](https://github.com/msitarzewski/agency-agents), примеры агентов в [Hugging Face Spaces](https://huggingface.co/spaces) и методики в [Skills.sh](https://skills.sh/). Менеджеру можно поручить поиск и [адаптацию под JEBIGA](docs/usage.md#где-искать-готовые-решения). Готовые роли и методики можно переносить между проектами.
 
@@ -145,3 +145,5 @@ python3 .agents/skills/jebiga/scripts/jebiga.py new --team guide
 ## Подробнее
 
 [Задачи](docs/usage.md) · [Память и граф](.agents/skills/jebiga/references/workspace.md) · [Модели и ключи](.agents/skills/jebiga/references/runtime.md) · [Агенты и экспертизы](.agents/skills/jebiga/references/extensions.md) · [Разработка](docs/development.md)
+
+Справочники команды · [Методики интервью](docs/analyst-guide.md) · [Методологии управления](docs/management-guide.md)

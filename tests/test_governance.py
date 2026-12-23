@@ -77,6 +77,26 @@ class ManagementTests(unittest.TestCase):
         self.cli(*q, "admit", work, who, "--reason", "Проверено")
         self.cli("budget", "reserve", self.n, work)
 
+    def test_management_guide(self):
+        guide = (ROOT / "docs/management-guide.md").read_text(encoding="utf-8")
+        catalog = self.manage("methods")
+        for name, method in catalog.items():
+            with self.subTest(method=name):
+                rule = f"../components/management_methods/methods/management/{name}.methodology"
+                rows = [line for line in guide.splitlines() if f"]({rule})" in line]
+                self.assertEqual(len(rows), 1)
+                self.assertIn(f"[{method['title']}]({method['source']})", rows[0])
+
+        tracks = json.loads(guide.split("```json\n", 1)[1].split("```", 1)[0])
+        report = self.manage("assess", self.file("tracks.json", tracks))["entry"]
+        self.assertEqual(set(report["options"]), {"lean", "six_sigma", "lean_six_sigma"})
+        self.assertEqual(report["shortlist"]["improvement"], ["lean_six_sigma"])
+        del tracks["entry"]["facts"]["measurements"]
+        report = self.manage("assess", self.file("tracks.json", tracks))["entry"]
+        self.assertEqual(set(report["options"]), {"lean"})
+        for name in ("six_sigma", "lean_six_sigma"):
+            self.assertEqual(report["gaps"][name]["missing"], ["measurements"])
+
     def test_method_selection_and_snapshot(self):
         context = self.cli("context", self.n)
         self.assertIn("management_practice", context)
