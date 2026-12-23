@@ -1,6 +1,10 @@
 from pathlib import Path
+import json
+import shutil
 import sqlite3
+import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +32,13 @@ def wrap(key):
 
 def feedback(key, text, more):
     return dict(op="answer", id=key, source="customer", answer=text, more=more)
+
+
+def draft(**updates):
+    return dict(dict(title="Выдача заказов", problem="Покупатели ждут выдачи оплаченного заказа.",
+                     impact="Некоторые уходят без заказа.", outcome="Получить заказ без повторного визита.",
+                     scope="Только выдача в магазине.", details="## Проверка\n\nПолучить заказ за один визит.",
+                     flow=["Заказ оплачен", "Очередь", "Повторный визит"]), **updates)
 
 
 class TestInterview(unittest.TestCase):
@@ -65,11 +76,11 @@ class TestInterview(unittest.TestCase):
                     question("goal", areas=areas), answer("goal", "Поблагодарить волонтёров"))
         saved = interview.run(self.db)
         self.assertEqual(saved["missing"], {"speech": "Что важно упомянуть в речи"})
-        self.assertFalse(saved["ready_for_review"])
+        self.assertFalse(saved["ready_for_draft"])
         self.commit(question("thanks", areas=["speech"]), ask("thanks", "Благодарность"))
         self.commit(answer("thanks", "Помощь гостям фестиваля"), wrap("end"))
         self.commit(feedback("end", "Всё.", False))
-        self.assertTrue(self.state["ready_for_review"])
+        self.assertTrue(self.state["ready_for_draft"])
         other = sqlite3.connect(":memory:")
         self.addCleanup(other.close)
         self.assertNotIn("speech", interview.run(other)["missing"])
@@ -109,7 +120,7 @@ class TestInterview(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.commit(wrap("early"))
         self.commit(answer("b", "Мяч улетает"))
-        self.assertFalse(self.state["ready_for_review"])
+        self.assertFalse(self.state["ready_for_draft"])
         with self.assertRaises(ValueError):
             self.commit(approval="Согласовано")
         with self.assertRaisesRegex(ValueError, "wrap"):
@@ -126,7 +137,7 @@ class TestInterview(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.commit(invalid)
         self.commit(feedback("end", "Нет, всё.", False))
-        self.assertTrue(self.state["ready_for_review"])
+        self.assertTrue(self.state["ready_for_draft"])
         self.assertFalse(self.state["approved"])
         self.assertNotIn("result", self.state["nodes"]["end"])
         with self.assertRaises(ValueError):
@@ -171,7 +182,7 @@ class TestInterview(unittest.TestCase):
             self.commit(question(k), ask(k))
             self.commit(answer(k, text))
         self.assertTrue(self.state["checkpoint"])
-        self.assertFalse(self.state["ready_for_review"])
+        self.assertFalse(self.state["ready_for_draft"])
         self.assertIn("authority", self.state["missing"])
         self.commit(question("rank", "Q5", "Q11", "Q12", areas=["comparison"]), ask("rank"))
         self.commit(answer("rank", "Обсудить раздельные рейтинги"))
@@ -209,18 +220,106 @@ class TestInterview(unittest.TestCase):
 
     def test_approval_is_bound_to_revision(self):
         with self.assertRaises(ValueError):
-            self.commit(approval="да")
+            self.commit(draft=draft())
         for area in list(self.state["missing"]):
             self.commit(question(area, areas=[area]), answer(area, "подтверждено"))
+        self.assertTrue(self.state["ready_for_draft"])
+        self.assertFalse(self.state["ready_for_review"])
+        self.assertFalse(self.state["approved"])
+        for invalid in (dict(approval="да"), dict(draft_version=1, approval="да"),
+                        dict(draft=draft(), approval="да"), dict(draft=draft(problem=" "))):
+            with self.assertRaises(ValueError):
+                self.commit(**invalid)
+        self.commit(draft=draft())
         self.assertTrue(self.state["ready_for_review"])
+        with self.assertRaises(ValueError):
+            self.commit(approval="да", draft_version=1, version=0)
+        self.commit(approval="Согласовано", draft_version=1)
+        self.assertTrue(self.state["approved"])
+        self.assertFalse(self.state["ready_for_review"])
+        self.commit(answer("intent", "Изменили цель"))
+        self.assertTrue(self.state["ready_for_draft"])
         self.assertFalse(self.state["approved"])
         with self.assertRaises(ValueError):
-            self.commit(approval="да", version=0)
-        self.commit(approval="Согласовано")
-        self.assertTrue(self.state["approved"])
+            self.commit(approval="Согласовано", draft_version=1)
         self.commit(question("new", "intent"))
         self.assertFalse(self.state["approved"])
-        self.assertFalse(self.state["ready_for_review"])
+        self.assertFalse(self.state["ready_for_draft"])
+
+    def test_feedback_requires_new_document_and_explicit_approval(self):
+        self.commit(question("goal", areas=list(self.state["missing"])), answer("goal", "Без очереди"))
+        self.commit(draft=draft())
+        for number in (1, 2):
+            self.commit(feedback=f"Замечание {number}", draft_version=number)
+            self.assertFalse(interview.run(self.db)["ready_for_review"])
+            with self.assertRaises(ValueError):
+                self.commit(approval="Да", draft_version=number)
+            if number == 1:
+                with self.assertRaises(ValueError):
+                    self.commit(draft=draft(revision_note="Ничего не изменилось"))
+                self.commit(answer("goal", "За один визит"))
+                self.assertEqual(self.state["draft"]["feedback"], ["Замечание 1"])
+            revised = draft(scope=f"Магазин {number}", revision_note="Уточнили место выдачи")
+            self.commit(draft=revised)
+            self.assertEqual(self.state["draft"]["number"], number + 1)
+            self.assertFalse(self.state["approved"])
+            for invalid in (dict(approval="Да", draft_version=number), dict(approval="Да"),
+                            dict(approval="Да", feedback="Нет", draft_version=number + 1)):
+                with self.assertRaises(ValueError):
+                    self.commit(**invalid)
+        self.commit(approval="Согласовано", draft_version=3)
+        self.assertTrue(interview.run(self.db)["approved"])
+        history = interview.run(self.db, history=True)
+        self.assertEqual([h["feedback"] for h in history if "feedback" in h], ["Замечание 1", "Замечание 2"])
+        self.commit(feedback="Нужно исправить", draft_version=3)
+        self.assertFalse(self.state["approved"])
+
+    def test_handoff_requires_exact_approved_file_in_task(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        task = Path(temp.name) / ".jebiga/tasks/JEBIGA-001"
+        shutil.copytree(interview.ROOT, task / "team")
+        (task / "revision").touch()
+        script = task / "team/tools/interview.py"
+
+        def cli(action, *, fail=False, **data):
+            if data:
+                state = json.loads(cli("show"))
+                data.update(version=state["version"], method=state["method"])
+            run = subprocess.run([sys.executable, script, action], input=json.dumps(data),
+                                 text=True, capture_output=True)
+            self.assertEqual(run.returncode, int(fail), run.stderr)
+            self.assertNotIn("Traceback", run.stderr)
+            return run.stdout
+
+        areas = list(self.state["missing"])
+        cli("record", changes=[question("goal", areas=areas), answer("goal", "Получить заказ")])
+        cli("handoff", fail=True)
+        path = task / "problem-v1.md"
+        path.symlink_to(task / "revision")
+        cli("record", draft=draft(), fail=True)
+        path.unlink()
+        cli("record", draft=draft())
+        original = path.read_text()
+        self.assertIn("flowchart TD", original)
+        cli("handoff", fail=True)
+        cli("record", draft_version=1, feedback="Исправьте границы")
+        cli("record", draft=draft(scope="Выдача в пункте", revision_note="Изменили место выдачи"))
+        self.assertEqual(path.read_text(), original)
+        latest = task / "problem-v2.md"
+        text = latest.read_text()
+        latest.write_text("Другой документ")
+        cli("record", draft_version=2, approval="Согласовано", fail=True)
+        latest.write_text(text)
+        cli("record", draft_version=2, approval="Согласовано")
+        self.assertEqual(cli("handoff"), text)
+        latest.unlink()
+        self.assertTrue(json.loads(cli("show"))["document_changed"])
+        cli("handoff", fail=True)
+        latest.write_text(text)
+        guide = task / "team/methods/interview/interview.md"
+        guide.write_text(guide.read_text() + "\nНовая методика\n")
+        cli("handoff", fail=True)
 
     def test_bad_branch_rejected_atomically(self):
         malformed = question("Q")

@@ -1,7 +1,10 @@
 """Правила управления командой. Подключаются при установке доверенного модуля."""
 
+from contextlib import closing
 from functools import lru_cache
+from hashlib import file_digest
 import json
+import sqlite3
 import tomllib
 
 import teams
@@ -10,7 +13,7 @@ from . import budget, employees, qualification, staffing
 from .staffing import MODES, PERMISSIONS
 
 
-TEAM_FIELDS = {"staffing", "qualification_required"}
+TEAM_FIELDS = {"staffing", "qualification_required", "handoff"}
 NAME = "management"
 GUIDE = ".agents/skills/jebiga/references/management.md"
 API = 1
@@ -19,7 +22,7 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 15, 0):
-        raise ValueError("Для management 0.5.1 установите JEBIGA Core 0.15.0 или новее.")
+        raise ValueError("Для management 0.6.0 установите JEBIGA Core 0.15.0 или новее.")
     api = core
 
 
@@ -66,6 +69,15 @@ def run(repo, args):
 def validate_team(config, entry, members):
     if type(config.get("qualification_required", False)) is not bool:
         raise ValueError("Поле qualification_required принимает true или false.")
+    if "handoff" in config:
+        rule = config["handoff"]
+        if (not config.get("qualification_required") or not isinstance(rule, dict)
+                or rule.keys() != {"preparation", "database"}):
+            raise ValueError("Для handoff включите проверку допуска и задайте preparation и database.")
+        if not teams.strings(rule, "preparation", qualification.IDENT):
+            raise ValueError("В preparation укажите подготовительные задания.")
+        if "/" in teams.relative(field(rule, "database")):
+            raise ValueError("Храните базу handoff в каталоге задачи.")
     if "staffing" in config:
         policy = config["staffing"]
         if not isinstance(policy, dict) or policy.keys() - {"service", "max_members", "employee_required", *PERMISSIONS}:
@@ -110,8 +122,39 @@ def context(repo, task, rev, team):
         show_staff(repo, task, rev, team)
 
 
+def require_handoff(task, team, work=None):
+    """Проверить согласованные файлы без запуска инструментов команды."""
+    rule = team.config.get("handoff") if team else None
+    if not rule or work in rule["preparation"]:
+        return
+    path = teams.checked(task / rule["database"])
+    error = "Для продолжения согласуйте результат подготовительного этапа по правилам команды."
+    if not path.is_file():
+        raise ValueError(error)
+    try:
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            db.execute("PRAGMA trusted_schema = OFF")
+            files = db.execute("SELECT path, sha256 FROM handoff_files").fetchall()
+    except sqlite3.Error as exc:
+        raise ValueError(error) from exc
+    if not files:
+        raise ValueError(error)
+    for name, digest in files:
+        if not isinstance(name, str):
+            raise ValueError(error)
+        item = task
+        for part in teams.relative(name).split("/"):
+            item = teams.checked(item / part)
+        if not item.is_file():
+            raise ValueError(error)
+        with item.open("rb") as stream:
+            if file_digest(stream, "sha256").hexdigest() != digest:
+                raise ValueError(error)
+
+
 def before_result(repo, task, rev):
     team = teams.snapshot(task)
+    require_handoff(task, team)
     state = registry(repo, task, rev)
     status = state.status()
     if state.ledger.limits:
@@ -199,12 +242,16 @@ def trial(repo, task, rev, state, agent):
 
 
 def qualify(repo, task, rev, args):
+    if args.action in ("candidate", "trial", "admit", "finish"):
+        require_handoff(task, teams.snapshot(task), None if args.action == "finish" else args.work)
     state = registry(repo, task, rev)
     if args.action == "trial":
         state.select(args.work)
         return trial(repo, task, rev, state, args.agent)
     count = len(state.log)
     result = state.run(args)
+    if args.action == "define":
+        require_handoff(task, teams.snapshot(task), result["work"])
     if len(state.log) != count:
         api.write_atomic(task / "qualifications.json", json.dumps(state.log, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -236,6 +283,7 @@ def resolve_run(repo, task, rev, args):
 
 def prepare_run(repo, task, rev, args, config):
     if args.trial is not None:
+        require_handoff(task, teams.snapshot(task), args.work)
         state = registry(repo, task, rev)
         state.select(args.work)
         actor = state.candidates.get(args.trial)
@@ -252,6 +300,8 @@ def prepare_run(repo, task, rev, args, config):
 
 def before_brief(repo, task, rev, args, config=None):
     role, work = args.role, args.work
+    if work:
+        require_handoff(task, teams.snapshot(task), work)
     state = registry(repo, task, rev)
     if not work:
         if state.profiles or state.ledger.limits:

@@ -45,13 +45,20 @@ def references():
     return check_path(check_path(ROOT / "methods") / "interview")
 
 
-def read_profile(name):
+def method_file(path, files):
+    raw = check_path(path).read_bytes()
+    if files is not None:
+        files["team/" + path.relative_to(ROOT).as_posix()] = hashlib.sha256(raw).hexdigest()
+    return raw
+
+
+def read_profile(name, files=None):
     if not KEY.fullmatch(name) or name in ("core", "task"):
         raise ValueError("Проверьте имя профиля.")
     path = check_path(check_path(references() / "profiles") / f"{name}.json")
     if not path.is_file():
         raise ValueError(f"Не найден профиль проверки {name}.")
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(method_file(path, files))
     if not isinstance(data, dict):
         raise ValueError(f"Проверьте формат профиля {name}.")
     required(data, "use")
@@ -77,20 +84,20 @@ def add_areas(rules, name, areas):
 def method(graph):
     # На действующую задачу влияют только общая методика и выбранные профили.
     folder = references()
-    coverage = json.loads(check_path(folder / "coverage.json").read_bytes())
-    guide = check_path(folder / "interview.md").read_bytes()
-    guide += check_path(folder / "requirements_interview.expertise").read_bytes()
-    rules, guidance = {}, {}
+    rules, guidance, files = {}, {}, {}
+    coverage = json.loads(method_file(folder / "coverage.json", files))
+    method_file(folder / "interview.md", files)
+    method_file(folder / "requirements_interview.expertise", files)
     add_areas(rules, "core", coverage.get("core") if isinstance(coverage, dict) else None)
     for name in graph["profiles"]:
         if name != "core":
-            data = read_profile(name)
+            data = read_profile(name, files)
             add_areas(rules, name, data.get("areas"))
             guidance[name] = data["guidance"]
-    edition = hashlib.sha256(guide + encode([rules, guidance]).encode()).hexdigest()[:16]
+    edition = hashlib.sha256(encode(files).encode()).hexdigest()[:16]
     if graph.get("custom_areas"):
         add_areas(rules, "task", graph["custom_areas"])
-    return rules, edition, guidance
+    return rules, edition, guidance, files
 
 
 def affected(nodes, key):
@@ -288,7 +295,7 @@ def assess(graph, rules):
         else:
             blockers.append(k)
     return {"missing": missing, "blockers": blockers,
-            "ready_for_review": not (missing or blockers or graph["pending"] or graph.get("branch"))}
+            "ready_for_draft": not (missing or blockers or graph["pending"] or graph.get("branch"))}
 
 
 def apply(graph, batch, rules, *, localized=False):
@@ -333,7 +340,80 @@ def diagram(state, *, localized=False):
     return "\n".join(lines)
 
 
-def run(db, batch=None, history=False, *, localized=False):
+def problem_document(data, number):
+    """Сохранить формулировки аналитика на языке заказчика."""
+    if not isinstance(data, dict):
+        raise ValueError("Передайте описание проблемы в draft.")
+    title = required(data, "title")
+    paragraphs = [required(data, key) for key in ("problem", "impact", "outcome", "scope", "details")]
+    flow = data.get("flow")
+    if not isinstance(flow, list) or len(flow) < 2 or not all(isinstance(s, str) and s.strip() for s in flow):
+        raise ValueError("Укажите минимум два шага схемы в flow.")
+    labels = [html.escape(" ".join(s.split())) for s in flow]
+    chart = " --> ".join(f'p{i}["{label}"]' for i, label in enumerate(labels))
+    return "\n\n".join([f"# {title} · v{number}", *paragraphs,
+                        f"```mermaid\nflowchart TD\n    {chart}\n```"]) + "\n"
+
+
+def document_matches(draft, task):
+    if task is None:
+        return True
+    path = task / f'problem-v{draft["number"]}.md'
+    return not path.is_symlink() and path.is_file() and path.read_bytes() == draft["text"].encode("utf-8")
+
+
+def review_status(graph, rules, current_method, task):
+    status = assess(graph, rules)
+    if not current_method:
+        status.update(ready_for_draft=False, method_changed=True)
+    draft = graph.get("draft")
+    matches = bool(draft and document_matches(draft, task))
+    if draft and not matches:
+        status["document_changed"] = True
+    current = matches and status["ready_for_draft"] and not draft.get("stale") and not draft.get("feedback")
+    if current:
+        status["ready_for_draft"] = False
+    accepted = graph.get("approval", {}).get("draft_version")
+    status["approved"] = bool(current and accepted == draft["number"])
+    status["ready_for_review"] = bool(current and not status["approved"])
+    return status
+
+
+def review(graph, batch, status, version, task):
+    last = graph.get("draft")
+    if "draft" in batch:
+        if not status["ready_for_draft"]:
+            raise ValueError("Проверьте полноту интервью и состояние последней редакции.")
+        number = last["number"] + 1 if last else 1
+        text = problem_document(batch["draft"], number)
+        basis = last["graph_version"] if last and not last.get("stale") else version
+        draft = dict(number=number, graph_version=basis, file=f"problem-v{number}.md", text=text)
+        if last:
+            draft["revision_note"] = required(batch["draft"], "revision_note")
+            if last.get("feedback") and last["text"] == problem_document(batch["draft"], last["number"]):
+                raise ValueError("Учтите замечания заказчика в тексте новой редакции.")
+        if task is not None:
+            # При повторе после сбоя допустим только тот же файл.
+            if not document_matches(draft, task):
+                with check_path(task / draft["file"]).open("xb") as f:
+                    f.write(text.encode("utf-8"))
+        graph["draft"] = draft
+        graph.pop("approval", None)
+        return
+
+    number = batch.get("draft_version")
+    if not last or type(number) is not int or number != last["number"]:
+        raise ValueError("Укажите номер последней редакции в draft_version.")
+    if "feedback" in batch:
+        last.setdefault("feedback", []).append(required(batch, "feedback"))
+        graph.pop("approval", None)
+    elif status["ready_for_review"]:
+        graph["approval"] = dict(version=version, draft_version=number, reply=required(batch, "approval"))
+    else:
+        raise ValueError("Сначала представьте актуальную редакцию описания проблемы.")
+
+
+def run(db, batch=None, history=False, *, localized=False, task=None):
     with db:
         db.execute("CREATE TABLE IF NOT EXISTS revisions (version INTEGER PRIMARY KEY, method TEXT, changes TEXT, graph TEXT)")
         if history:
@@ -343,39 +423,49 @@ def run(db, batch=None, history=False, *, localized=False):
             db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT version, method, graph FROM revisions ORDER BY version DESC LIMIT 1").fetchone()
         graph = json.loads(row[2]) if row else {"profiles": ["core"], "rounds": 0, "pending": None, "nodes": {}}
-        rules, edition, guidance = method(graph)
+        rules, edition, guidance, files = method(graph)
         version, previous = row[:2] if row else (0, edition)
         if batch is not None:
             if not isinstance(batch, dict) or batch.get("version") != version:
                 raise ValueError("Версия изменилась. Прочитайте граф снова.")
             if batch.get("method") != edition:
                 raise ValueError("Сверьте актуальную методику и её версию.")
-            if "approval" in batch:
-                if "changes" in batch or not assess(graph, rules)["ready_for_review"] or previous != edition:
-                    raise ValueError("Сначала устраните пробелы и представьте актуальную версию.")
-                graph["approval"] = {"version": version, "reply": required(batch, "approval")}
-            else:
+            if len(batch.keys() & {"changes", "draft", "feedback", "approval"}) != 1:
+                raise ValueError("Запишите граф, черновик, замечания или согласие отдельным пакетом.")
+            if "changes" in batch:
                 graph.pop("approval", None)
+                if "draft" in graph:
+                    graph["draft"]["stale"] = True
                 previous_profiles = graph["profiles"].copy()
                 apply(graph, batch, rules, localized=localized)
                 if graph["profiles"] != previous_profiles:
-                    rules, edition, guidance = method(graph)
+                    rules, edition, guidance, files = method(graph)
+            else:
+                status = review_status(graph, rules, previous == edition, task)
+                if previous != edition:
+                    raise ValueError("Сначала сверьте граф с изменённой методикой.")
+                review(graph, batch, status, version, task)
             version += 1
             db.execute("INSERT INTO revisions VALUES (?,?,?,?)", (version, edition, encode(batch), encode(graph)))
+            # Согласие и его отзыв должны быть видны модулю управления одновременно с редакцией графа.
+            db.execute("CREATE TABLE IF NOT EXISTS handoff_files (path TEXT PRIMARY KEY, sha256 TEXT NOT NULL)")
+            db.execute("DELETE FROM handoff_files")
+            if "approval" in batch:
+                draft = graph["draft"]
+                files[draft["file"]] = hashlib.sha256(draft["text"].encode("utf-8")).hexdigest()
+                db.executemany("INSERT INTO handoff_files VALUES (?,?)", files.items())
             previous = edition
-        status = assess(graph, rules)
-        if previous != edition:
-            status.update(ready_for_review=False, method_changed=True)
+        status = review_status(graph, rules, previous == edition, task)
         turns = graph["rounds"] + graph.get("withdrawn", 0)
         return dict(graph, **status, version=version, method=edition, guidance=guidance, turns=turns,
-                    checkpoint=bool(turns and turns % 12 == 0),
-                    approved=bool(graph.get("approval") and status["ready_for_review"]))
+                    checkpoint=bool(turns and turns % 12 == 0))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", help="Прочитать прежнюю задачу из текущего проекта без записи")
-    parser.add_argument("command", choices=["show", "record", "history", "diagram", "profiles"], nargs="?", default="show")
+    parser.add_argument("command", choices=["show", "record", "history", "diagram", "profiles", "handoff"],
+                        nargs="?", default="show")
     args = parser.parse_args()
     if args.task is not None:
         prefix = re.fullmatch(r"(JEBIGA|ADE)-[0-9]{3,}", args.task)
@@ -399,8 +489,13 @@ def main():
     db = (sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
           if args.task is not None else sqlite3.connect(path))
     try:
-        state = run(db, batch, args.command == "history", localized=localized)
-        print(diagram(state, localized=localized) if args.command == "diagram" else encode(state))
+        state = run(db, batch, args.command == "history", localized=localized, task=task)
+        if args.command == "handoff":
+            if not state["approved"]:
+                raise ValueError("Нет согласованной актуальной редакции описания проблемы.")
+            print(state["draft"]["text"], end="")
+        else:
+            print(diagram(state, localized=localized) if args.command == "diagram" else encode(state))
     finally:
         db.close()
 

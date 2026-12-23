@@ -107,7 +107,7 @@ python3 "$jebiga" employee register analyst_a jebiga_business_analyst --runtime 
 python3 "$jebiga" staff JEBIGA-001 propose recruitment jebiga_business_analyst --employee analyst_a --stage 'Интервью' --goal 'Зафиксировать требования' --reason 'Проверить исходную идею'
 python3 "$jebiga" staff JEBIGA-001 approve 1 --decision 'Заказчик согласовал назначение'
 python3 "$jebiga" qualify JEBIGA-001 candidate DISCOVERY analyst_a --basis 'Нужен анализ требований'
-echo 'Контрольное задание. Выделите факты и задайте один вопрос по запросу «Хочу убрать очередь».' |
+echo 'Контрольное задание. Выделите факты и задайте один вопрос по запросу «Хочу убрать очередь». Покажите, как два разных ответа изменят описание проблемы. Исправьте первый вариант с учётом замечания «Только для оплаченных заказов».' |
   python3 "$jebiga" run JEBIGA-001 --work DISCOVERY --trial analyst_a
 ```
 

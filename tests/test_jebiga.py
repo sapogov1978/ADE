@@ -224,7 +224,7 @@ class TestJEBIGA(unittest.TestCase):
                  "--proof", "trial.md", "--observed", "Два действия", "--method", "requirements_interview")
         self.jebiga(*grant)
         self.assertIn("ba1", self.jebiga(*brief, "--work", "DISCOVERY"))
-        self.jebiga("result", "JEBIGA-001", stdin="Проверенный результат")
+        self.jebiga("result", "JEBIGA-001", stdin="Допуск не заменяет согласование", fail=True)
 
     def test_local_role_trial_and_installed_interview(self):
         self.add_development_team()
