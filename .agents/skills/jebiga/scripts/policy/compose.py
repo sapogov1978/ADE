@@ -8,9 +8,10 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import teams
 
-from . import publications
+from . import governance, publications
 
 FIELDS = {
+    *governance.FLAGS,
     "name",
     "description",
     "needs",
@@ -85,7 +86,7 @@ def describe(read, name):
         teams.field(data, "card")
     for field, pattern in (("needs", teams.NAME), ("requires", teams.ROLE)):
         teams.strings(data, field, pattern)
-    for key in ("service_required", "qualification_required"):
+    for key in ("service_required", "qualification_required", *governance.FLAGS):
         if key in data and data[key] is not True:
             raise ValueError("Требование компонента должно иметь значение true — " + key)
     return data
@@ -124,7 +125,7 @@ def manifest(fields):
     return "\n".join(rows) + "\n"
 
 
-def build(args, read):
+def build(args, read, extensions=None):
     name = teams.field(vars(args), "name", teams.NAME)
     goal = teams.field(vars(args), "goal")
     entry = teams.field(vars(args), "entry", teams.ROLE)
@@ -164,6 +165,9 @@ def build(args, read):
             raise ValueError("Для компонента " + part + " укажите кадровую службу через --service.")
         if data.get("qualification_required"):
             config["qualification_required"] = True
+        for key in governance.FLAGS:
+            if data.get(key):
+                config[key] = True
         for key in ("audit", "handoff"):
             if key in data:
                 if key in rules or not isinstance(data[key], dict):
@@ -208,6 +212,17 @@ def build(args, read):
     for path, raw in files.items():
         if path.endswith(".publication"):
             publications.template(raw, Path(path).name)
+    if config.get("governance") and extensions:
+        for path in sorted(teams.checked(extensions).glob("*.methodology")):
+            key = "methods/local/" + path.name
+            if key in files:
+                raise ValueError("Повтор файла " + key)
+            files[key] = teams.read_file(extensions, path.name)
+            flow["methods"].append(key)
+    if config.get("governance") and not governance.catalog(files):
+        raise ValueError("Нужны описания методологий.")
+    if config.get("governance") and entry != governance.profiles(files, config)["MANAGE"]["role"]:
+        raise ValueError("Для этого сценария назначьте ведущим менеджера проекта.")
     if cards:
         flow["template"] = "task.md"
         files["task.md"] = "# JEBIGA-NNN\n\n" + goal + "\n\n" + "\n\n".join(cards) + "\n"
@@ -240,7 +255,7 @@ def run(api, repo, args):
         ):
             raise ValueError("Для просмотра каталога укажите только --list и при необходимости --from.")
         return listing(keys, read)
-    team, parts = build(args, read)
+    team, parts = build(args, read, api.STATE / "extensions")
     if args.archive:
         api.validate_team(team, *api.current_catalog(repo, rev))
         buffer = BytesIO()

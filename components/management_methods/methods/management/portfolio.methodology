@@ -1,0 +1,15 @@
+name = "portfolio"
+title = "Portfolio Management"
+version = "1.0.0"
+family = "portfolio"
+source = "https://pm2.europa.eu/pm2-methodologies/pm2-portfolio-management_en"
+checked = "2026-12-23"
+when = ["shared_resources","projects"]
+exclude = []
+steps = "Сопоставьте вклад проектов и конкуренцию за исполнителей. Представьте сценарии распределения ресурсов владельцу."
+output = "Приоритеты проектов и границы полномочий"
+revisit = "Проекты конкурируют за один ресурс"
+trial = "Сравните перенос проекта и дополнительный найм."
+
+[required]
+tailoring = 2

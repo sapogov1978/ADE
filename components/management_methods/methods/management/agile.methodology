@@ -1,0 +1,15 @@
+name = "agile"
+title = "Agile"
+version = "1.0.0"
+family = "cycle"
+source = "https://agilemanifesto.org/iso/ru/principles.html"
+checked = "2026-12-23"
+when = ["uncertain","feedback"]
+exclude = ["irreversible"]
+steps = "Проверяйте небольшое изменение с пользователями. По отклику уточняйте следующий результат."
+output = "Проверенный результат итерации и отзыв"
+revisit = "Исчез доступ к обратной связи"
+trial = "Уточните план, если пользователь не может проверить прототип."
+
+[required]
+tailoring = 2

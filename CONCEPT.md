@@ -87,6 +87,12 @@ Core ведёт состояние задач и обеспечивает обм
 
 При разработке самой среды JEBIGA команда ведёт [журнал изменений](CHANGELOG.md), сохраняет решения в RMS Memory и обновляет [граф репозитория](graphify-out/README.md). Память JEBIGA содержит правила работы над средой. Каждая задача заказчика имеет отдельную историю.
 
+## Управление проектом
+
+[Менеджер проекта](roles/management/jebiga_project_manager.toml) координирует исполнение. Для выбора стратегии можно подключить [руководителя проекта](roles/management/jebiga_executive_manager.toml). Для нескольких связанных заданий внутри одной области доступен [руководитель направления](roles/management/jebiga_workstream_lead.toml). [ADR-0012](docs/adr/0012-management-levels.md) определяет их полномочия.
+
+[ADR-0013](docs/adr/0013-methodologies.md) разделяет компетенции руководителя и правила работы команды. [ADR-0014](docs/adr/0014-execution.md) связывает график с планом, проверкой, назначением и приёмкой. [ADR-0015](docs/adr/0015-continuous-improvement.md) задаёт проверку эффективности изменений.
+
 ## Product & Business
 
 - [Business Analyst](roles/product/jebiga_business_analyst.toml) проводит интервью. Готовит описание проблемы и дорабатывает его по замечаниям заказчика.

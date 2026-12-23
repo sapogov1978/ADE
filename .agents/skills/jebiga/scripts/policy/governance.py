@@ -1,0 +1,433 @@
+"""Выбор методологий и согласование порядка работы. Модуль management."""
+
+import json
+import tomllib
+from datetime import date
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import teams
+
+from . import audit, execution, plan
+from .qualification import IDENT, digest, levels, proof, text
+
+JOURNAL = "management-history.json"
+FLAGS = ("governance", "strategic", "execution")
+
+
+def commands(parser):
+    cmd = parser.add_parser("manage", help="Обосновать подходы и вести согласованный график")
+    cmd.add_argument("task")
+    actions = cmd.add_subparsers(dest="action", required=True)
+    for action in (
+        "methods",
+        "status",
+        "preview",
+        "history",
+        "portfolio",
+        "assess",
+        "propose",
+        "decide",
+        "step",
+        "improve",
+        "suspend",
+    ):
+        sub = actions.add_parser(action)
+        if action in ("assess", "propose", "improve"):
+            sub.add_argument("file", type=Path)
+        if action in ("propose", "decide", "step", "improve", "suspend"):
+            sub.add_argument("--base", type=int, required=True, help="Версия журнала из status")
+        if action == "decide":
+            sub.add_argument("decision", choices=("approve", "revise"))
+            sub.add_argument("--statement", required=True)
+        if action in ("step", "suspend"):
+            sub.add_argument("--reason", required=True)
+        if action == "step":
+            sub.add_argument("work")
+            sub.add_argument("event", choices=sorted(execution.TRANSITIONS))
+            sub.add_argument("--reviewer")
+            sub.add_argument("--proof")
+            sub.add_argument("--remaining", type=int, help="Остаток работы в минутах")
+
+
+def validate(config):
+    if any(type(config.get(k, False)) is not bool for k in FLAGS):
+        raise ValueError("Проверьте признаки управления.")
+    if (config.get("execution") or config.get("strategic")) and not config.get("governance"):
+        raise ValueError("Сначала подключите управление.")
+    if config.get("governance") and not (
+        config.get("qualification_required") and config.get("staffing", {}).get("employee_required")
+    ):
+        raise ValueError("Для управления нужны назначения и допуски.")
+    if config.get("execution") and "audit" not in config:
+        raise ValueError("Для исполнения требуется итоговый аудит.")
+
+
+def method(raw, filename):
+    item = tomllib.loads(raw)
+    plan.fields(
+        item,
+        [
+            "name",
+            "title",
+            "version",
+            "family",
+            "source",
+            "checked",
+            "when",
+            "exclude",
+            "steps",
+            "output",
+            "revisit",
+            "trial",
+            "required",
+        ],
+        ["conflicts"],
+    )
+    if teams.field(item, "name", teams.NAME) + ".methodology" != filename:
+        raise ValueError("Имя методологии расходится с именем файла.")
+    teams.field(item, "version", teams.VERSION)
+    teams.field(item, "family", teams.NAME)
+    if date.fromisoformat(teams.field(item, "checked")) > date.today():
+        raise ValueError("Дата проверки источника в будущем.")
+    source = urlsplit(teams.field(item, "source"))
+    if source.scheme != "https" or not source.hostname or source.username is not None:
+        raise ValueError("Укажите открытый источник HTTPS.")
+    for key in ("title", "steps", "output", "revisit", "trial"):
+        teams.field(item, key)
+    when = teams.strings(item, "when", teams.NAME)
+    if not when or set(when).intersection(teams.strings(item, "exclude", teams.NAME)):
+        raise ValueError("Проверьте условия применения методологии.")
+    if item["name"] in teams.strings(item, "conflicts", teams.NAME) or not levels(item["required"]):
+        raise ValueError("Проверьте совместимость и компетенции.")
+    return item
+
+
+def catalog(files):
+    result = {}
+    for path, raw in files.items():
+        if path.endswith(".methodology"):
+            item = method(raw, Path(path).name)
+            if item["name"] in result:
+                raise ValueError("Повтор методологии " + item["name"])
+            result[item["name"]] = item
+    return result
+
+
+def assess(methods, tracks, final=False):
+    if not isinstance(tracks, dict) or not tracks:
+        raise ValueError("Опишите хотя бы одно направление.")
+    report = {}
+    for name, row in tracks.items():
+        text(name, "направление", IDENT)
+        plan.fields(row, ["facts"], ["choice", "reason"])
+        facts = row["facts"]
+        if not isinstance(facts, dict) or not facts:
+            raise ValueError("Укажите наблюдения и источники.")
+        for key, basis in facts.items():
+            text(key, "факт", teams.NAME)
+            text(basis, "основание")
+        options, gaps = {}, {}
+        for key, item in methods.items():
+            missing = set(item["when"]) - facts.keys()
+            conflict = set(item["exclude"]) & facts.keys()
+            if not missing and not conflict:
+                options[key] = {k: item[k] for k in ("family", "steps", "output", "revisit", "required")}
+            elif set(item["when"]) & facts.keys():
+                gaps[key] = {"missing": sorted(missing), "excluded": sorted(conflict)}
+        choice = teams.strings(row, "choice", teams.NAME)
+        if final:
+            text(row.get("reason"), "обоснование выбора")
+            if not choice:
+                raise ValueError("Нет подхода. Уточните условия или дополните каталог.")
+        families = set()
+        for key in choice:
+            if key not in options:
+                raise ValueError("Условия применения не выполнены — " + key)
+            family = options[key]["family"]
+            if family in families or set(methods[key].get("conflicts", [])) & set(choice):
+                raise ValueError("Несовместимые подходы. Разделите направления или выберите один вариант.")
+            families.add(family)
+        # Показываем наиболее точное совпадение. При равных основаниях решает руководитель.
+        shortlist = {}
+        for key in options:
+            family = options[key]["family"]
+            if not any(
+                other["family"] == family and set(methods[key]["when"]) < set(methods[k]["when"])
+                for k, other in options.items()
+            ):
+                shortlist.setdefault(family, []).append(key)
+        report[name] = {"options": options, "gaps": gaps, "shortlist": shortlist, "choice": choice}
+    return report
+
+
+def read(task):
+    if not teams.checked(task / JOURNAL).exists():
+        return []
+    log = json.loads(teams.read_file(task, JOURNAL))
+    parent = None
+    for i, event in enumerate(plan.items(log, JOURNAL), 1):
+        if (
+            not isinstance(event, dict)
+            or event.get("id") != i
+            or event.get("parent") != parent
+            or event.get("digest") != digest({k: v for k, v in event.items() if k != "digest"})
+        ):
+            raise ValueError("Проверьте целостность журнала управления.")
+        parent = event["digest"]
+    return log
+
+
+def active(log):
+    return next((e for e in reversed(log) if e["action"] == "propose"), None)
+
+
+def phase(log):
+    row = next((e for e in reversed(log) if e["action"] in ("propose", "decide", "suspend")), None)
+    return row.get("decision", row["action"]) if row else "empty"
+
+
+def profiles(files, config):
+    result = {}
+    for key in ["MANAGE", "STRATEGY"] if config.get("strategic") else ["MANAGE"]:
+        name = f"methods/management/{key.lower()}.toml"
+        profile = tomllib.loads(files.get(name, ""))
+        if profile.get("task") != key or not levels(profile.get("required")):
+            raise ValueError("Проверьте профиль управления " + name)
+        teams.field(profile, "role", teams.ROLE)
+        result[key] = profile
+    return result
+
+
+def leaders(state, team):
+    return {
+        work: execution.admission(state, work, spec["required"], role=spec["role"])
+        for work, spec in profiles(team.files, team.config).items()
+    }
+
+
+def current(state, team, handoff, log, approved=True):
+    row = active(log)
+    if not row or (approved and phase(log) != "approve"):
+        raise ValueError("Согласуйте действующую редакцию управления.")
+    if row["basis"] != digest([team.files, handoff]):
+        raise ValueError("Изменились основания или методики. Пересмотрите порядок работы.")
+    if team.config.get("execution"):
+        doc = plan.current(state.task, team.config["audit"], handoff)
+        if not doc or row["plan"] != digest(doc):
+            raise ValueError("Пересмотрите график для новой редакции плана.")
+    return row
+
+
+def propose(data, state, team, handoff, methods, log):
+    run = team.config.get("execution")
+    plan.fields(
+        data,
+        ["tracks", "goal", "authority", "overhead", "alternatives", "reason"] + (["jobs", "wip"] if run else []),
+    )
+    for key in ("goal", "authority", "overhead", "alternatives", "reason"):
+        text(data[key], key)
+    assess(methods, data["tracks"], True)
+    jobs = {}
+    doc = None
+    if run:
+        doc = plan.current(state.task, team.config["audit"], handoff)
+        if not doc:
+            raise ValueError("Сначала соберите редакцию плана.")
+        jobs = execution.prepare(doc, data, team, methods, state, active(log))
+    return {
+        "data": data,
+        "jobs": jobs,
+        "methods": {k: methods[k] for track in data["tracks"].values() for k in track["choice"]},
+        "basis": digest([team.files, handoff]),
+        "plan": digest(doc) if doc else None,
+        "managers": leaders(state, team),
+    }
+
+
+def status(state, team, log, handoff):
+    result = {
+        "version": len(log),
+        "phase": phase(log),
+        "budget": state.ledger.status()["spent_by_task"].get(state.task.name, {}),
+    }
+    if active(log):
+        result["proposal"] = active(log)["id"]
+        try:
+            row = current(state, team, handoff, log, False)
+            if row["jobs"]:
+                result.update(execution.schedule(state, row, log))
+                if phase(log) == "approve":
+                    if result["closed"] < len(row["jobs"]) and leaders(state, team) != row["managers"]:
+                        result["hold"] = "Изменились допуски руководителей."
+                    audit.gate(state, team.config["audit"], handoff)
+        except (ValueError, OSError) as error:
+            result["hold"] = str(error)
+    return result
+
+
+def run(api, state, team, args, require_handoff):
+    if not team or not team.config.get("governance"):
+        raise ValueError("Подключите компонент management_methods.")
+    action, task = args.action, state.task
+    log = read(task)
+    if action == "history":
+        return log
+    if action == "portfolio":
+        return execution.portfolio(api.STATE)
+    methods = catalog(team.files)
+    if action == "preview":
+        row = active(log)
+        if not row:
+            raise ValueError("Сначала подготовьте предложение.")
+        return preview(row, row["methods"], phase(log))
+    if action == "methods":
+        return {
+            k: dict(item, age_days=(date.today() - date.fromisoformat(item["checked"])).days)
+            for k, item in methods.items()
+        }
+    if action in ("assess", "propose", "improve"):
+        data = json.loads(teams.checked(args.file).read_text(encoding="utf-8"))
+    if action == "assess":
+        return assess(methods, data)
+    if action == "status":
+        try:
+            return status(state, team, log, require_handoff(task, team))
+        except ValueError as error:
+            return {"version": len(log), "phase": phase(log), "hold": str(error)}
+    if args.base != len(log) or teams.checked(task / "result.md").exists():
+        raise ValueError("Задача закрыта или изменилась версия журнала. Сверьте manage status.")
+    event = {"action": action, "id": len(log) + 1, "at": plan.now(), "parent": log[-1]["digest"] if log else None}
+    if action == "suspend":
+        if phase(log) != "approve":
+            raise ValueError("Нет действующего решения.")
+        event["reason"] = text(args.reason, "причина")
+    else:
+        handoff = require_handoff(task, team)
+        if action == "propose":
+            if phase(log) == "approve":
+                raise ValueError("Сначала приостановите прежний порядок через suspend.")
+            event.update(propose(data, state, team, handoff, methods, log))
+        else:
+            row = current(state, team, handoff, log, action != "decide")
+            if action == "decide":
+                if phase(log) != "propose" or leaders(state, team) != row["managers"]:
+                    raise ValueError("Проверьте редакцию и назначения руководителей.")
+                event.update(
+                    decision=args.decision, statement=text(args.statement, "слова заказчика"), proposal=row["id"]
+                )
+            elif action == "improve":
+                event.update(execution.experiment(data, task))
+            else:
+                if not row["jobs"]:
+                    raise ValueError("Для графика нужен компонент execution.")
+                audit.gate(state, team.config["audit"], handoff)
+                if args.event != "block" and leaders(state, team) != row["managers"]:
+                    raise ValueError("Проверьте допуски руководителей.")
+                event.update(execution.transition(api.STATE, state, row, log, args))
+    event["digest"] = digest(event)
+    api.write_atomic(task / JOURNAL, plan.encode(log + [event]))
+    if action == "propose":
+        return {"proposal": event["id"], "phase": "propose", "jobs": len(event["jobs"])}
+    return event
+
+
+def gate(state, team, handoff, work=None, finish=None):
+    """Защитить выдачу, приёмку и закрытие через штатные команды модуля."""
+    if not team or not team.config.get("governance"):
+        return
+    controls = {"MANAGE", "STRATEGY"}
+    if work:
+        if work in team.config.get("handoff", {}).get("preparation", ()):
+            return
+        if not team.config.get("execution"):
+            return
+        outlines = plan.read(state.task)["outlines"]
+        if outlines and work in {c["work"] for c in outlines[-1]["chapters"]}:
+            return
+        if work in controls and not finish:
+            return
+    log = read(state.task)
+    row = current(state, team, handoff, log)
+    if not row["jobs"]:
+        return
+    audit.gate(state, team.config["audit"], handoff)
+    schedule = execution.schedule(state, row, log)
+    if not work or work in controls:
+        if schedule["closed"] != len(row["jobs"]):
+            raise ValueError("Сначала закройте все задания согласованного графика.")
+        return
+    if leaders(state, team) != row["managers"]:
+        raise ValueError("Проверьте назначения руководителей.")
+    node = schedule["jobs"].get(work)
+    if not node or node["wait"] or node["state"] != ("accepted" if finish else "running"):
+        raise ValueError("Проверьте график, зависимости и состояние через manage status.")
+    job = row["jobs"][work]
+    execution.binding(state, work, job, node)
+    if finish:
+        if finish.proof != node["proof"] or proof(state.task, finish.proof) != node["checksum"]:
+            raise ValueError("Закройте задание по принятой версии результата.")
+        return
+    print("Входные данные — " + job["inputs"])
+    print("Приёмка — " + job["acceptance"])
+    print("Остановка — " + job["stop"])
+    methods = catalog(team.files)
+    for key in row["data"]["tracks"][job["track"]]["choice"]:
+        print(methods[key]["steps"], methods[key]["output"])
+
+
+def preview(row, methods, status):
+    data = row["data"]
+    labels = {
+        "propose": "На согласовании",
+        "approve": "Согласовано",
+        "revise": "На доработке",
+        "suspend": "Приостановлено",
+    }
+    lines = [f"# Порядок работы · редакция {row['id']}", labels[status], ""]
+    for key, title in (
+        ("goal", "Цель"),
+        ("authority", "Полномочия"),
+        ("overhead", "Стоимость управления"),
+        ("alternatives", "Варианты"),
+        ("reason", "Обоснование"),
+    ):
+        lines.extend([f"## {title}", "", data[key], ""])
+    for name, track in data["tracks"].items():
+        lines.extend([f"## {name}", "", track["reason"], ""])
+        lines.extend("- " + fact for fact in track["facts"].values())
+        for key in track["choice"]:
+            item = methods[key]
+            lines.extend(
+                [
+                    "",
+                    f"### [{item['title']}]({item['source']}) · {item['version']}",
+                    "",
+                    item["steps"],
+                    "",
+                    "**Результат.** " + item["output"],
+                    "",
+                    "**Когда пересмотреть подход.** " + item["revisit"],
+                ]
+            )
+        lines.append("")
+    if row["jobs"]:
+        lines.extend(
+            [
+                "## График",
+                "",
+                f"Одновременно можно назначить до {data['wip']} заданий.",
+                "",
+                "```mermaid",
+                "flowchart TD",
+            ]
+        )
+        names = {k: "job" + str(i) for i, k in enumerate(row["jobs"])}
+        for key, job in row["jobs"].items():
+            lines.append(f'    {names[key]}["{key} · {job["minutes"]} мин"]')
+        for key, job in row["jobs"].items():
+            lines.extend(f"    {names[parent]} --> {names[key]}" for parent in job["depends"])
+        lines.extend(["```", ""])
+        for key, job in row["jobs"].items():
+            lines.append(f"- **{key}** {job['result']} Приоритет {job['priority']}.")
+    return "\n".join(lines)

@@ -1,0 +1,15 @@
+name = "prince2"
+title = "PRINCE2"
+version = "1.0.0"
+family = "governance"
+source = "https://www.peoplecert.org/browse-certifications/project-programme-and-portfolio-management/PRINCE2-2/PRINCE2-7-foundation-3579"
+checked = "2026-12-23"
+when = ["stages","tolerances"]
+exclude = []
+steps = "Проверьте обоснование проекта и пределы полномочий на каждом этапе. При прогнозе выхода за пределы подготовьте варианты."
+output = "Прогноз отклонений и решение по этапу"
+revisit = "Прогноз выходит за согласованные пределы"
+trial = "Разберите превышение срока без превышения бюджета."
+
+[required]
+tailoring = 2

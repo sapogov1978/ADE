@@ -1,0 +1,16 @@
+name = "sample"
+title = "Проверка на пробной группе"
+version = "1.0.0"
+family = "pilot"
+source = "https://www.apm.org.uk/resources/what-is-project-management/what-is-a-life-cycle/"
+checked = "2026-12-23"
+when = ["pilot_group", "feedback"]
+exclude = ["irreversible"]
+conflicts = []
+steps = "Проверьте инструкцию на одной группе. Зафиксируйте шаг, на котором участникам нужна помощь."
+output = "Список затруднений и повторная проверка исправлений."
+revisit = "Группа перестала отражать условия применения."
+trial = "Объясните, можно ли перенести вывод с опытных сотрудников на новичков."
+
+[required]
+tailoring = 2

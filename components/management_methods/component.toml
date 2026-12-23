@@ -1,0 +1,33 @@
+name = "management_methods"
+description = "Подбор подходов по наблюдениям и согласование порядка работы."
+needs = ["coordination"]
+requires = ["jebiga_project_manager"]
+governance = true
+methods = [
+    "methods/management/manage.toml",
+    "methods/management/management_practice.expertise",
+    "methods/management/waterfall.methodology",
+    "methods/management/agile.methodology",
+    "methods/management/scrum.methodology",
+    "methods/management/kanban.methodology",
+    "methods/management/spiral.methodology",
+    "methods/management/v_model.methodology",
+    "methods/management/hybrid.methodology",
+    "methods/management/lean.methodology",
+    "methods/management/six_sigma.methodology",
+    "methods/management/lean_six_sigma.methodology",
+    "methods/management/kaizen.methodology",
+    "methods/management/toc.methodology",
+    "methods/management/tqm.methodology",
+    "methods/management/pm2.methodology",
+    "methods/management/pmbok.methodology",
+    "methods/management/prince2.methodology",
+    "methods/management/msp.methodology",
+    "methods/management/portfolio.methodology",
+]
+instructions = """
+ПМ ведёт основной чат. Откройте .agents/skills/jebiga/references/governance.md. Для простой работы оставьте минимальный состав. До согласования описания проблемы соблюдайте ограничения интервью. После согласования проверьте допуск MANAGE по профилю methods/management/manage.toml. Дайте кандидату новый пример. Попросите обосновать выбор и повторить его после изменения цели или потери исполнителя.
+По каждому направлению запишите факты с источниками. Выполните manage assess, сравните варианты и стоимость управления. Запишите предложение через manage propose. Покажите заказчику документ из manage preview на языке проекта. Зафиксируйте замечания или согласие на конкретную редакцию через manage decide. Не просите заказчика выбирать методологию. При смене условий вернитесь к проверке.
+"""
+[expertise]
+jebiga_project_manager = ["management_practice"]

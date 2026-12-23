@@ -9,11 +9,11 @@ import tomllib
 
 import teams
 from teams import field, ROLE
-from . import audit, budget, compose, employees, plan, qualification, staffing
+from . import audit, budget, compose, employees, governance, plan, qualification, staffing
 from .staffing import MODES, PERMISSIONS
 
 
-TEAM_FIELDS = {"audit", "staffing", "qualification_required", "handoff"}
+TEAM_FIELDS = {*governance.FLAGS, "audit", "staffing", "qualification_required", "handoff"}
 NAME = "management"
 GUIDE = ".agents/skills/jebiga/references/management.md"
 API = 1
@@ -22,12 +22,13 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 17, 0):
-        raise ValueError("Для management 0.9.0 установите JEBIGA Core 0.17.0 или новее.")
+        raise ValueError("Для management 0.10.0 установите JEBIGA Core 0.17.0 или новее.")
     api = core
 
 
 def commands(parser, brief):
     compose.commands(parser)
+    governance.commands(parser)
     plan.commands(parser)
     audit.commands(parser)
     employees.commands(parser)
@@ -35,7 +36,7 @@ def commands(parser, brief):
     qualification.commands(parser)
     budget.commands(parser)
     brief.add_argument("--work", help="Выдать задание только при действующем допуске")
-    return {"staff", "qualify", "budget", "employee", "audit", "plan", "compose"}
+    return {"staff", "qualify", "budget", "employee", "audit", "plan", "compose", "manage"}
 
 
 def run(repo, args):
@@ -66,11 +67,23 @@ def run(repo, args):
     if args.command == "budget":
         return manage_budget(repo, args)
     task, rev = api.open_task(args.task)
+    if args.command == "manage":
+        with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
+            result = governance.run(api, registry(repo, task, rev), teams.snapshot(task), args, require_handoff)
+        print(result if args.action == "preview" else json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.command == "plan":
         with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
             team = teams.snapshot(task)
             handoff = None if args.action in ("formats", "history") else require_handoff(task, team)
-            result = plan.run(api, registry(repo, task, rev), team, args, handoff, audit.gate)
+            state = registry(repo, task, rev)
+            result = plan.run(api, state, team, args, handoff, audit.gate)
+            if args.action == "handoff" and team.config.get("execution"):
+                log = governance.read(task)
+                row = governance.current(state, team, handoff, log)
+                if governance.leaders(state, team) != row["managers"]:
+                    raise ValueError("Проверьте допуски руководителей.")
+                result.update(management=row["id"], schedule=row["data"]["jobs"])
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
     if args.command == "audit":
@@ -114,6 +127,7 @@ def validate_team(config, entry, members):
             limit = policy["max_members"]
             if type(limit) is not int or limit < len(members) + 1:
                 raise ValueError("Лимит max_members должен вмещать начальный состав.")
+    governance.validate(config)
     if "audit" in config:
         audit.validate(config, entry, members)
 
@@ -147,6 +161,9 @@ def context(repo, task, rev, team):
         history = audit.reviews(state, team.config["audit"])
         if history:
             print("Аудит — " + json.dumps(history[-1], ensure_ascii=False))
+    if team and team.config.get("governance"):
+        events = governance.read(task)
+        print(f"Управление — {governance.phase(events)} · версия {len(events)}. Проверьте manage status.")
     if team and "staffing" in team.config:
         show_staff(repo, task, rev, team)
 
@@ -188,6 +205,7 @@ def before_result(repo, task, rev):
     state = registry(repo, task, rev)
     if team and "audit" in team.config:
         audit.gate(state, team.config["audit"], handoff)
+    governance.gate(state, team, handoff)
     status = state.status()
     if state.ledger.limits:
         if any(r["task"] == task.name for r in state.ledger.active.values()):
@@ -282,6 +300,9 @@ def qualify(repo, task, rev, args):
     if args.action == "trial":
         state.select(args.work)
         return trial(repo, task, rev, state, args.agent)
+    if args.action == "finish":
+        team = teams.snapshot(task)
+        governance.gate(state, team, require_handoff(task, team), args.work, args)
     count = len(state.log)
     result = state.run(args)
     team = teams.snapshot(task)
@@ -359,6 +380,7 @@ def before_brief(repo, task, rev, args, config=None):
         if team and (team.config.get("qualification_required") or team.config.get("staffing", {}).get("employee_required")):
             print("Только просмотр профиля. Для рабочего задания нужны qualify и brief --work.")
     else:
+        governance.gate(state, team, handoff, work)
         state.select(work)
         if state.finished:
             raise ValueError("Задание уже завершено.")

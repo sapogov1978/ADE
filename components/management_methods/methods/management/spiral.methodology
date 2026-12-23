@@ -1,0 +1,15 @@
+name = "spiral"
+title = "Spiral"
+version = "1.0.0"
+family = "cycle"
+source = "https://resources.sei.cmu.edu/asset_files/specialreport/2000_003_001_13655.pdf#page=15"
+checked = "2026-12-23"
+when = ["uncertain","high_risk","experiment"]
+exclude = []
+steps = "Перед каждым циклом сравните альтернативы и риски. Проведите безопасную проверку до следующего обязательства."
+output = "Результат проверки риска и решение о следующем цикле"
+revisit = "Остаточный риск требует решения заказчика"
+trial = "Определите условие остановки при неудачной проверке."
+
+[required]
+tailoring = 2

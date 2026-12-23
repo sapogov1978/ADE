@@ -1,0 +1,15 @@
+name = "waterfall"
+title = "Waterfall"
+version = "1.0.0"
+family = "cycle"
+source = "https://www.apm.org.uk/resources/what-is-project-management/what-is-a-life-cycle/"
+checked = "2026-12-23"
+when = ["stable","sequential"]
+exclude = ["uncertain"]
+steps = "Утвердите результат этапа. Следующий зависимый этап начните после приёмки."
+output = "Согласованная последовательность этапов"
+revisit = "Изменились требования или порядок этапов"
+trial = "Укажите действие при изменении уже принятого чертежа."
+
+[required]
+tailoring = 2

@@ -1,0 +1,15 @@
+name = "kaizen"
+title = "Kaizen"
+version = "1.0.0"
+family = "improvement"
+source = "https://www.lean.org/lexicon-terms/continuous-improvement/"
+checked = "2026-12-23"
+when = ["repeatable","small_changes"]
+exclude = []
+steps = "Выберите одно небольшое изменение. Сравните с исходным процессом, сохраните полезный опыт и повторите проверку."
+output = "Измерение и предложение следующего улучшения"
+revisit = "Нет устойчивого выигрыша"
+trial = "Предложите обратимое изменение и условие отмены."
+
+[required]
+tailoring = 2

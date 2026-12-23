@@ -1,0 +1,15 @@
+name = "tqm"
+title = "TQM"
+version = "1.0.0"
+family = "quality"
+source = "https://asq.org/quality-resources/total-quality-management"
+checked = "2026-12-23"
+when = ["shared_quality"]
+exclude = []
+steps = "Распределите ответственность за качество на каждом этапе. Соберите обратную связь и причины повторных дефектов."
+output = "Критерии качества и ответственные на стыках"
+revisit = "Дефекты повторяются после передачи работы"
+trial = "Разберите повторный дефект между двумя отделами."
+
+[required]
+tailoring = 2

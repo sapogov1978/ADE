@@ -1,0 +1,15 @@
+name = "lean_six_sigma"
+title = "Lean Six Sigma"
+version = "1.0.0"
+family = "improvement"
+source = "https://asq.org/quality-resources/six-sigma"
+checked = "2026-12-23"
+when = ["repeatable","variation","measurements","waste"]
+exclude = []
+steps = "Проверьте потери и разброс в одном процессе. Испытайте изменение. Контролируйте качество вместе с длительностью цикла."
+output = "Время цикла, доля дефектов и план контроля"
+revisit = "Ускорение увеличило число дефектов"
+trial = "Сравните выпуск при ускорении и увеличении брака."
+
+[required]
+process_analysis = 2

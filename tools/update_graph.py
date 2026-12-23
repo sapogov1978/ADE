@@ -69,6 +69,9 @@ def add_catalog(root):
             if name not in roles:
                 sys.exit(f"В экспертизе {file.stem} не найдена роль {name}.")
             connect(node, roles[name], "supports", file)
+    for file in sorted(components.rglob("*.methodology")):
+        item = tomllib.loads(file.read_text(encoding="utf-8"))
+        topics[file] = link(file, item["title"], SKILL / "scripts/policy/governance.py", "method()")
     parts = {file.parent.name: (link(file, file.parent.name, SKILL / "scripts/policy/compose.py",
                                       "describe()"), file) for file in sorted(components.glob("*/component.toml"))}
     for node, file in parts.values():
@@ -80,7 +83,7 @@ def add_catalog(root):
         if "audit" in part:
             connect(node, roles[part["audit"]["role"]], "requires", file)
         for method in part.get("methods", []):
-            if method.endswith(".expertise"):
+            if method.endswith((".expertise", ".methodology")):
                 connect(node, topics[file.parent / method], "uses", file)
     for file in sorted((components / "publications").glob("*.publication")):
         link(file, file.name, SKILL / "scripts/policy/publications.py", "template()")

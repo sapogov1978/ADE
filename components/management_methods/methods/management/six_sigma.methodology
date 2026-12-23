@@ -1,0 +1,15 @@
+name = "six_sigma"
+title = "Six Sigma"
+version = "1.0.0"
+family = "improvement"
+source = "https://asq.org/quality-resources/dmaic"
+checked = "2026-12-23"
+when = ["repeatable","variation","measurements"]
+exclude = []
+steps = "Проведите DMAIC. Определите проблему, проверьте измерения, исследуйте причины разброса, испытайте изменение и контролируйте устойчивость."
+output = "Исходное распределение, результат проверки и план контроля"
+revisit = "Изменились способ измерения или состав выборки"
+trial = "Проверьте, можно ли сравнить выборки при смене прибора."
+
+[required]
+process_analysis = 2

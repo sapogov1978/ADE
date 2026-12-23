@@ -1,0 +1,15 @@
+name = "pmbok"
+title = "PMBOK Guide"
+version = "1.0.0"
+family = "reference"
+source = "https://www.pmi.org/standards/pmbok"
+checked = "2026-12-23"
+when = ["multiple_domains"]
+exclude = []
+steps = "Сопоставьте цели, заинтересованные стороны, неопределённость и ресурсы. Выберите применимые практики и показатели."
+output = "Обоснование выбранных практик"
+revisit = "Изменился состав заинтересованных сторон"
+trial = "Уберите избыточный контроль для простой задачи."
+
+[required]
+tailoring = 2

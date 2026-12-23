@@ -1,0 +1,15 @@
+name = "scrum"
+title = "Scrum"
+version = "1.0.0"
+family = "iteration"
+source = "https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-Russian.pdf#page=4"
+checked = "2026-12-23"
+when = ["uncertain","feedback","cadence","team"]
+exclude = ["irreversible"]
+steps = "Определите цель продукта, обязанности и критерии готовности. На каждый спринт задайте цель, проверьте результат и проведите ретроспективу."
+output = "Готовое приращение и обновлённый список работ"
+revisit = "Нет команды или возможности регулярной проверки"
+trial = "Опишите, что делать с незавершённым приращением."
+
+[required]
+tailoring = 2

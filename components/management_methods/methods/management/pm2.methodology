@@ -1,0 +1,15 @@
+name = "pm2"
+title = "PM²"
+version = "1.0.0"
+family = "governance"
+source = "https://pm2.europa.eu/pm2-methodologies/pm2-project-management_en"
+checked = "2026-12-23"
+when = ["coordination"]
+exclude = []
+steps = "Определите ответственных, точки согласования, журнал решений, рисков и изменений. На границе этапа проверьте готовность."
+output = "План, журнал и протокол приёмки"
+revisit = "Изменились полномочия или цель этапа"
+trial = "Остановите этап при отсутствии согласования."
+
+[required]
+tailoring = 2

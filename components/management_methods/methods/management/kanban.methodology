@@ -1,0 +1,15 @@
+name = "kanban"
+title = "Kanban"
+version = "1.0.0"
+family = "flow"
+source = "https://kanbanguides.org/the-kanban-guide/2025.5/"
+checked = "2026-12-23"
+when = ["stream"]
+exclude = []
+steps = "Определите начало и конец работы, ограничьте число открытых заданий. Проверьте возраст открытых работ и причины ожидания."
+output = "Очередь, лимит и длительность цикла"
+revisit = "Растёт время ожидания"
+trial = "При занятом исполнителе покажите, какие задания могут продолжаться."
+
+[required]
+tailoring = 2

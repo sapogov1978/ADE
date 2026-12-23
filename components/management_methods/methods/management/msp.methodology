@@ -1,0 +1,15 @@
+name = "msp"
+title = "Managing Successful Programmes"
+version = "1.0.0"
+family = "programme"
+source = "https://www.peoplecert.org/Organizations/Certifications/MSP-Corporate-Framework"
+checked = "2026-12-23"
+when = ["related_projects","benefits"]
+exclude = []
+steps = "Определите общую пользу связанных проектов. Согласуйте зависимости между ними и измерение эффекта после внедрения."
+output = "Карта выгод и зависимостей проектов"
+revisit = "Общая польза перестала быть достижимой"
+trial = "Проверьте эффект отмены одного из связанных проектов."
+
+[required]
+tailoring = 2

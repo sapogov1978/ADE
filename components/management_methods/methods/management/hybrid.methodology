@@ -1,0 +1,15 @@
+name = "hybrid"
+title = "Hybrid"
+version = "1.0.0"
+family = "cycle"
+source = "https://www.apm.org.uk/resources/what-is-project-management/what-is-a-life-cycle/"
+checked = "2026-12-23"
+when = ["mixed","feedback"]
+exclude = []
+steps = "Разделите эксперимент и последовательное исполнение. Задайте результат перехода и порядок возврата при изменении."
+output = "Согласованные условия перехода между подходами"
+revisit = "Изменились границы направлений"
+trial = "Покажите, когда можно передать прототип в производство."
+
+[required]
+tailoring = 2

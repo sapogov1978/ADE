@@ -1,0 +1,379 @@
+"""Проверки управления через установленный модуль без внешних моделей."""
+
+import json
+import unittest
+
+import test_audit
+import test_releases
+
+ROOT = test_releases.ROOT
+PM = "jebiga_project_manager"
+DIRECTOR = "jebiga_executive_manager"
+TARIFF = ROOT / "examples/audit/review.toml"
+
+
+class ManagementTests(unittest.TestCase):
+    def setUp(self):
+        self.case = case = test_releases.TestReleases()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        case.staffed_project("show", "Сократить очередь на выставку", DIRECTOR, parts=("leadership", "execution"))
+        self.task = case.first
+        self.n = self.task.name
+        self.methods = self.task / "team/methods"
+        self.proof = self.task / "cost.md"
+        self.proof.write_text("Протокол проверки.")
+        self.number = 0
+        self.version = 0
+
+    def cli(self, *args, **options):
+        return self.case.run_cli(self.case.cli, *args, **options)
+
+    def file(self, name, value):
+        path = self.task / name
+        path.write_text(json.dumps(value, ensure_ascii=False))
+        return path
+
+    def manage(self, action, *args, fail=False):
+        changing = action in ("propose", "decide", "suspend", "step", "improve")
+        base = ("--base", str(self.version)) if changing else ()
+        raw = self.cli("manage", self.n, action, *args, *base, fail=fail)
+        if not fail:
+            if changing:
+                self.version += 1
+            return json.loads(raw)
+
+    def member(self, who, role):
+        if who not in ("observer", "iris"):
+            self.case.employee(who, role)
+        self.case.propose("recruitment", role, "--employee", who)
+        self.number += 1
+        self.case.staff("approve", str(self.number), "--decision", "Назначить")
+
+    def grant(self, work, who, skills, profile=None):
+        if not profile:
+            profile = self.task / (work + ".toml")
+            profile.write_text(f'task="{work}"\ndecision="1"\nresult="Результат {work}"\n[required]\ndelivery=2\n')
+        q = ("qualify", self.n)
+        self.cli(*q, "define", profile, "--catalog", self.methods / "qualification/competencies.toml")
+        self.cli(*q, "candidate", work, who, "--basis", "Испытание")
+        for skill in skills:
+            self.cli(
+                *q,
+                "record",
+                work,
+                who,
+                skill,
+                "2",
+                "pass",
+                "--reviewer",
+                "judge",
+                "--observed",
+                "Обнаружил потерю допуска",
+                "--proof",
+                "cost.md",
+            )
+        self.cli("budget", "estimate", self.n, work, who, TARIFF)
+        self.cli(*q, "admit", work, who, "--reason", "Проверено")
+        self.cli("budget", "reserve", self.n, work)
+
+    def test_method_selection_and_snapshot(self):
+        context = self.cli("context", self.n)
+        self.assertIn("management_practice", context)
+        self.assertIn("STRATEGY", context)
+        catalog = self.manage("methods")
+        self.assertGreaterEqual(len(catalog), 18)
+        source = self.case.components / "management_methods/methods/management/lean.methodology"
+        source.write_text("сломано")
+        self.assertEqual(catalog, self.manage("methods"))
+        self.cli(
+            "compose",
+            "broken",
+            "--goal",
+            "Исследовать",
+            "--entry",
+            PM,
+            "--part",
+            "management_methods",
+            "--service",
+            "jebiga_staffing",
+            "--from",
+            self.case.components,
+            fail=True,
+        )
+        tracks = {"line": {"facts": {"variation": "Повторные задержки", "repeatable": "Журнал выдачи"}}}
+        path = self.file("tracks.json", tracks)
+        report = self.manage("assess", path)["line"]
+        self.assertEqual(report["gaps"]["six_sigma"]["missing"], ["measurements"])
+        self.assertNotIn("six_sigma", report["options"])
+        tracks["line"]["facts"]["measurements"] = "Замеры за две смены"
+        self.assertIn("six_sigma", self.manage("assess", self.file(path.name, tracks))["line"]["options"])
+        tracks["line"]["facts"]["waste"] = "Повторное заполнение"
+        self.assertEqual(
+            self.manage("assess", self.file(path.name, tracks))["line"]["shortlist"]["improvement"],
+            ["lean_six_sigma"],
+        )
+        for key, method in catalog.items():
+            facts = dict.fromkeys(method["when"], "Основание")
+            tracks[key] = {"facts": facts, "choice": [key]}
+        report = self.manage("assess", self.file(path.name, tracks))
+        for key in catalog:
+            self.assertIn(key, report[key]["options"])
+        tracks["agile"]["facts"]["irreversible"] = "Предстоит литьё"
+        self.manage("assess", self.file(path.name, tracks), fail=True)
+
+    def test_local_method_and_simple_management(self):
+        target = self.task.parents[1] / "extensions"
+        target.mkdir(exist_ok=True)
+        demo = target / "sample.methodology"
+        demo.write_text((ROOT / "examples/management/sample.methodology").read_text())
+        self.cli(
+            "compose",
+            "small",
+            "--goal",
+            "Проверить инструкцию",
+            "--entry",
+            PM,
+            "--part",
+            "management_methods",
+            "--service",
+            "jebiga_staffing",
+            "--from",
+            self.case.components,
+        )
+        self.cli("new", "--team", "small")
+        methods = self.cli("manage", "JEBIGA-002", "methods")
+        self.assertIn("sample", json.loads(methods))
+        self.assertNotIn("sample", self.manage("methods"))
+        self.assertNotIn(DIRECTOR, self.cli("context", "JEBIGA-002"))
+        self.assertEqual(self.cli("manage", "JEBIGA-002", "methods"), methods)
+        self.assertNotIn("execution", (self.task.parent / "JEBIGA-002/team/small.team").read_text())
+        self.assertIn(
+            "project",
+            json.loads(self.cli("manage", "JEBIGA-002", "assess", ROOT / "examples/management/tracks.json")),
+        )
+
+    def test_incompatible_cycles_and_missing_employee(self):
+        selection = {
+            "route": {
+                "facts": {
+                    "stable": "Условия известны",
+                    "sequential": "Сборка",
+                    "traceable": "Проверка",
+                    "verification": "Протокол",
+                },
+                "choice": ["waterfall", "v_model"],
+            }
+        }
+        self.manage("assess", self.file("choices.json", selection), fail=True)
+        selection["route"].update(facts={"unknown": "Нет исполнителя"}, choice=[])
+        report = self.manage("assess", self.file("choices.json", selection))
+        self.assertEqual(report["route"]["options"], {})
+        self.assertEqual(self.manage("status")["version"], 0)
+        self.cli("brief", self.n, "--work", "MANAGE", fail=True)
+        self.assertFalse((self.task / "management-history.json").exists())
+
+    def setup_plan(self):
+        self.cli("budget", "set", "--limit", "credit=100", "--decision", "Лимит")
+        self.member("lead", PM)
+        self.member("executive", DIRECTOR)
+        self.member("observer", "jebiga_qa")
+        self.grant("MANAGE", "lead", ["delivery", "tailoring"], self.methods / "management/manage.toml")
+        self.grant("STRATEGY", "executive", ["strategy", "tailoring"], self.methods / "management/strategy.toml")
+        self.grant("CHAPTER", "lead", ["delivery"])
+        p = ("plan", self.n)
+        chapters = [{"id": "entry", "title": "Выдача", "work": "CHAPTER", "depends": []}]
+        spec = {"title": "Выставка", "limits": {"credit": 30}, "chapters": chapters}
+        self.cli(*p, "outline", self.file("outline.json", spec), "--base", "0")
+        jobs = [
+            {
+                "id": k,
+                "result": "Результат " + k,
+                "inputs": "Карточка",
+                "acceptance": "Проверка",
+                "stop": "Нет данных",
+                "required": {"delivery": 2},
+                "depends": ["A"] if k == "B" else [],
+                "cost": {"credit": 5},
+            }
+            for k in "ABC"
+        ]
+        data = {
+            "body": "Очередь у входа",
+            "sources": [{"title": "Смета", "ref": "cost.md", "locator": "1"}],
+            "tasks": jobs,
+        }
+        self.cli(*p, "submit", "entry", self.file("entry.json", data), "--base", "0")
+        self.cli(*p, "review", "entry", "1", "approve", "--statement", "Принимаю")
+        self.cli(*p, "build")
+        for work in "ABC":
+            self.grant(work, "observer", ["delivery"])
+        proposal = {
+            "goal": "Сократить ожидание",
+            "authority": "В пределах этапа",
+            "overhead": "5 кредитов",
+            "alternatives": "Одна очередь",
+            "reason": "Часы пик",
+            "wip": 2,
+            "tracks": {
+                "line": {"facts": {"waste": "Наблюдение"}, "choice": ["lean"], "reason": "Повторная проверка"}
+            },
+            "jobs": {k: {"track": "line", "minutes": 10, "priority": 1} for k in "ABC"},
+        }
+        return self.file("proposal.json", proposal)
+
+    def approve_audit(self):
+        adapter = self.case.home / "judge.py"
+        adapter.write_text(test_audit.ADAPTER)
+        self.cli("runtime", "add", "audit_rt", "--adapter", adapter, "--model", "premium")
+        self.cli(
+            "employee",
+            "register",
+            "iris",
+            test_audit.ROLE,
+            "--runtime",
+            "audit_rt",
+            "--access",
+            "flagship",
+            "--cost",
+            "5",
+            "--basis",
+            "Испытание",
+        )
+        self.member("iris", test_audit.ROLE)
+        a = ("audit", self.n)
+        job = json.loads(
+            self.cli(
+                *a,
+                "open",
+                "final",
+                "business-plan.json",
+                "--author",
+                "lead",
+                "--source",
+                "cost.md",
+                "--auditor",
+                "iris",
+                "--basis",
+                "Проверка",
+            )
+        )
+        work = test_audit.WORK
+        self.cli("budget", "overhead", self.n, f"trial.{job['candidate']}", ROOT / "examples/audit/trial.toml")
+        run = json.loads(self.cli("run", self.n, "--work", work, "--trial", "iris", stdin="Проба"))
+        q = ("qualify", self.n)
+        for skill, level in job["required"].items():
+            self.cli(
+                *q,
+                "record",
+                work,
+                "iris",
+                skill,
+                str(level),
+                "pass",
+                "--run-id",
+                run["id"],
+                "--observed",
+                "Сверил",
+                "--reviewer",
+                "judge",
+                "--proof",
+                "cost.md",
+            )
+        self.cli("budget", "estimate", self.n, work, "iris", TARIFF)
+        self.cli(*q, "admit", work, "iris", "--reason", "Допущен")
+        self.cli("budget", "reserve", self.n, work)
+        self.cli(*a, "run", "1")
+        self.cli(*a, "decide", "1", "proceed", "--statement", "Начать", "--accept-risks")
+
+    def step(self, work, event, *args, fail=False):
+        return self.manage("step", work, event, *args, "--reason", "Проверка", fail=fail)
+
+    def test_execution(self):
+        path = self.setup_plan()
+        bad = json.loads(path.read_text())
+        bad["tracks"]["line"].update(
+            facts={"repeatable": "Журнал", "variation": "Разброс", "measurements": "Пробы"}, choice=["six_sigma"]
+        )
+        self.manage("propose", self.file("missing.json", bad), fail=True)
+        self.manage("propose", path)
+        self.cli("manage", self.n, "decide", "approve", "--statement", "Да", "--base", "0", fail=True)
+        preview = self.cli("manage", self.n, "preview")
+        self.assertIn("flowchart TD", preview)
+        self.assertIn("[Lean]", preview)
+        self.manage("decide", "revise", "--statement", "Проверить")
+        self.manage("propose", path)
+        self.manage("decide", "approve", "--statement", "Согласовано")
+        self.step("A", "assign", fail=True)
+        self.approve_audit()
+        self.assertIn("schedule", json.loads(self.cli("plan", self.n, "handoff")))
+        status = self.manage("status")
+        self.assertEqual(status["critical_path"], ["A", "B"])
+        self.assertEqual(status["critical_minutes"], 20)
+        self.assertEqual(status["dependency_ready"], ["A", "C"])
+        self.step("B", "assign", fail=True)
+        self.step("A", "assign")
+        self.step("C", "assign", fail=True)
+        self.cli("brief", self.n, "--work", "A", fail=True)
+        self.step("A", "start")
+        self.step("A", "forecast", "--remaining", "16")
+        self.assertEqual(self.manage("status")["critical_minutes"], 26)
+        self.assertIn("Опишите путь", self.cli("brief", self.n, "--work", "A"))
+        self.step("A", "block")
+        self.step("A", "assign")
+        self.step("A", "start")
+        result = self.task / "answer.md"
+        result.write_text("Первая версия")
+        finish = ("qualify", self.n, "finish", "A", "--proof", result.name, "--reason", "Проверено")
+        self.cli(*finish, fail=True)
+        self.step("A", "submit", "--proof", result.name)
+        self.step("A", "accept", "--reviewer", "observer", fail=True)
+        result.write_text("Уточнение")
+        self.step("A", "accept", "--reviewer", "lead", fail=True)
+        self.step("A", "revise", "--reviewer", "lead")
+        self.step("A", "start")
+        self.step("A", "submit", "--proof", result.name)
+        self.step("A", "accept", "--reviewer", "lead")
+        self.cli(*finish)
+        self.assertEqual(self.manage("status")["dependency_ready"], ["B", "C"])
+        self.assertEqual(self.manage("portfolio")["busy"], {})
+        self.step("B", "assign")
+        self.step("B", "start")
+        result.write_text("Подмена")
+        self.cli("brief", self.n, "--work", "B", fail=True)
+        result.write_text("Уточнение")
+        sample = {
+            "change": "Один контроль",
+            "metric": "Время",
+            "unit": "мин",
+            "direction": "lower",
+            "before": 20,
+            "after": 12,
+            "quality_metric": "Доля без ошибок",
+            "quality_before": 98,
+            "quality_after": 90,
+            "evidence": "cost.md",
+            "conditions": "Одна смена",
+        }
+        self.assertEqual(self.manage("improve", self.file("sample.json", sample))["recommendation"], "review")
+        self.manage("suspend", "--reason", "Изменилась цель")
+        self.cli("brief", self.n, "--work", "B", fail=True)
+        self.manage("propose", path)
+        self.manage("decide", "approve", "--statement", "Новая редакция")
+        self.assertEqual(self.manage("status")["closed"], 1)
+        self.cli("result", self.n, stdin="Рано", fail=True)
+        for work in "BC":
+            self.step(work, "assign")
+            self.step(work, "start")
+            evidence = self.file(work + ".json", {"result": work})
+            self.step(work, "submit", "--proof", evidence.name)
+            self.step(work, "accept", "--reviewer", "executive")
+            self.cli("qualify", self.n, "finish", work, "--proof", evidence.name, "--reason", "Принято")
+        self.assertEqual(self.manage("status")["critical_minutes"], 0)
+        for work in ("CHAPTER", "MANAGE", "STRATEGY"):
+            self.cli("qualify", self.n, "finish", work, "--proof", "cost.md", "--reason", "Принято")
+        for r in json.loads(self.cli("budget", "status"))["active"]:
+            self.cli("budget", "close", str(r["id"]), "--reason", "Сверено")
+        self.cli("result", self.n, stdin="Принято")
+        self.assertEqual(self.manage("portfolio")["projects"], {})
+        self.manage("suspend", "--reason", "Завершено", fail=True)

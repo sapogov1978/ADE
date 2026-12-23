@@ -1,0 +1,15 @@
+name = "lean"
+title = "Lean"
+version = "1.0.0"
+family = "improvement"
+source = "https://www.lean.org/explore-lean/what-is-lean/"
+checked = "2026-12-23"
+when = ["waste"]
+exclude = []
+steps = "Опишите путь результата до получателя. Найдите потери и проведите ограниченный опыт без снижения качества."
+output = "Время ожидания и потери до и после изменения"
+revisit = "Снизилось качество или выросли затраты"
+trial = "Отличите лишнее ожидание от обязательного контроля."
+
+[required]
+tailoring = 2

@@ -1,0 +1,11 @@
+name = "leadership"
+description = "Стратегическое управление при нескольких направлениях или существенной цене ошибки."
+needs = ["management_methods"]
+requires = ["jebiga_executive_manager"]
+strategic = true
+methods = ["methods/management/strategy.toml"]
+instructions = """
+ПМ остаётся ведущим. После согласования проблемы проверьте отдельный допуск STRATEGY по профилю methods/management/strategy.toml. Руководитель проекта сопоставляет альтернативы и формулирует стратегию. ПМ отвечает за исполнение. При необходимости поручите руководство направлением квалифицированному сотруднику. Не подменяйте независимый аудит внутренним согласованием.
+"""
+[expertise]
+jebiga_executive_manager = ["management_practice"]

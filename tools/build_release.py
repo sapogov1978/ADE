@@ -80,7 +80,10 @@ def build_components(output, version):
             for item in teams.strings(part, key):
                 if not item.startswith(key + "/") or item.endswith((".team", ".workflow")):
                     raise ValueError("Недопустимый файл компонента — " + item)
-                contents[f"components/{name}/{item}"] = teams.read_file(path.parent, item).encode("utf-8")
+                raw = teams.read_file(path.parent, item)
+                if item.endswith(".methodology"):
+                    jebiga.policy.governance.method(raw, Path(item).name)
+                contents[f"components/{name}/{item}"] = raw.encode("utf-8")
     for path in sorted(teams.checked(root / "publications").glob("*.publication")):
         raw = teams.read_file(path.parent, path.name)
         jebiga.policy.publications.template(raw, path.name)

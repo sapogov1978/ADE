@@ -1,0 +1,15 @@
+name = "toc"
+title = "Theory of Constraints"
+version = "1.0.0"
+family = "flow"
+source = "https://www.leanproduction.com/theory-of-constraints/"
+checked = "2026-12-23"
+when = ["bottleneck"]
+exclude = []
+steps = "Найдите ограничение, согласуйте с ним темп остальных работ, проверьте прирост общего выпуска. Повторите поиск."
+output = "Узкое место и пропускная способность процесса"
+revisit = "Ограничение сместилось"
+trial = "Укажите, почему ускорение свободного участка не помогает."
+
+[required]
+tailoring = 2

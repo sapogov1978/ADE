@@ -1,0 +1,10 @@
+task = "MANAGE"
+role = "jebiga_project_manager"
+decision = "management-1"
+result = "Обосновать выбор подхода, расписание, полномочия и порядок приёмки."
+[required]
+tailoring = 2
+delivery = 2
+[reasons]
+tailoring = "Ошибка выбора меняет затраты и достижимость результата."
+delivery = "Ошибка выбора меняет затраты и достижимость результата."

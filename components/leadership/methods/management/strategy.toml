@@ -1,0 +1,10 @@
+task = "STRATEGY"
+role = "jebiga_executive_manager"
+decision = "management-1"
+result = "Сопоставить сценарии и обосновать стратегию в интересах заказчика."
+[required]
+strategy = 2
+tailoring = 2
+[reasons]
+strategy = "Ошибка выбора меняет затраты и достижимость результата."
+tailoring = "Ошибка выбора меняет затраты и достижимость результата."
