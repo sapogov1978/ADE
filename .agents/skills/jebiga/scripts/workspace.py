@@ -35,6 +35,8 @@ def commands(parser):
     memory = parser.add_parser("memory", help="Сохранить и найти сведения проекта или задачи")
     memory.add_argument("scope", help="project или номер задачи")
     actions = memory.add_subparsers(dest="action", required=True)
+    check = actions.add_parser("check", help="Проверить версии и все зависимости перед использованием")
+    check.add_argument("refs", nargs="+", metavar="SCOPE:KEY@VERSION")
     for action in ("put", "get", "history", "find"):
         sub = actions.add_parser(action)
         if action == "find":
@@ -147,13 +149,60 @@ def reference(value, scope):
     return key, int(version)
 
 
+class StaleBasis(ValueError):
+    """Основание отсутствует или требует пересмотра."""
+
+
+class Basis:
+    """Один снимок графа для проверки всех оснований операции."""
+
+    def __init__(self, db, scope):
+        self.scope = scope
+        self.nodes = latest(db, scope)
+        analyse(self.nodes)
+
+    def check(self, refs):
+        if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
+            raise ValueError("Укажите список ссылок на версии записей.")
+        seen = set()
+        for ref in refs:
+            key, version = reference(ref, self.scope)
+            if key in seen:
+                raise ValueError("Повтор зависимости " + key)
+            seen.add(key)
+            node = self.nodes.get(key)
+            if not node:
+                raise StaleBasis("Отсутствует основание " + ref)
+            if version != node["version"]:
+                raise StaleBasis(f"Устарело основание {ref}. Текущая версия — {key}@{node['version']}.")
+            if node["stale"]:
+                raise StaleBasis(f"Устарело основание {ref}. Сверьте зависимости — " + ", ".join(node["stale"]))
+
+
+def basis(task):
+    with database(task.parents[1]) as db:
+        return Basis(db, task.name)
+
+
 def memory(db, args, body):
     scope = args.scope
+    if args.action == "check":
+        Basis(db, scope).check(args.refs)
+        return {"current": True, "refs": args.refs}
+    if args.action in ("find", "get"):
+        nodes = Basis(db, scope).nodes
+
+        def described(row):
+            item = entry(row)
+            node = nodes[scope + ":" + item["name"]]
+            item["current"] = item["version"] == node["version"] and not node["stale"]
+            return item
+
     if args.action == "find":
         query = """SELECT * FROM entries JOIN
                    (SELECT name,MAX(version) AS version FROM entries WHERE scope=? GROUP BY name)
                    USING(name,version) WHERE scope=? ORDER BY name"""
-        return [entry(row) for row in db.execute(query, (scope, scope))
+        return [described(row) for row in db.execute(query, (scope, scope))
                 if any(args.query.casefold() in row[field].casefold() for field in ("name", "kind", "body", "source"))]
     name = identifier(args.name)
     rows = db.execute("SELECT * FROM entries WHERE scope=? AND name=? ORDER BY version DESC", (scope, name))
@@ -162,7 +211,7 @@ def memory(db, args, body):
     if args.action == "get":
         for row in rows:
             if args.version is None or args.version == row["version"]:
-                return entry(row)
+                return described(row)
         raise ValueError("Запись или версия отсутствует.")
     head = rows.fetchone()
     current = head["version"] if head else 0
@@ -280,14 +329,19 @@ def run(root, args, open_task, participants, lock):
     body = sys.stdin.read().strip() if action in ("put", "send") else None
     if body == "":
         raise ValueError("Передайте непустой текст через стандартный ввод.")
-    with lock(task, timeout=5) if args.command == "message" else nullcontext():
-        with database(root, action in ("put", "send", "ack")) as db:
-            if args.command == "memory":
-                result = memory(db, args, body)
-            elif args.command == "graph":
-                result = graph(db, args)
-            else:
-                result = message(db, args, body, participants(task))
+    guard = nullcontext()
+    if action == "put":
+        root.mkdir(exist_ok=True)
+        guard = lock(root, "project.lock", timeout=5)
+    elif args.command == "message":
+        guard = lock(task, timeout=5)
+    with guard, database(root, action in ("put", "send", "ack")) as db:
+        if args.command == "memory":
+            result = memory(db, args, body)
+        elif args.command == "graph":
+            result = graph(db, args)
+        else:
+            result = message(db, args, body, participants(task))
     print(result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2))
 
 

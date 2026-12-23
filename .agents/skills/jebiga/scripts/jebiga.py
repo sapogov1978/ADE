@@ -25,7 +25,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".jebiga"
 TASK = re.compile(r"JEBIGA-[0-9]{3,}")
-CORE_VERSION = "0.18.0"
+CORE_VERSION = "0.19.0"
 PACKS = {"roles": ("jebiga-roles/1", "catalogs", ROLE),
          "expertise": ("jebiga-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}

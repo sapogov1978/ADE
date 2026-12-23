@@ -9,7 +9,7 @@ from fractions import Fraction
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from workspace import analyse
+from workspace import StaleBasis, analyse, basis
 
 import teams
 
@@ -98,7 +98,7 @@ def resources(data):
 
 
 def outline(data, rule):
-    fields(data, ["title", "chapters", "limits"], ["public_title"])
+    fields(data, ["title", "chapters", "limits"], ["public_title", "basis_refs"])
     text(data["title"], "title")
     if "public_title" in data:
         data["public_title"] = text(data["public_title"], "public_title")
@@ -137,7 +137,7 @@ def visuals(row):
 
 
 def chapter(task, data, limits):
-    fields(data, ["body", "sources"], ["flow", "chart", "public", "tasks", "cashflow", "assumptions"])
+    fields(data, ["body", "sources"], ["flow", "chart", "public", "tasks", "cashflow", "assumptions", "basis_refs"])
     text(data["body"], "body")
     visuals(data)
     if "public" in data:
@@ -178,8 +178,14 @@ def chapter(task, data, limits):
     return files
 
 
-def status(task, log, handoff):
+def status(task, log, handoff, snapshot=None):
     spec = log["outlines"][-1]
+    snapshot = snapshot or basis(task)
+    hold = None
+    try:
+        snapshot.check(spec.get("basis_refs", []))
+    except StaleBasis as error:
+        hold = str(error)
     nodes = {}
     for part in spec["chapters"]:
         key = part["id"]
@@ -194,6 +200,15 @@ def status(task, log, handoff):
         if node["version"]:
             row = log["chapters"][key][-1]
             changed = row["part"] != part or row["handoff"] != handoff
+            changed |= row.get("outline_refs", []) != spec.get("basis_refs", [])
+            try:
+                snapshot.check(row["content"].get("basis_refs", []))
+            except StaleBasis as error:
+                node["hold"] = str(error)
+                changed = True
+            if hold:
+                node["hold"] = hold
+                changed = True
             changed |= any(
                 job["cost"].keys() != spec["limits"].keys() for job in row["content"].get("tasks", [])
             )
@@ -214,12 +229,14 @@ def status(task, log, handoff):
         if node["stale"]:
             node["status"] = "stale"
         node["version"] = len(log["chapters"].get(key, []))
-    return nodes
+    return nodes, hold
 
 
 def assemble(task, log, handoff):
     spec = log["outlines"][-1]
-    nodes = status(task, log, handoff)
+    nodes, hold = status(task, log, handoff)
+    if hold:
+        raise StaleBasis(hold + " Обновите структуру через plan outline.")
     pending = [key for key, row in nodes.items() if row["status"] != "approved"]
     if pending:
         raise ValueError("Согласуйте главы — " + ", ".join(pending))
@@ -289,11 +306,13 @@ def run(api, state, team, args, handoff, gate):
         return {"outline": 0}
     if action not in ("status", "preview", "publish") and teams.checked(task / "result.md").exists():
         raise ValueError("Задача завершена.")
+    snapshot = basis(task)
     if action == "outline":
         if args.base != len(log["outlines"]):
             raise ValueError("Сверьте номер структуры через plan status.")
         data = json.loads(teams.checked(args.file).read_text(encoding="utf-8"))
         outline(data, rule)
+        snapshot.check(data.get("basis_refs", []))
         audit = verification.confirm(api.STATE, args, [task.name, args.base, handoff, data], data["limits"])
         if not log["outlines"] and teams.checked(task / rule["plan"]).exists():
             raise ValueError("Сохраните существующий документ отдельно до начала сборки.")
@@ -310,15 +329,18 @@ def run(api, state, team, args, handoff, gate):
     if not log["outlines"]:
         raise ValueError("Сначала задайте структуру через plan outline.")
     spec = log["outlines"][-1]
-    nodes = status(task, log, handoff)
+    nodes, hold = status(task, log, handoff, snapshot)
     if action == "status":
         return dict(
             outline=spec["version"],
             chapters=nodes,
             editions=len(log["editions"]),
             publications=log["publications"],
-            basis_current=spec["handoff"] == handoff,
+            basis_current=spec["handoff"] == handoff and not hold,
+            **({"hold": hold} if hold else {}),
         )
+    if hold:
+        raise StaleBasis(hold + " Обновите структуру через plan outline.")
     if spec["handoff"] != handoff:
         raise ValueError("Изменилась основа проекта. Обновите структуру через plan outline.")
     if action in ("submit", "review", "preview"):
@@ -339,6 +361,7 @@ def run(api, state, team, args, handoff, gate):
             state.ledger.require_funding(task.name, part["work"], grant)
             data = json.loads(teams.checked(args.file).read_text(encoding="utf-8"))
             files = chapter(task, data, spec["limits"])
+            snapshot.check(data.get("basis_refs", []))
             figures = dict(costs={j["id"]: j["cost"] for j in data.get("tasks", [])},
                            cashflow=data.get("cashflow", []), chart=data.get("chart"),
                            public_chart=data.get("public", {}).get("chart"))
@@ -349,6 +372,7 @@ def run(api, state, team, args, handoff, gate):
             versions.append(
                 dict(
                     part=part,
+                    outline_refs=spec.get("basis_refs", []),
                     version=args.base + 1,
                     content=data,
                     files=files,

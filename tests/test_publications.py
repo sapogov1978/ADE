@@ -81,6 +81,38 @@ class TestPublications(unittest.TestCase):
     def publish(self, name, *args):
         return (self.task / self.plan("publish", name, *args)["path"]).read_text()
 
+    def test_memory_links_invalidate_only_dependent_chapters(self):
+        self.setup_documents("memory_links", "business_plan")
+        put = (self.case.cli, "memory", "project", "put", "criterion", "--kind", "decision",
+               "--author", "owner", "--source", "R1")
+        self.case.run_cli(*put, stdin="Время ожидания")
+        self.submit("research")
+        self.approve("research")
+        design = self.task / "design.json"
+        design.write_text(json.dumps(dict(json.loads((EXAMPLE / "design.json").read_text()),
+                                          basis_refs=["project:criterion@1"])))
+        self.plan("submit", "design", design, "--base", "0")
+        self.approve("design")
+        self.submit("verification")
+        self.approve("verification")
+        self.plan("build")
+        self.case.run_cli(*put, "--base", "1", stdin="Длина очереди")
+        chapters = self.plan("status")["chapters"]
+        self.assertEqual(chapters["research"]["status"], "approved")
+        self.assertEqual(chapters["design"]["status"], "stale")
+        self.assertEqual(chapters["verification"]["status"], "stale")
+        self.plan("preview", "design", fail=True)
+        self.plan("build", fail=True)
+        self.plan("publish", "business_plan", fail=True)
+        outline = self.task / "outline.json"
+        outline.write_text(json.dumps(dict(json.loads((EXAMPLE / "outline.json").read_text()),
+                                           basis_refs=["project:criterion@2"])))
+        self.plan("outline", outline, "--base", "1")
+        self.assertEqual(self.plan("status")["chapters"]["research"]["status"], "stale")
+        self.case.run_cli(*put, "--base", "2", stdin="Скорость входа")
+        self.assertFalse(self.plan("status")["basis_current"])
+        self.submit("research", 1, fail=True)
+
     def test_consent_sources_and_editions(self):
         self.setup_documents("consent_sources_and_editions", "business_plan", "presentation")
         self.submit("design", fail=True)

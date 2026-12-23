@@ -80,6 +80,7 @@ def prepare(doc, data, team, methods, state, previous):
             if state.finished:
                 if (
                     work not in prior
+                    or previous["data"].get("basis_refs", []) != data["basis_refs"]
                     or proof(state.task, state.finished["proof"]) != state.finished["checksum"]
                     or any(prior[work][k] != jobs[work][k] for k in doc_task_keys(jobs[work]))
                     or any("carry" not in jobs[d] for d in jobs[work]["depends"])
@@ -108,7 +109,7 @@ def positions(row, log):
     return nodes
 
 
-def portfolio(root):
+def portfolio(root, require_handoff=None):
     from . import governance
 
     busy, projects = {}, {}
@@ -121,6 +122,12 @@ def portfolio(root):
             continue
         finished = {e["admission"] for e in read_log(folder) if e["action"] == "finish"}
         projects[folder.name] = {"goal": row["data"]["goal"], "proposal": row["id"]}
+        if require_handoff:
+            try:
+                team = teams.snapshot(folder)
+                governance.current(folder, team, require_handoff(folder, team), log)
+            except (ValueError, OSError) as error:
+                projects[folder.name].update(phase="stale", hold=str(error))
         for work, node in positions(row, log).items():
             if node["state"] in IN_PROGRESS and node["grant"] not in finished:
                 busy.setdefault(node["agent"], []).append([folder.name, work])

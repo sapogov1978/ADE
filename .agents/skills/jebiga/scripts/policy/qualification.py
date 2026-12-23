@@ -9,6 +9,7 @@ import re
 import tomllib
 
 import runtime
+import workspace
 from teams import NAME, ROLE, checked, relative, strings
 
 
@@ -83,7 +84,7 @@ def read_definition(path, catalog_path):
     from .verification import directive
     profile = tomllib.loads(checked(path).read_text(encoding="utf-8"))
     allowed = {"task", "decision", "result", "role", "required", "preferred", "conditions",
-               "reasons", "access", "independent_of", "runtime"}
+               "reasons", "access", "independent_of", "runtime", "basis_refs"}
     if profile.keys() - allowed:
         raise ValueError("Неизвестные поля профиля — " + ", ".join(sorted(profile.keys() - allowed)))
     text(profile.get("task"), "task", IDENT)
@@ -260,6 +261,8 @@ class Registry:
 
     def define(self, path, catalog_path):
         profile, catalog = read_definition(path, catalog_path)
+        if "basis_refs" in profile:
+            workspace.basis(self.task).check(profile["basis_refs"])
         work = profile["task"]
         req = Requirements(profile, catalog)
         old = self.profiles.get(work)
@@ -371,6 +374,7 @@ class Registry:
         return result
 
     def trial(self, agent):
+        self.check_basis()
         if agent not in self.candidates or self.finished:
             raise ValueError("Нужен кандидат для текущей версии открытого задания.")
         role = self.candidates[agent]["role"]
@@ -472,6 +476,10 @@ class Registry:
         profile = self.req.profile
         gaps = {key: error for key, error in self.req.errors.items() if key.startswith("required.")}
         try:
+            self.check_basis()
+        except workspace.StaleBasis as error:
+            gaps["basis_refs"] = str(error)
+        try:
             self.check_runtime(actor)
         except (ValueError, OSError) as error:
             gaps["runtime"] = str(error)
@@ -533,6 +541,10 @@ class Registry:
                           candidate=chosen["candidate"], term=chosen["term"], reason=text(args.reason, "reason"),
                           evidence={k: chosen["evidence"][k]["id"] for k in self.req.required}, report=report)
 
+    def check_basis(self):
+        if "basis_refs" in self.req.profile:
+            workspace.basis(self.task).check(self.req.profile["basis_refs"])
+
     def authorized(self):
         grant = self.admission
         if not grant:
@@ -551,6 +563,7 @@ class Registry:
             self.select(name)
             row = dict(work=name, revision=self.rev)
             try:
+                self.check_basis()
                 if self.finished:
                     if proof(self.task, self.finished["proof"]) != self.finished["checksum"]:
                         raise ValueError(f"Изменился результат {name}. Нужна новая версия задания.")
@@ -579,6 +592,7 @@ class Registry:
             return [entry for entry in self.log if entry["work"] == self.work]
         if args.action == "compare":
             return self.compare()
+        self.check_basis()
         if self.finished:
             raise ValueError("Задание завершено. Для новых работ создайте новую версию профиля.")
         if args.action == "candidate":

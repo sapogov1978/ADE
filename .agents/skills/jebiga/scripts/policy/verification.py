@@ -162,6 +162,55 @@ def directive(value):
         raise ValueError("Уточните вид резерва, источник, требуемую величину и действие при дефиците.")
 
 
+def management_text(value):
+    """Отделить обращение к заказчику от цитат и содержания работ."""
+    if not isinstance(value, str):
+        return
+    plain = re.sub(r'«[^»]*»|“[^”]*”|"[^"]*"|https?://\S+', "", value)
+    if re.search(r"[?？؟]", plain):
+        raise ValueError("Поместите вопрос заказчику в questions. Способ работы определяет команда.")
+    if re.search(
+        r"\b(?:спросить|узнать|уточнить|выяснить)\s+у\s+(?:заказчика|клиента)\s*,?\s*как\b|"
+        r"\b(?:поручить|предложить|попросить)\s+(?:заказчик|клиент)[уа]\s+"
+        r"(?:разработать|спроектировать|придумать|обеспечить|выбрать\s+метод)\b|"
+        r"\bask\s+(?:the\s+)?(?:customer|client)\s+(?:how\b|to\s+(?:design|implement|develop)\b)", plain, re.IGNORECASE
+    ):
+        raise ValueError("Команда сама определяет способ работы. Уточните недостающий факт или ресурс.")
+
+
+def question(row):
+    fields = {"kind", "proposal", "check", "stop", "question"}
+    if not isinstance(row, dict) or row.keys() != fields:
+        raise ValueError("Для вопроса нужны kind, proposal, check, stop и question.")
+    if row["kind"] not in ("goal", "fact", "resource", "constraint", "decision"):
+        raise ValueError("Уточните цель, факт, ресурс, ограничение или решение в полномочиях заказчика.")
+    for key in ("proposal", "check", "stop", "question"):
+        value = text(row[key], key)
+        directive(value)
+        if value.casefold() in {"-", "?", "tbd", "уточнить", "позже"}:
+            raise ValueError("Опишите действие команды — " + key)
+        if CLAIM.search(value.replace("ё", "е")):
+            raise ValueError("Приведите решение заказчика с источником в facts.")
+        if key != "question":
+            management_text(value)
+    request = row["question"].strip()
+    if len({row[key].strip().casefold() for key in ("proposal", "check", "stop", "question")}) != 4:
+        raise ValueError("Разделите предложение, проверку, условие остановки и вопрос.")
+    if len(re.findall(r"[?？؟]", request)) > 1 or re.search(
+        r"\b(?:как(?:им\s+(?:способом|образом))?\s+(?:(?:нам|можно|лучше|нужно|следует)\s+)*"
+        r"(?:обеспечить|защитить(?:ся)?|предотвратить|исключить|проверить|реализовать|разработать|"
+        r"организовать|решить|устроить|сделать|спроектировать)|"
+        r"как\s+это\s+устроено|предложите\s+(?:метод|способ|процедуру)|"
+        r"(?:разработайте|спроектируйте|придумайте)\s+(?:нам\s+)?(?:метод|способ|процедуру|механизм)|"
+        r"како[йю]\s+(?:метод|способ|процедуру|методику)\s+(?:нам\s+)?выбрать|"
+        r"how\s+(?:(?:can|should|do|would)\s+(?:we|you)\s+|to\s+)"
+        r"(?:ensure|prevent|design|implement|solve|verify|protect))\b", request, re.IGNORECASE
+    ):
+        raise ValueError("Задайте один вопрос. Команда сама предлагает способ и проверяет его.")
+    equations(row)
+    return "\n\n".join(row[key].strip() for key in ("proposal", "check", "stop", "question"))
+
+
 def instructions(rows):
     if not isinstance(rows, list):
         raise ValueError("Для assignments нужен список поручений.")
@@ -172,7 +221,12 @@ def instructions(rows):
         for key in keys:
             if text(row[key], key).casefold() in {"?", "-", "tbd", "уточнить", "позже"}:
                 raise ValueError("Уточните поручение — " + key)
-        directive(row["action"] + " " + row["object"])
+            management_text(row[key])
+        if row["owner"].strip().casefold() in {"заказчик", "клиент", "customer", "client"}:
+            raise ValueError("Назначьте исполнителя команды. Решение заказчика запросите через questions.")
+        action = row["action"] + " " + row["object"]
+        directive(action)
+        management_text(action)
 
 
 CLAIM = re.compile(
@@ -192,9 +246,11 @@ def facts(task, tracks):
         if not isinstance(row, dict) or not isinstance(row.get("facts"), dict):
             raise ValueError("Проверьте сведения по направлению.")
         directive(row.get("reason"))
+        management_text(row.get("reason"))
         for key, item in row["facts"].items():
             if isinstance(item, str):
                 directive(item)
+                management_text(item)
                 if CLAIM.search(item.replace("ё", "е")):
                     raise ValueError("Для согласования нужны объект, редакция, источник и точные слова заказчика.")
                 continue

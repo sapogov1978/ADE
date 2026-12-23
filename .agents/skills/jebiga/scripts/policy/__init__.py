@@ -21,8 +21,8 @@ API = 1
 
 def connect(core):
     global api
-    if core.version_key(core.CORE_VERSION) < (0, 18, 0):
-        raise ValueError("Для management 0.11.0 установите JEBIGA Core 0.18.0 или новее.")
+    if core.version_key(core.CORE_VERSION) < (0, 19, 0):
+        raise ValueError("Для management 0.12.0 установите JEBIGA Core 0.19.0 или новее.")
     api = core
 
 
@@ -98,7 +98,7 @@ def dispatch(repo, args):
     if args.command == "manage":
         with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
             result = governance.run(api, registry(repo, task, rev), teams.snapshot(task), args, require_handoff)
-        print(result if args.action == "preview" else json.dumps(result, ensure_ascii=False, indent=2))
+        print(result if args.action in ("preview", "question") else json.dumps(result, ensure_ascii=False, indent=2))
         return
     if args.command == "plan":
         with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
@@ -106,12 +106,12 @@ def dispatch(repo, args):
             handoff = None if args.action in ("formats", "history") else require_handoff(task, team)
             state = registry(repo, task, rev)
             result = plan.run(api, state, team, args, handoff, audit.gate)
-            if args.action == "handoff" and team.config.get("execution"):
+            if args.action == "handoff" and team.config.get("governance"):
                 log = governance.read(task)
-                row = governance.current(state, team, handoff, log)
+                row = governance.current(task, team, handoff, log)
                 if governance.leaders(state, team) != row["managers"]:
                     raise ValueError("Проверьте допуски руководителей.")
-                result.update(management=row["id"], schedule=row["data"]["jobs"])
+                result.update(management=row["id"], schedule=row["data"].get("jobs", {}))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
     if args.command == "audit":
@@ -191,7 +191,13 @@ def context(repo, task, rev, team):
             print("Аудит — " + json.dumps(history[-1], ensure_ascii=False))
     if team and team.config.get("governance"):
         events = governance.read(task)
-        print(f"Управление — {governance.phase(events)} · версия {len(events)}. Проверьте manage status.")
+        phase = governance.phase(events)
+        if phase in ("approve", "propose"):
+            try:
+                governance.current(task, team, require_handoff(task, team), events, False)
+            except (ValueError, OSError):
+                phase = "stale"
+        print(f"Управление — {phase} · версия {len(events)}. Проверьте manage status.")
     if team and "staffing" in team.config:
         show_staff(repo, task, rev, team)
 

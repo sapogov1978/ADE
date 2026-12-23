@@ -83,6 +83,23 @@ class TestQualification(unittest.TestCase):
         self.assertEqual(json.loads(self.command("qualify", "JEBIGA-002", "status")), [])
         self.assertEqual(self.q("history", "E1")[-1]["action"], "admit")
 
+    def test_changed_basis_blocks_previous_admission(self):
+        put = ("memory", "project", "put", "purpose", "--kind", "decision", "--author", "owner", "--source", "R")
+        self.command(*put, stdin="Построить космолёт для выставки")
+        self.profile.write_text('basis_refs = ["project:purpose@1"]\n' + SHOW.read_text())
+        self.define(self.profile)
+        self.command("add", "JEBIGA-001", "jebiga_author")
+        self.nominate("alice")
+        for skill in ("exhibition_layout", "group_activity_design", "observation_planning"):
+            self.record("alice", skill, 3 if skill == "exhibition_layout" else 2)
+        self.admit("alice")
+        self.command(*put, "--base", "1", stdin="Построить космолёт для полёта")
+        self.assertEqual(self.q("compare", "E1")["recommended"], [])
+        self.assertIn("project:purpose@2", self.q("status")[0]["reason"])
+        self.command("brief", "JEBIGA-001", "jebiga_author", "--work", "E1", fail=True)
+        self.define(self.profile, fail=True)
+        self.assertEqual(self.q("history", "E1")[-1]["action"], "admit")
+
     def test_untrusted_evidence_and_revocation(self):
         self.define()
         self.command("add", "JEBIGA-001", "jebiga_author")

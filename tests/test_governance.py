@@ -221,6 +221,12 @@ class ManagementTests(unittest.TestCase):
                                     source="budget status", due="до запуска", acceptance="Доступно 5 кредитов",
                                     stop="При дефиците отменить передачу")]
         incomplete = dict(data["assignments"][0])
+        delegated = dict(incomplete, owner="заказчик", action="Разработать", object="процедуру проверки")
+        self.file(path.name, dict(data, assignments=[delegated]))
+        self.assertIn("исполнителя команды", self.cli(*request, "--for-review", fail=True))
+        delegated.update(owner="lead", action="Спросить", object="у заказчика, как обеспечить проверку")
+        self.file(path.name, dict(data, assignments=[delegated]))
+        self.assertIn("сама определяет", self.cli(*request, "--for-review", fail=True))
         del incomplete["stop"]
         self.file(path.name, dict(data, assignments=[incomplete]))
         self.assertIn("stop", self.cli(*request, "--for-review", fail=True))
@@ -235,6 +241,79 @@ class ManagementTests(unittest.TestCase):
         evidence.write_text("Прошу пересмотреть задачу.")
         self.cli("manage", self.n, "preview", fail=True)
         self.manage("decide", "approve", "--statement", "Принимаю", fail=True)
+
+    def test_customer_questions_remain_within_customer_authority(self):
+        command = ("manage", self.n, "question")
+        item = {
+            "kind": "resource",
+            "proposal": "Предлагаем гасить пропуск на выходе.",
+            "check": "Проверим повторный вход и передачу пропуска.",
+            "stop": "Если возможен второй голос, отложим подсчёт.",
+            "question": "Какие пропуска уже входят в аренду?",
+        }
+        output = self.cli(*command, self.file("request.json", item))
+        self.assertIn(item["check"], output)
+        self.assertIn(item["question"], output)
+        for bad in ({"kind": "method"}, {"check": ""}, {"question": "Как обеспечить защиту от повторов?"},
+                    {"question": "Есть пропуска? Как это устроено?"}, {"question": "How do we design the test?"},
+                    {"proposal": "Как обеспечить точность?"}, {"stop": item["check"]},
+                    {"question": "Как защититься от повторных голосов?"}, {"proposal": "Смета 200 + 10 = 210."}):
+            self.cli(*command, self.file("request.json", dict(item, **bad)), fail=True)
+        self.assertEqual(self.manage("history"), [])
+
+    def test_pending_and_approved_decisions_follow_exact_memory_versions(self):
+        path = self.setup_plan()
+        data = json.loads(path.read_text())
+        request = ("manage", self.n, "propose", path, "--base", "0", "--for-review")
+
+        def put(scope, name, title, *args):
+            self.cli("memory", scope, "put", name, "--kind", "decision", "--author", "owner",
+                     "--source", "R1", *args, stdin=title)
+
+        put("project", "goal", "Изучить спрос")
+        put(self.n, "metric", "Повторное посещение", "--depends", "project:goal@1")
+        self.assertIn("basis_refs", self.cli(*request, fail=True))
+        data["basis_refs"] = [self.n + ":metric@1"]
+        data["questions"] = [{
+            "kind": "resource", "proposal": "Разделим потоки.", "check": "Замерим ожидание.",
+            "stop": "Если проход закрыт, остановим опыт.", "question": "Какие входы доступны?",
+        }]
+        self.file(path.name, dict(data, reason="Как обеспечить защиту от повторных голосов?"))
+        self.assertIn("questions", self.cli(*request, fail=True))
+        self.manage("propose", self.file(path.name, data))
+        put("project", "unrelated", "Оформить афишу")
+        self.assertIn("Какие входы доступны?", self.cli("manage", self.n, "preview"))
+        put("project", "goal", "Проверить перевод", "--base", "1")
+        state = self.manage("status")
+        self.assertEqual((state["phase"], state["recorded_phase"]), ("stale", "propose"))
+        self.assertIn("project:goal", state["hold"])
+        self.cli("manage", self.n, "preview", fail=True)
+        self.manage("decide", "approve", "--statement", "Да", fail=True)
+        self.assertEqual(len(self.manage("history")), 1)
+        self.manage("suspend", "--reason", "Смена цели")
+        self.manage("decide", "approve", "--statement", "Да", fail=True)
+        self.manage("propose", path, "--for-review", fail=True)
+        put(self.n, "metric", "Сверка", "--base", "1", "--depends", "project:goal@2")
+        self.manage("propose", path, "--for-review", fail=True)
+        data.update(goal="Проверить перевод", basis_refs=[self.n + ":metric@2"])
+        self.manage("propose", self.file(path.name, data))
+        self.manage("decide", "approve", "--statement", "Новая цель")
+        self.approve_audit()
+        self.step("A", "assign")
+        self.step("A", "start")
+        self.cli("brief", self.n, "--work", "A")
+        put(self.n, "metric", "Другой критерий", "--base", "2")
+        self.assertEqual(self.manage("status")["phase"], "stale")
+        portfolio = self.manage("portfolio")
+        self.assertEqual(portfolio["projects"][self.n]["phase"], "stale")
+        self.assertIn("observer", portfolio["busy"])
+        self.assertIn("stale", self.cli("context", self.n))
+        self.step("A", "submit", "--proof", self.proof.name, fail=True)
+        self.cli("brief", self.n, "--work", "A", fail=True)
+        self.cli("plan", self.n, "handoff", fail=True)
+        self.cli("result", self.n, stdin="Готово", fail=True)
+        self.manage("suspend", "--reason", "Уточнить критерий")
+        self.assertEqual(self.manage("history")[-1]["proposal"], 3)
 
     def setup_plan(self):
         self.cli("budget", "set", "--limit", "credit=100", "--decision", "Лимит")
