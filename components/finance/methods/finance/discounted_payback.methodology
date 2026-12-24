@@ -1,0 +1,68 @@
+name = "discounted_payback"
+title = "Простой и дисконтированный срок окупаемости"
+version = "2.0.0"
+domain = "finance"
+family = "investment"
+source = "https://www.accaglobal.com/ie/en/student/exam-support-resources/foundation-level-study-resources/ffm/ffm-technical-articles/discounted-payback.html"
+checked = "2026-12-24"
+when = ["dated_returns", "approved_rate"]
+exclude = ["unclear_timing"]
+steps = "Отметьте момент вложения и даты платежей. Уточните, известна ли их разбивка внутри периода. Сопоставьте сроки с горизонтом. При отсутствии возврата укажите остаток и ограничение оценки."
+output = "Два срока либо непокрытые суммы на дату"
+revisit = "Повторите после изменения срока, суммы платежа или стоимости выхода."
+trial = "Вложение 100. Платежи 50 и 55 поступят в конце первого и второго года. Ставка 10 процентов."
+
+[required]
+apply_discounted_payback = 2
+
+[practice]
+skill = "apply_discounted_payback"
+terms = "Простой срок опирается на накопленные потоки. Дисконтированный срок использует их приведённые величины."
+principle = "Определите момент возврата вложений и проверьте, устойчив ли он до конца горизонта."
+inputs = "Вложения, график чистых поступлений и выплат, ставка на период, горизонт, распределение платежей внутри периода."
+limits = "Не выдавайте срок за полную оценку выгодности. Дробный период допустим только при обоснованном равномерном поступлении."
+fallback = "Если накопленная сумма остаётся отрицательной, укажите непокрытую часть и конец горизонта."
+technique = "Ведите два накопительных итога от момента вложения. Во втором используйте поток, делённый на (1 + r) в степени номера периода. Найдите первые неотрицательные итоги. Проверьте, нет ли поздней выплаты, которая снова меняет знак."
+example = "Вложили 100. В конце каждого года поступает 50. Через два года при положительной ставке дисконтированные потоки не покрывают вложения."
+counterexample = "Вложение разделили на среднюю прибыль при нерегулярных платежах."
+pass = "Простой срок равен двум годам. Дисконтированная сумма поступлений около 90,91. За два года вложение не окупится с учётом ставки."
+
+[[practice.steps]]
+id = "basis"
+action = "Отметьте момент вложения и даты платежей. Уточните, известна ли их разбивка внутри периода."
+output = "Хронология с единицей времени"
+check = "Когда деньги становятся доступными?"
+
+[[practice.steps]]
+id = "compute"
+action = "Ведите два накопительных итога от момента вложения. Во втором используйте поток, делённый на (1 + r) в степени номера периода."
+output = "Остаток к возмещению по каждому периоду"
+check = "Не дисконтировали ли начальный платёж?"
+
+[[practice.steps]]
+id = "challenge"
+action = "Найдите первые неотрицательные итоги. Проверьте, нет ли поздней выплаты, которая снова меняет знак."
+output = "Моменты возврата и повторного дефицита"
+check = "Подтверждено ли предположение о равномерности?"
+
+[[practice.steps]]
+id = "decision"
+action = "Сопоставьте сроки с горизонтом. При отсутствии возврата укажите остаток и ограничение оценки."
+output = "Два срока либо непокрытые суммы на дату"
+check = "Какие денежные потоки остались за пределами показателя?"
+
+[[practice.references]]
+url = "https://www.accaglobal.com/uk/en/student/exam-support-resources/fundamentals-exams-study-resources/f9/technical-articles/advanced-investment-appraisal.html"
+focus = "ACCA · сроки денежных потоков и изменения оборотного капитала"
+
+[[practice.references]]
+url = "https://www.accaglobal.com/gb/en/student/exam-support-resources/fundamentals-exams-study-resources/f9/technical-articles/inflation-investment-appraisal.html"
+focus = "ACCA · согласование темпов роста цен и ставки"
+
+[[practice.references]]
+url = "https://openstax.org/books/principles-managerial-accounting/pages/11-2-evaluate-the-payback-and-accounting-rate-of-return-in-capital-investment-decisions"
+focus = "OpenStax · срок возврата и потоки за пределами срока"
+
+[[practice.references]]
+url = "https://www.gov.uk/government/publications/the-green-book--2/the-green-book-2026"
+focus = "HM Treasury · приведение денежных потоков к одной дате"

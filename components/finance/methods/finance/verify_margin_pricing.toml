@@ -1,0 +1,12 @@
+task = "VERIFY_MARGIN_PRICING"
+decision = "Можно ли принять результат работы «Цена с учётом маржи, скидки и комиссии»?"
+result = "Восстановить показатели из первичных данных в отдельном сеансе. Сверить выводы и оформить заключение по одной редакции."
+access = ["calculation_review"]
+methods = ["margin_pricing"]
+
+[required]
+estimate_review = 3
+apply_margin_pricing = 3
+
+[reasons]
+estimate_review = "Нужно независимо сверить состав, единицы и границы применимости."

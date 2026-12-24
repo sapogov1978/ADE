@@ -1,16 +1,86 @@
 name = "finance"
-description = "Сравнение затрат при разных объёмах и независимый пересчёт границ выбора."
+description = "Обоснование решения, затраты, бюджеты, инвестиции, денежные потоки, риски, цены и независимый контроль."
 needs = ["recruiting"]
-methods = ["methods/finance/cost.toml", "methods/finance/review.toml"]
+methods = [
+    "methods/finance/cost.toml",
+    "methods/finance/review.toml",
+    "methods/finance/option_appraisal.methodology",
+    "methods/finance/option_appraisal.toml",
+    "methods/finance/verify_option_appraisal.toml",
+    "methods/finance/funding_gap.methodology",
+    "methods/finance/funding_gap.toml",
+    "methods/finance/verify_funding_gap.toml",
+    "methods/finance/relevant_cost.methodology",
+    "methods/finance/relevant_cost.toml",
+    "methods/finance/verify_relevant_cost.toml",
+    "methods/finance/break_even.methodology",
+    "methods/finance/break_even.toml",
+    "methods/finance/verify_break_even.toml",
+    "methods/finance/cost_baseline.methodology",
+    "methods/finance/cost_baseline.toml",
+    "methods/finance/verify_cost_baseline.toml",
+    "methods/finance/flexible_budget.methodology",
+    "methods/finance/flexible_budget.toml",
+    "methods/finance/verify_flexible_budget.toml",
+    "methods/finance/discounted_value.methodology",
+    "methods/finance/discounted_value.toml",
+    "methods/finance/verify_discounted_value.toml",
+    "methods/finance/discounted_payback.methodology",
+    "methods/finance/discounted_payback.toml",
+    "methods/finance/verify_discounted_payback.toml",
+    "methods/finance/driver_model.methodology",
+    "methods/finance/driver_model.toml",
+    "methods/finance/verify_driver_model.toml",
+    "methods/finance/cash_calendar.methodology",
+    "methods/finance/cash_calendar.toml",
+    "methods/finance/verify_cash_calendar.toml",
+    "methods/finance/switching_value.methodology",
+    "methods/finance/switching_value.toml",
+    "methods/finance/verify_switching_value.toml",
+    "methods/finance/stress_scenarios.methodology",
+    "methods/finance/stress_scenarios.toml",
+    "methods/finance/verify_stress_scenarios.toml",
+    "methods/finance/margin_pricing.methodology",
+    "methods/finance/margin_pricing.toml",
+    "methods/finance/verify_margin_pricing.toml",
+    "methods/finance/target_cost.methodology",
+    "methods/finance/target_cost.toml",
+    "methods/finance/verify_target_cost.toml",
+    "methods/finance/ledger_reconciliation.methodology",
+    "methods/finance/ledger_reconciliation.toml",
+    "methods/finance/verify_ledger_reconciliation.toml",
+    "methods/finance/model_assurance.methodology",
+    "methods/finance/model_assurance.toml",
+    "methods/finance/verify_model_assurance.toml",
+]
 
-instructions = '''
-## Сравнение вариантов
+instructions = """
+## Финансовое задание
 
-Кадровая служба проверяет применимость профилей cost.toml и review.toml по цели. Для других условий подготовьте копии в каталоге задачи. Не прописывайте имена исполнителей в профилях.
+Подробные команды приведены в .agents/skills/jebiga/references/finance.md. По цели выберите ближайшее решение. Не спрашивайте заказчика о названии методики. Откройте через method show только нужные пакеты. Проверьте входы, when, exclude и limits. Если обязательных данных нет, используйте fallback. Для расчёта другой валюты или периода сначала укажите правило приведения.
 
-Автор сверяет качество, период и доступную мощность. Он проверяет каждый тариф, минимальную оплату, округление, срок действия и разовые расходы. Для каждого допустимого диапазона рассчитайте затраты каждого варианта. Укажите, когда варианты равноценны. Проверьте целые объёмы по обе стороны границы. Отделите оценку от подтверждённого факта.
+- Сравнение вариантов с исходным положением → option_appraisal
+- Проверка достаточности финансирования → funding_gap
+- Выбор между собственным исполнением и закупкой → relevant_cost
+- Безубыточность и запас прочности → break_even
+- Базовая смета и прогноз до завершения → cost_baseline
+- План и факт при разном объёме работ → flexible_budget
+- Чистая приведённая стоимость проекта → discounted_value
+- Простой и дисконтированный срок окупаемости → discounted_payback
+- Финансовая модель по факторам объёма и цены → driver_model
+- Платёжный календарь и перенос остатков → cash_calendar
+- Порог смены решения → switching_value
+- Совместное стресс-тестирование денежных потоков → stress_scenarios
+- Цена с учётом маржи, скидки и комиссии → margin_pricing
+- Целевая себестоимость за жизненный цикл → target_cost
+- Сверка операций по первичным данным → ledger_reconciliation
+- Независимая проверка финансовой модели → model_assurance
 
-Проверяющий получает исходные данные в отдельном сеансе. До получения ответа автора сохраните независимый пересчёт. Проверьте чувствительность к изменению условий. При расхождении верните обе версии автору и повторите проверку после исправления.
+Для выбранного пакета ИМЯ возьмите методы и два профиля из team/methods/finance. Через qualify define загрузите ИМЯ.toml и verify_ИМЯ.toml с каталогом team/methods/qualification/competencies.toml. Код каждой работы указан в task. Кадровая служба выполняет staff match для обеих работ вместе. Она проверяет применимость доказательств и выдаёт недостающие испытания. Не подключайте всех специалистов заранее. Не считайте название роли допуском.
 
-Для приёмки COST приложите протокол допущенного исполнителя CHECK через qualify finish --review. Сначала получите редакцию через --for-review. Завершите CHECK по тому же протоколу через --review-of COST. Не выдавайте сравнение затрат за доказательство спроса или полной окупаемости. Не меняйте бюджет.
-'''
+Автор фиксирует первичные данные, версии, допущения и расчёты через method template. Независимый исполнитель с правом calculation_review до просмотра ответа автора сохраняет собственный пересчёт по исходным данным. При проверке чужой модели исключите её создателя. Не ставьте контролёра проверять собственный результат. При отсутствии второго исполнителя оставьте вывод без подтверждения.
+
+Проверьте шаги, цитаты и расчёты через method check с --for-review и затем с заключением проверяющего. В качестве имени каталога и значения --context используйте код работы автора. Для приёмки результата получите редакцию через qualify finish --for-review. Приложите к ней отдельный протокол через --review. Проверяющий завершает работу тем же протоколом через --review-of с кодом автора. При расхождении верните расчёт на доработку. Повторите зависимые проверки после изменения источника. Не выпускайте непроверенные суммы.
+
+Для прежнего сравнения затрат используйте cost.toml и review.toml вместе. Проверьте мощность, тарифные ступени, разовые расходы и соседние целые объёмы. Сравнение затрат не подтверждает спрос или окупаемость. Подготовка заключения не даёт права на расходы.
+"""

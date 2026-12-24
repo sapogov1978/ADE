@@ -1,0 +1,11 @@
+task = "DISCOUNTED_PAYBACK"
+decision = "Определите момент возврата вложений и проверьте, устойчив ли он до конца горизонта."
+result = "Два срока либо непокрытые суммы на дату. Приложить источники, допущения, формулы, единицы, версию и условия пересмотра."
+review_work = "VERIFY_DISCOUNTED_PAYBACK"
+methods = ["discounted_payback"]
+
+[required]
+investment_analysis = 2
+
+[reasons]
+investment_analysis = "Определите момент возврата вложений и проверьте, устойчив ли он до конца горизонта."

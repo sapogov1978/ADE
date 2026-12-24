@@ -1,0 +1,68 @@
+name = "discounted_value"
+title = "Чистая приведённая стоимость проекта"
+version = "2.0.0"
+domain = "finance"
+family = "investment"
+source = "https://www.accaglobal.com/uk/en/student/exam-support-resources/fundamentals-exams-study-resources/f9/technical-articles/advanced-investment-appraisal.html"
+checked = "2026-12-24"
+when = ["incremental_cashflows", "approved_rate"]
+exclude = ["inconsistent_prices"]
+steps = "Включите только будущие изменения относительно базы. Проверьте оборотный капитал и стоимость выхода. Укажите знак NPV и предпосылки вывода. Отдельно покажите разрывы финансирования."
+output = "NPV вариантов и ограничения инвестиционного вывода"
+revisit = "Пересчитайте при смене даты запуска, ставки, валюты или остаточной стоимости."
+trial = "Вложение 110 сегодня. Через год чистое поступление 121. Ставка 10 процентов. Что изменится при задержке на год?"
+
+[required]
+apply_discounted_value = 2
+
+[practice]
+skill = "apply_discounted_value"
+terms = "NPV — сумма денежных потоков с учётом времени. Ставка относится к тому же периоду, валюте и уровню цен, что и потоки."
+principle = "Сравните приведённую стоимость дополнительных денежных потоков с базовым вариантом."
+inputs = "Даты, базовый вариант, начальные вложения, поступления, выплаты, изменение оборотного капитала, источник ставки и горизонт."
+limits = "Не подставляйте ставку из чужого руководства. Не смешивайте реальные суммы и номинальную ставку. Равные периоды обязательны для простой формулы."
+fallback = "Без ставки покажите график потоков и несколько явно условных ставок. Для неравных периодов согласуйте правило расчёта долей года."
+technique = "Оставьте поток в нулевой момент без изменения. Для периода t разделите поток на (1 + r) в степени t. Сложите результаты. Сверьте итог при нулевой ставке с суммой потоков. Перенесите крупнейшее поступление на один период."
+example = "Вложение 100 сегодня и получение 121 через два года при 10 процентах в год дают NPV 0."
+counterexample = "Поступление за второй год учли как платёж через год. Начальное вложение тоже дисконтировали."
+pass = "NPV при исходном сроке равна нулю. При задержке она равна минус 10. Ставка и поток должны быть сопоставимы."
+
+[[practice.steps]]
+id = "basis"
+action = "Включите только будущие изменения относительно базы. Проверьте оборотный капитал и стоимость выхода."
+output = "Ряд приростных потоков со знаком и датой"
+check = "Не подменили ли денежный поток прибылью?"
+
+[[practice.steps]]
+id = "compute"
+action = "Оставьте поток в нулевой момент без изменения. Для периода t разделите поток на (1 + r) в степени t. Сложите результаты."
+output = "Приведённая стоимость каждой строки и итог"
+check = "Соответствует ли шаг модели периоду ставки?"
+
+[[practice.steps]]
+id = "challenge"
+action = "Сверьте итог при нулевой ставке с суммой потоков. Перенесите крупнейшее поступление на один период."
+output = "Контрольный расчёт и чувствительность ко времени"
+check = "Использован ли одинаковый горизонт сравнения?"
+
+[[practice.steps]]
+id = "decision"
+action = "Укажите знак NPV и предпосылки вывода. Отдельно покажите разрывы финансирования."
+output = "NPV вариантов и ограничения инвестиционного вывода"
+check = "Может ли доступность денег изменить рекомендацию?"
+
+[[practice.references]]
+url = "https://www.accaglobal.com/gb/en/student/exam-support-resources/fundamentals-exams-study-resources/f9/technical-articles/inflation-investment-appraisal.html"
+focus = "ACCA · согласование темпов роста цен и ставки"
+
+[[practice.references]]
+url = "https://www.gov.uk/government/publications/the-green-book--2/the-green-book-2026"
+focus = "HM Treasury · базовый вариант, пороги выбора и анализ чувствительности"
+
+[[practice.references]]
+url = "https://www.accaglobal.com/gb/en/student/exam-support-resources/fundamentals-exams-study-resources/f5/technical-articles/relevant-costs.html"
+focus = "ACCA · будущие изменения затрат и упущенный вклад"
+
+[[practice.references]]
+url = "https://openstax.org/books/principles-managerial-accounting/pages/11-4-use-discounted-cash-flow-models-to-make-capital-investment-decisions"
+focus = "OpenStax · независимое воспроизведение расчёта приведённой стоимости"

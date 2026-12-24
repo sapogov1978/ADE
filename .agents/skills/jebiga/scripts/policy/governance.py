@@ -94,9 +94,9 @@ def method(raw, filename):
         raise ValueError("Имя методологии расходится с именем файла.")
     teams.field(item, "version", teams.VERSION)
     teams.field(item, "family", teams.NAME)
-    if item.get("domain", "management") not in ("management", "staffing", "facts"):
+    if item.get("domain", "management") not in ("management", "staffing", "facts", "finance"):
         raise ValueError("Проверьте область применения методики.")
-    if item.get("domain") in ("staffing", "facts") and "practice" not in item:
+    if item.get("domain") in ("staffing", "facts", "finance") and "practice" not in item:
         raise ValueError("Для методики нужна процедура practice.")
     if date.fromisoformat(teams.field(item, "checked")) > date.today():
         raise ValueError("Дата проверки источника в будущем.")

@@ -88,9 +88,19 @@ def proof(task, file):
         return file_digest(stream, "sha256").hexdigest()
 
 
-def read_definition(path, catalog_path, methods=()):
+def read_definition(path, catalog_path, methods=(), *, task=None, extra_methods=()):
     from .verification import directive
     profile = tomllib.loads(checked(path).read_text(encoding="utf-8"))
+    requested = strings(profile, "methods", NAME)
+    if requested or extra_methods:
+        from teams import snapshot
+        from . import practice
+        if task is None:
+            raise ValueError("Для методик профиля нужен снимок команды.")
+        team = snapshot(task)
+        library = practice.catalog(team.files if team else {})
+        names = dict.fromkeys([*requested, *extra_methods])
+        methods = [*methods, *(practice.get(library, name) for name in names)]
     if methods:
         from .practice import bind
         levels(profile.get("required", {}))
@@ -99,7 +109,7 @@ def read_definition(path, catalog_path, methods=()):
             raise ValueError("Проверьте условия и основания профиля.")
         bind(profile, methods)
     allowed = {"task", "decision", "result", "role", "required", "preferred", "conditions",
-               "reasons", "access", "independent_of", "runtime", "basis_refs", "review_work"}
+               "reasons", "access", "independent_of", "runtime", "basis_refs", "review_work", "methods"}
     if profile.keys() - allowed:
         raise ValueError("Неизвестные поля профиля — " + ", ".join(sorted(profile.keys() - allowed)))
     text(profile.get("task"), "task", IDENT)
@@ -284,14 +294,7 @@ class Registry:
         return item
 
     def define(self, path, catalog_path, names=()):
-        methods = []
-        if names:
-            from teams import snapshot
-            from . import practice
-            team = snapshot(self.task)
-            library = practice.catalog(team.files if team else {})
-            methods = [practice.get(library, name) for name in names]
-        profile, catalog = read_definition(path, catalog_path, methods)
+        profile, catalog = read_definition(path, catalog_path, task=self.task, extra_methods=names)
         if "basis_refs" in profile:
             workspace.basis(self.task).check(profile["basis_refs"])
         work = profile["task"]
@@ -581,10 +584,31 @@ class Registry:
                        and e["revision"] == self.profiles[work]["revision"]), None)
         return latest if latest and latest["action"] == "admit" else None
 
+    def method_evidence(self, work, peer):
+        """Проверить все процедуры, закреплённые за парой заданий, по их снимку."""
+        from teams import snapshot
+        from . import practice
+        names = self.profiles[work]["profile"].get("methods")
+        if not names:
+            return {}
+        team = snapshot(self.task)
+        library = practice.catalog(team.files if team else {})
+        reader = Registry(self.task, self.identity, self.ledger, self.directory, self.employee_required, self.service)
+        evidence = {}
+        for name in names:
+            item = practice.get(library, name)
+            receipt = practice.check(reader, item, work, work)
+            if receipt["author"]["work"] != work or receipt["reviewer"]["work"] != peer:
+                raise ValueError("Сверьте задания автора и проверяющего в отчёте " + name)
+            evidence[name] = digest(receipt)
+        return evidence
+
     def verified_peer(self, finished, peer):
         grant = self.current_grant(peer)
         if grant:
             self.check_permission(peer, grant.get("basis_refs", []))
+        if finished.get("method_evidence", {}) != self.method_evidence(finished["work"], peer):
+            raise ValueError("Изменились материалы проверки методик задания " + finished["work"])
         review = finished.get("verification") or {}
         if (not grant or grant["id"] >= finished["id"] or review.get("reviewer") != grant["agent"]
                 or review.get("decision") != "confirm"):
@@ -786,6 +810,7 @@ class Registry:
                         if (not original or original["revision"] != previous["revision"]
                                 or proof(self.task, original["proof"]) != original["checksum"]):
                             raise ValueError("Пересмотрите проверку изменённого задания " + source)
+                        self.verified_peer(original, self.work)
                     row.update(status="finished", proof=self.finished["proof"])
                 else:
                     grant = self.authorized()
@@ -851,6 +876,10 @@ class Registry:
                 verifier = reviewer.authorized()
                 reviewer.ledger.require_funding(self.task.name, peer, verifier)
                 binding = digest([binding, verifier["digest"]])
+                evidence = self.method_evidence(self.work, peer)
+                if evidence:
+                    details["method_evidence"] = evidence
+                    binding = digest([binding, evidence])
             if getattr(args, "review_of", None):
                 if accepted_review:
                     raise ValueError("Для работы по графику используйте принятую проверку этапа.")

@@ -1,0 +1,68 @@
+name = "option_appraisal"
+title = "Сравнение вариантов с исходным положением"
+version = "2.0.0"
+domain = "finance"
+family = "strategy"
+source = "https://www.gov.uk/government/publications/guidance-on-developing-business-cases/guidance-on-developing-business-cases-for-projects-and-programmes"
+checked = "2026-12-24"
+when = ["common_goal", "baseline_known"]
+exclude = ["different_outcomes"]
+steps = "Опишите минимальный результат и вариант без изменений. Отметьте неизбежные платежи. Укажите предпочтительный вариант, альтернативу и условие смены рекомендации."
+output = "Сравнение с текущей работой и условие пересмотра"
+revisit = "Пересмотрите рекомендацию при смене цели, горизонта или стоимости продолжения."
+trial = "Действующий вариант стоит 60 за год. Новый стоит 42 и требует 20 на запуск. Третий стоит 35 и даёт половину необходимого объёма. Срок один год."
+
+[required]
+apply_option_appraisal = 2
+
+[practice]
+skill = "apply_option_appraisal"
+terms = "Базовый вариант описывает, что произойдёт без проекта. Прирост равен разности результатов при выборе и без него."
+principle = "Сопоставьте достижимые варианты с продолжением текущей работы. Отдельно покажите доступность денег."
+inputs = "Цель, срок, обязательный результат, текущие расходы и ограничения. У каждой оценки есть источник."
+limits = "Не переносите государственные нормативы дисконтирования в частный проект. Не суммируйте общественную пользу и выручку."
+fallback = "Если результат различается, покажите разрыв в качестве и сравните только сопоставимые варианты."
+technique = "Посчитайте разницу будущих поступлений и выплат по периодам относительно базы. Проверьте обязательные ограничения, в том числе доступность денег до первых поступлений."
+example = "За год мастерская потратит 90 на аренду. Замена при той же мощности стоит 70 плюс 15 за подготовку. Экономия составит 5."
+counterexample = "В качестве базы взяли нулевые расходы, хотя текущий договор продолжает действовать."
+pass = "Показать удорожание на 2 при замене. Исключить третий вариант из сравнения равных результатов."
+
+[[practice.steps]]
+id = "basis"
+action = "Опишите минимальный результат и вариант без изменений. Отметьте неизбежные платежи."
+output = "Единый горизонт и условия допуска вариантов"
+check = "Получит ли заказчик тот же объём и качество?"
+
+[[practice.steps]]
+id = "compute"
+action = "Посчитайте разницу будущих поступлений и выплат по периодам относительно базы."
+output = "Прирост по каждому варианту"
+check = "Учтена ли подготовка один раз?"
+
+[[practice.steps]]
+id = "challenge"
+action = "Проверьте обязательные ограничения, в том числе доступность денег до первых поступлений."
+output = "Варианты, которые можно выполнить, и причины исключения остальных"
+check = "Может ли выгодный вариант оказаться недоступным?"
+
+[[practice.steps]]
+id = "decision"
+action = "Укажите предпочтительный вариант, альтернативу и условие смены рекомендации."
+output = "Сравнение с текущей работой и условие пересмотра"
+check = "Кто имеет право принять это решение?"
+
+[[practice.references]]
+url = "https://www.gov.uk/government/publications/the-green-book--2/the-green-book-2026"
+focus = "HM Treasury · базовый вариант, пороги выбора и анализ чувствительности"
+
+[[practice.references]]
+url = "https://www.accaglobal.com/gb/en/student/exam-support-resources/fundamentals-exams-study-resources/f5/technical-articles/relevant-costs.html"
+focus = "ACCA · будущие изменения затрат и упущенный вклад"
+
+[[practice.references]]
+url = "https://www.gov.uk/government/publications/cost-estimating-guidance/cost-estimating-guidance"
+focus = "Infrastructure and Projects Authority · границы сметы, исходные допущения и диапазон"
+
+[[practice.references]]
+url = "https://business.gov.au/finance/cash-flow/set-up-a-cash-flow-statement"
+focus = "business.gov.au · доступность денег по периодам"

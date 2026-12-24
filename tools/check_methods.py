@@ -19,6 +19,7 @@ SECTIONS = {
     "management": ("Управление", "management_methods/methods/management", ".methodology"),
     "interview": ("Интервью", "interview/methods/interview/analysis", ".expertise"),
     "staffing": ("Кадровая служба", "recruiting/methods/staffing", ".methodology"),
+    "finance": ("Финансы", "finance/methods/finance", ".methodology"),
     "facts": ("Проверка фактов", "fact_checking/methods/facts", ".methodology"),
 }
 

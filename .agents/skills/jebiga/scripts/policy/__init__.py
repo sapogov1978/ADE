@@ -23,7 +23,7 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 22, 0):
-        raise ValueError("Для management 0.24.0 установите JEBIGA Core 0.22.0 или новее.")
+        raise ValueError("Для management 0.25.0 установите JEBIGA Core 0.22.0 или новее.")
     core.workspace.GUARDS["fact"] = facts.guard
     api = core
 
@@ -496,6 +496,17 @@ def before_brief(repo, task, rev, args, config=None):
         print(f"Задание {work} · версия {state.rev} · исполнитель {grant['agent']}")
         print(state.req.profile["result"])
         print("Решение — " + state.req.profile["decision"])
+        if state.req.profile.get("methods"):
+            library = practice.catalog(team.files if team else {})
+            for name in state.req.profile["methods"]:
+                item = practice.get(library, name)
+                practice.grant(state, item, work)
+                print(f"Методика {name} · {item.get('title', item.get('description'))} · {item['version']}")
+                procedure = item["practice"]
+                for field in ("principle", "terms", "inputs", "limits", "fallback"):
+                    print(procedure[field])
+                for step in procedure["steps"]:
+                    print(step["id"], "·", step["action"], "·", step["output"], "·", step["check"])
         if state.req.profile.get("conditions"):
             print("Условия — " + json.dumps(state.req.profile["conditions"], ensure_ascii=False))
         return dict(purpose="work", work=work, revision=state.rev, agent=grant["agent"],

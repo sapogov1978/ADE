@@ -1,0 +1,11 @@
+task = "DISCOUNTED_VALUE"
+decision = "Сравните приведённую стоимость дополнительных денежных потоков с базовым вариантом."
+result = "NPV вариантов и ограничения инвестиционного вывода. Приложить источники, допущения, формулы, единицы, версию и условия пересмотра."
+review_work = "VERIFY_DISCOUNTED_VALUE"
+methods = ["discounted_value"]
+
+[required]
+investment_analysis = 2
+
+[reasons]
+investment_analysis = "Сравните приведённую стоимость дополнительных денежных потоков с базовым вариантом."

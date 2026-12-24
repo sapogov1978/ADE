@@ -1,0 +1,11 @@
+task = "LEDGER_RECONCILIATION"
+decision = "Восстановите итог из первичных записей. Проверьте состав операций даже при совпадении сумм."
+result = "Протокол сверки реестров с суммой и составом расхождений. Приложить источники, допущения, формулы, единицы, версию и условия пересмотра."
+review_work = "VERIFY_LEDGER_RECONCILIATION"
+methods = ["ledger_reconciliation"]
+
+[required]
+financial_control = 2
+
+[reasons]
+financial_control = "Восстановите итог из первичных записей. Проверьте состав операций даже при совпадении сумм."

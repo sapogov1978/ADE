@@ -1,0 +1,11 @@
+task = "MODEL_ASSURANCE"
+decision = "Отдельно проверьте правильность формул и пригодность модели для решения."
+result = "Заключение о пригодности конкретной редакции модели. Приложить источники, допущения, формулы, единицы, версию и условия пересмотра."
+review_work = "VERIFY_MODEL_ASSURANCE"
+methods = ["model_assurance"]
+
+[required]
+financial_control = 2
+
+[reasons]
+financial_control = "Отдельно проверьте правильность формул и пригодность модели для решения."
