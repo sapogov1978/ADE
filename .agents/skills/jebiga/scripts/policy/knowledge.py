@@ -10,8 +10,8 @@ import tomllib
 import runtime
 import teams
 import workspace
-from . import compose, editions, monitor, practice, staffing
-from .qualification import digest, read_log
+from . import compose, editions, monitor, portfolio, practice, staffing
+from .qualification import digest
 
 AUTHOR, CHECK = "METHOD_AUTHOR", "METHOD_CHECK"
 PROFILES = {AUTHOR: "methods/methodology/author.toml", CHECK: "methods/methodology/review.toml"}
@@ -20,7 +20,10 @@ PROFILES = {AUTHOR: "methods/methodology/author.toml", CHECK: "methods/methodolo
 def commands(parser):
     cmd = parser.add_parser("knowledge", help="Сверить источники и проверить редакции методик")
     actions = cmd.add_subparsers(dest="action", required=True)
-    for action in ("status", "sync", "disable"):
+    subscribe = actions.add_parser("subscribe", help="Получать уведомления из общего каталога")
+    subscribe.add_argument("source", type=Path)
+    subscribe.add_argument("--name", required=True)
+    for action in ("status", "sync", "disable", "unsubscribe", "dispatch"):
         actions.add_parser(action)
     scan = actions.add_parser("scan")
     scan.add_argument("--from", dest="folder", type=Path)
@@ -28,6 +31,7 @@ def commands(parser):
     enable.add_argument("--service", help="Разрешить автоматическую обработку одной пары за сверку")
     enable.add_argument("--trials", metavar="TASK", help="Запускать повторные испытания в указанной задаче")
     actions.add_parser("brief").add_argument("name")
+    actions.add_parser("qualifications", help="Сверить допуски и версии методик").add_argument("task")
     withdraw = actions.add_parser("withdraw", help="Отозвать устаревший черновик")
     withdraw.add_argument("name")
     withdraw.add_argument("--revision", required=True)
@@ -277,30 +281,13 @@ def run_trial(api, repo, folder, task_id):
             return
 
 
-def impact(task, team, records):
-    if not team or not records:
-        return []
-    log = read_log(task)
-    profiles = {row["work"]: row for row in log if row["action"] == "define"}
-    mode = staffing.Roster(task, team).modes["qualification_update"] if "staffing" in team.config else None
-    result = []
-    for name, original in practice.catalog(team.files).items():
-        latest, _ = editions.resolve(original, records)
-        if latest != original:
-            skill = original["practice"]["skill"]
-            works = [work for work, row in profiles.items()
-                     if row["profile"].get("conditions", {}).get(skill) == digest(original)]
-            employees = {r["work"]: r["agent"] for r in log if r["action"] == "admit"
-                         and r["work"] in works and r["revision"] == profiles[r["work"]]["revision"]}
-            result.append(dict(task=task.name, name=name, current=original["version"], available=latest["version"],
-                               work=works, employees=employees, mode=mode, trial=latest["trial"],
-                               criteria=latest["practice"]["pass"]))
-    return result
-
-
 def alert(api, task, team):
     try:
-        updates = impact(task, team, editions.history(api.STATE / "method-watch"))
+        service_name = team.config["staffing"]["service"]
+        workspace.delivery(api.STATE, task.name, service_name)
+        for item in portfolio.received(api.STATE, task, team).values():
+            print(f"Общий каталог · {item['name']} · {item['current']} → {item['available']}. {item['action']}")
+        updates = portfolio.impact(task, team, editions.history(api.STATE / "method-watch"))
     except (OSError, ValueError) as error:
         print(f"Проверьте журнал обновлений. Снимок задачи сохранён. {error}")
         return
@@ -310,20 +297,19 @@ def alert(api, task, team):
                   f"{', '.join(item['work'])} · {item['mode']}. Проверьте влияние и повторный допуск в новой задаче.")
 
 
-def status(api, folder, library):
+def status(api, folder, library, send=False):
     records = editions.history(folder)
     issues = list(pending(folder, library))
     for issue in issues:
         if issue["status"] in ("analysis", "review"):
             issue["manual"] = not monitor.changes(folder, issue["before"], issue["after"])
-    affected = []
-    if records:
-        for task in sorted(teams.checked(api.STATE / "tasks").glob("JEBIGA-*")):
-            if api.TASK.fullmatch(task.name) and not teams.checked(teams.checked(task) / "result.md").exists():
-                affected.extend(impact(task, teams.snapshot(task), records))
+    projects = portfolio.assess(api, folder, records, issues, send)
+    affected = [row for row in projects["local"]["affected"] if "trial" in row]
     settings = monitor.read(folder, "settings.json", {})
     report = monitor.read(folder, "report.json", {})
     return dict(methods=len(library), sources=len(monitor.links(library)),
+                platform=portfolio.platform(library, records, issues), projects=projects,
+                subscription=monitor.read(folder, "subscription.json", {}).get("name"),
                 source_counts=dict(Counter(report.get(url, {}).get("status", "unknown") for url in monitor.links(library))),
                 enabled=bool(settings), service=settings.get("task"), trial_task=settings.get("trials"),
                 trials=monitor.read(folder, "trials.json", {}), counts=dict(Counter(e["status"] for e in issues)),
@@ -365,6 +351,11 @@ def run(api, repo, args):
     with api.assignment_lock(api.STATE, "knowledge.lock"):
         settings = monitor.read(folder, "settings.json", {})
         library = monitor.read(folder, "catalog.json", {})
+        if args.action in ("subscribe", "unsubscribe"):
+            return portfolio.subscription(api, folder, args)
+        if args.action == "qualifications":
+            with api.assignment_lock(api.STATE, "project.lock"):
+                return portfolio.qualifications(api, repo, args.task, folder)
         if args.action == "scan":
             library, anchors = catalog(api, repo, args.folder)
             monitor.watch(library, folder, anchors=anchors)
@@ -386,7 +377,11 @@ def run(api, repo, args):
         elif args.action == "sync":
             if not settings or settings["catalog"] != digest(library):
                 raise ValueError("Выполните knowledge enable для проверенного каталога.")
-            sync(api, repo, folder, library, settings)
+            try:
+                sync(api, repo, folder, library, settings)
+            except (OSError, ValueError):
+                status(api, folder, library, send=True)
+                raise
         elif args.action == "brief":
             return brief(folder, library, args.name)
         elif args.action == "withdraw":
@@ -402,21 +397,31 @@ def run(api, repo, args):
             return {"status": "withdraw"}
         elif args.action in ("submit", "review", "process"):
             if args.action == "process":
-                return process(api, repo, folder, library, args.name, service(api, repo, args.task, True))
+                try:
+                    return process(api, repo, folder, library, args.name, service(api, repo, args.task, True))
+                finally:
+                    status(api, folder, library, send=True)
             data = json.loads(teams.checked(args.file).read_text(encoding="utf-8"))
             with api.assignment_lock(api.STATE, "project.lock"):
                 actors = service(api, repo, args.task)
                 info = brief(folder, library, args.name)
                 if bool(info["draft"]) != (args.action == "review"):
                     raise ValueError("Сначала проверьте состояние через knowledge brief.")
-                return accept(api, folder, info, actors, data)
-        return status(api, folder, library)
+                result = accept(api, folder, info, actors, data)
+            if args.action == "review":
+                report = status(api, folder, library, send=True)
+                result["projects"] = report["projects"]
+            return result
+        return status(api, folder, library, send=args.action in ("scan", "sync", "dispatch"))
 
 
 def tick(api, repo):
     try:
         if monitor.read(api.STATE / "method-watch", "settings.json"):
             report = run(api, repo, SimpleNamespace(action="sync"))
+            for name, project in report["projects"].items():
+                if project["errors"]:
+                    print(f"Проверьте доставку в проект {name} через knowledge dispatch.")
             if report["counts"]:
                 print("Актуальность методик · knowledge status · " + json.dumps(report["counts"]))
     except (OSError, ValueError) as error:

@@ -75,6 +75,10 @@ def main():
             report = watch(library, CACHE)
             if not (CACHE / "catalog.json").exists():
                 runtime.save(CACHE / "catalog.json", library)
+            delivery = jebiga.policy.knowledge.status(jebiga, CACHE, library, send=True)
+            for name, project in delivery["projects"].items():
+                if project["errors"]:
+                    print("Проверьте доставку в проект", name)
         for url, row in report.items():
             print(row["status"], url)
         if any(row["status"] in ("unavailable", "changed") for row in report.values()):

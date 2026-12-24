@@ -276,6 +276,8 @@ print(json.dumps(reply))
         receipt = editions.history(self.folder)[0]
         self.assertNotEqual(receipt["draft"]["author"]["receipt"], receipt["reviewer"]["receipt"])
         self.assertNotIn(receipt["url"], [r["url"] for r in knowledge.pending(self.folder, self.lib)])
+        self.cli("memory", self.case.first.name, "put", "decision", "--author", "owner", "--kind", "decision",
+                 "--source", "review", "--depends", "project:method.five_whys@1", stdin="Вывод по предыдущей методике")
         monitor.watch(self.lib, self.folder, lambda u: page("Нужно второе наблюдение, снова" if u == url else "Первая версия"))
         failure = json.loads(self.cli("knowledge", "sync"))
         self.assertIn("failed", [row["status"] for row in failure["attempts"].values()])
@@ -286,6 +288,10 @@ print(json.dumps(reply))
         self.assertEqual(editions.resolve(self.lib["five_whys"], editions.history(self.folder))[0]["version"], "2.0.2")
         with self.assertRaises(workspace.StaleBasis):
             governance.check_basis(self.case.first, {"data": {"basis_refs": ["project:method.five_whys@1"]}})
+        (alert,) = self.inbox(self.case, "jebiga_project_manager")
+        (impact,) = json.loads(alert["body"])["changes"]
+        self.assertEqual(impact["stale"], [self.case.first.name + ":decision"])
+        self.assertFalse(self.inbox(self.case))
         c = self.case
         self.cli("compose", "interviews", "--from", c.components, "--goal", "Изучить причины",
                  "--entry", "jebiga_project_manager", "--member", test_releases.ANALYST,
@@ -318,3 +324,129 @@ print(json.dumps(reply))
         self.assertIn("expert", self.cli("method", task.name, "grant", "five_whys", "DISCOVERY"))
         self.cli("knowledge", "disable")
         self.cli("knowledge", "sync", fail=True)
+
+    def project(self, label, with_staff=True):
+        peer = test_releases.TestReleases()
+        self.addCleanup(peer.doCleanups)
+        peer.setUp()
+        if with_staff:
+            peer.staffed_project("analysis", "Разобрать задержки", test_releases.ANALYST, parts=("interview",))
+        else:
+            peer.run_cli(test_releases.ROOT / "install.py", "--core", "--module", peer.module, ".")
+            peer.run_cli(peer.cli, "install-roles", peer.package)
+            part = peer.components / "comparison"
+            (part / "methods").mkdir(parents=True)
+            (part / "component.toml").write_text(
+                'name="comparison"\ndescription="Проверка"\nmethods=["methods/five_whys.expertise"]\n'
+                'instructions="Сравните причины."')
+            source = peer.components / "interview/methods/interview/analysis/five_whys.expertise"
+            (part / "methods/five_whys.expertise").write_bytes(source.read_bytes())
+            peer.run_cli(peer.cli, "compose", "compare", "--from", peer.components, "--part", "comparison",
+                         "--goal", "Исследовать задержки", "--entry", "jebiga_technical_writer")
+            peer.run_cli(peer.cli, "new", "--team", "compare")
+        if label:
+            peer.run_cli(peer.cli, "knowledge", "subscribe", self.case.project, "--name", label)
+        return peer
+
+    def inbox(self, peer, recipient="jebiga_staffing", task="JEBIGA-001", *, all_rows=False):
+        args = ["--all"] if all_rows else []
+        return json.loads(peer.run_cli(peer.cli, "message", task, "inbox", recipient, *args))
+
+    def test_publisher_and_two_independent_projects(self):
+        self.provision()
+        active = self.project("exhibition")
+        active.admit_analyst(method="five_whys")
+        remote = self.project("spacecraft", with_staff=False)
+        writer = "jebiga_technical_writer"
+        active.run_cli(active.cli, "new", "--team", "analysis")
+        (active.first.parent / "JEBIGA-002" / "result.md").write_text("Завершено")
+        files = [active.first / "qualifications.json", active.first / "staffing.json",
+                 active.first / "team/methods/interview/analysis/five_whys.expertise"]
+        previous = [file.read_bytes() for file in files]
+        self.cli("knowledge", "enable")
+        self.assertEqual(self.inbox(active), [])
+        report = json.loads(self.cli("knowledge", "sync"))
+        self.assertEqual(report["projects"]["exhibition"]["active"], 1)
+        self.assertEqual(report["projects"]["exhibition"]["delivered"], 2, report["projects"])
+        self.assertEqual(report["projects"]["spacecraft"]["delivered"], 1)
+        self.assertEqual(self.inbox(active, task="JEBIGA-002"), [])
+        self.assertTrue(self.inbox(remote, writer))
+        self.assertNotIn("analyst_a", json.dumps(report))
+        (row,) = self.inbox(active)
+        self.assertEqual(row["sender"], "!management")
+        (notice,) = json.loads(row["body"])["changes"]
+        self.assertEqual(notice["employees"], {"DISCOVERY": "analyst_a"})
+        self.assertEqual(notice["current"], notice["available"])
+        active.run_cli(active.cli, "message", active.first.name, "ack", "jebiga_staffing", str(row["id"]))
+        active.run_cli(active.cli, "message", active.first.name, "send", "--from", "!management",
+                       "--to", "jebiga_staffing", "--key", "fake", fail=True, stdin="Тест")
+        self.cli("knowledge", "sync")
+        self.assertEqual(self.inbox(active), [])
+        self.assertEqual(len(self.inbox(active, all_rows=True)), 1)
+        proposal_data = proposal(json.loads(self.cli(*self.kw)))
+        draft = self.submit("submit", proposal_data)
+        verdict = self.submit("review", decision(draft))
+        self.assertEqual(verdict["projects"]["exhibition"]["delivered"], 2)
+        self.assertEqual(verdict["projects"]["spacecraft"]["delivered"], 1)
+        (update,) = self.inbox(active)
+        change = json.loads(update["body"])["changes"][0]
+        self.assertEqual(change["available"], "2.0.1")
+        self.assertEqual(change["current"], "2.0.0")
+        self.assertEqual(change["mode"], "approval")
+        self.assertIn("согласование", change["action"])
+        self.assertEqual(len(self.inbox(active, "jebiga_project_manager")), 2)
+        self.assertEqual(len(self.inbox(remote, writer)), 2)
+        self.assertEqual(previous, [file.read_bytes() for file in files])
+        (status,) = json.loads(active.run_cli(active.cli, "knowledge", "qualifications", active.first.name))
+        self.assertEqual(status["admission"], "admitted")
+        self.assertEqual(status["assigned"], "2.0.0")
+        self.assertEqual(status["shared"], "2.0.1")
+        self.assertTrue(status["recheck_for_new_edition"])
+        self.assertIn("2.0.1", active.staff("status"))
+        self.assertEqual(json.loads(self.cli("knowledge", "status"))["platform"]["five_whys"]["version"], "2.0.1")
+        self.assertFalse((active.project / ".jebiga/method-watch/decisions.json").exists())
+        active.run_cli(active.cli, "method", active.first.name, "grant", "five_whys", "DISCOVERY")
+        (active.first / "check.md").write_text("Материалы изменились.")
+        (status,) = json.loads(active.run_cli(active.cli, "knowledge", "qualifications", active.first.name))
+        self.assertEqual(status["admission"], "blocked")
+        self.assertEqual(status["employee"], "analyst_a")
+        self.assertEqual(status["shared"], "2.0.1")
+        active.run_cli(active.cli, "knowledge", "unsubscribe")
+        self.assertNotIn("exhibition", json.loads(self.cli("knowledge", "dispatch"))["projects"])
+
+    def test_subscription_closed_busy_and_recovered(self):
+        first = self.project("one")
+        other = self.project(None, with_staff=False)
+        other.run_cli(other.cli, "knowledge", "subscribe", self.case.project, "--name", "one", fail=True)
+        self.cli("knowledge", "subscribe", self.case.project, "--name", "self", fail=True)
+        self.assertTrue(json.loads(self.cli("knowledge", "status"))["projects"]["one"]["affected"])
+        self.assertFalse(self.inbox(first))
+        lock = first.first / "assignment.lock"
+        lock.mkdir()
+        error = json.loads(self.cli("knowledge", "dispatch"))["projects"]["one"]
+        self.assertTrue(error["errors"])
+        self.assertEqual(error["delivered"], 0)
+        lock.rmdir()
+        self.assertEqual(json.loads(self.cli("knowledge", "dispatch"))["projects"]["one"]["delivered"], 2)
+        self.assertFalse(self.inbox(other, "jebiga_technical_writer"))
+        monitor.watch(self.lib, self.folder, lambda _: page("Первая версия"))
+        self.cli("knowledge", "dispatch")
+        self.assertEqual(json.loads(self.inbox(first)[-1]["body"])["status"], "no_open_changes")
+        monitor.watch(self.lib, self.folder, lambda _: page("Нужно второе наблюдение"))
+        self.cli("knowledge", "dispatch")
+        self.assertEqual(len(self.inbox(first)), 3)
+        def offline(url):
+            raise OSError("Нет доступа к источнику")
+
+        monitor.watch(self.lib, self.folder, offline)
+        self.cli("knowledge", "dispatch")
+        self.cli("knowledge", "dispatch")
+        self.assertEqual(len(self.inbox(first)), 4)
+        change = json.loads(self.inbox(first)[-1]["body"])["changes"][0]
+        self.assertEqual({s["status"] for s in change["sources"]}, {"unavailable"})
+        self.assertEqual(change["available"], change["current"])
+        marker = first.project / ".jebiga/method-watch/subscription.json"
+        marker.write_text("{}")
+        monitor.watch(self.lib, self.folder, lambda _: page("Первая версия"))
+        self.assertTrue(json.loads(self.cli("knowledge", "dispatch"))["projects"]["one"]["errors"])
+        self.assertEqual(len(self.inbox(first)), 4)

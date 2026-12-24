@@ -3,10 +3,12 @@
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from graphlib import CycleError, TopologicalSorter
+from hashlib import sha256
 import json
 import re
 import sqlite3
 import sys
+from types import SimpleNamespace
 
 from teams import checked
 
@@ -314,6 +316,34 @@ def message(db, args, body, members):
                         VALUES(?,?,?,?,?,?,?,?)""", (task, args.sender, recipient, args.key, body, args.ref,
                                                       args.reply_to, now()))
     return dict(id=row.lastrowid, duplicate=False)
+
+
+def notice_key(topic, recipient):
+    return sha256(json.dumps([identifier(topic), recipient]).encode()).hexdigest() + "."
+
+
+def latest_notice(db, scope, source, topic, recipient):
+    return db.execute(
+        """SELECT id,body,reference,acknowledged FROM messages WHERE task=? AND sender=? AND recipient=?
+           AND token GLOB ? ORDER BY id DESC LIMIT 1""",
+        (scope, "!" + identifier(source), recipient, notice_key(topic, recipient) + "*")
+    ).fetchone()
+
+
+def notify(db, scope, source, topic, recipient, members, body, *, ref=None, clear=False):
+    """Доставить новое состояние темы. Повторная сверка сохраняет подтверждение получателя."""
+    sender = "!" + identifier(source)
+    if recipient not in members or not body.strip():
+        raise ValueError("Проверьте получателя и содержание уведомления.")
+    previous = latest_notice(db, scope, source, topic, recipient)
+    if previous is None and clear:
+        return None
+    if previous and (previous["body"], previous["reference"]) == (body, ref):
+        return dict(id=previous["id"], duplicate=True)
+    key = notice_key(topic, recipient) + str(previous["id"] if previous else 0)
+    args = SimpleNamespace(scope=scope, action="send", sender=sender, recipient=recipient, key=key,
+                           ref=ref, reply_to=None)
+    return message(db, args, body, {*members, sender})
 
 
 def positive(value):

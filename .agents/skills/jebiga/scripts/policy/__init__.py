@@ -22,8 +22,8 @@ API = 1
 
 def connect(core):
     global api
-    if core.version_key(core.CORE_VERSION) < (0, 20, 0):
-        raise ValueError("Для management 0.14.0 установите JEBIGA Core 0.20.0 или новее.")
+    if core.version_key(core.CORE_VERSION) < (0, 21, 0):
+        raise ValueError("Для management 0.15.0 установите JEBIGA Core 0.21.0 или новее.")
     api = core
 
 
