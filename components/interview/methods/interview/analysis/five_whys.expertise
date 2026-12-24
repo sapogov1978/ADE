@@ -1,5 +1,5 @@
 name = "five_whys"
-version = "2.0.0"
+version = "2.1.0"
 description = "Поиск причин"
 develops = ["discovery", "apply_five_whys"]
 signal = "cause"
@@ -62,3 +62,11 @@ focus = "IHI · поиск первопричины при нескольких 
 [[practice.references]]
 url = "https://asq.org/quality-resources/five-whys"
 focus = "ASQ · переход от причин к способам исправления"
+
+[[practice.references]]
+url = "https://cprl.law.columbia.edu/content/leading-through-learning-5-whys"
+focus = "Колумбийский университет · как проверить каждое звено цепочки причин по данным"
+
+[[practice.references]]
+url = "https://www.csuci.edu/office-departments/oe/documents/five-whys-example.pdf"
+focus = "Университет штата Калифорния в Чаннел-Айлендс · пример разбора причин задержки"

@@ -9,6 +9,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from urllib.parse import urlsplit
 
 import test_releases
 
@@ -69,6 +70,26 @@ class TestChanges(unittest.TestCase):
                 data["changes"]["source"] = "https://example.org"
                 with self.assertRaises(ValueError):
                     editions.propose("a", item, None, data, {})
+
+    def test_other_sources_remain_visible_during_publisher_outage(self):
+        # Повторяем сбой девяти сайтов 24.12.2026 без обращения к сети.
+        offline = {"asq.org", "doi.org", "onlinelibrary.wiley.com", "pubmed.ncbi.nlm.nih.gov",
+                   "www.gao.gov", "www.lean.org", "www.open.edu", "www.pmi.org", "www.scrum.org"}
+
+        def fetch(url):
+            if urlsplit(url).hostname in offline:
+                raise OSError("Сайт недоступен")
+            return page(url)
+
+        report = monitor.watch(self.lib, self.root, fetch)
+        for name in self.lib:
+            sources = {url: row["status"] for url, row in report.items() if name in row["methods"]}
+            if any(urlsplit(url).hostname in offline for url in sources):
+                with self.subTest(method=name):
+                    self.assertIn("unavailable", sources.values())
+                    available = [urlsplit(url).hostname for url, status in sources.items() if status == "first"]
+                    self.assertGreaterEqual(len(available), 3)
+                    self.assertGreaterEqual(len(set(available)), 2)
 
     def test_outage_retry_staleness_and_recovery(self):
         item = self.lib["lean"]
@@ -285,7 +306,9 @@ print(json.dumps(reply))
         self.assertEqual(failure["decisions"], 1)
         monitor.watch(self.lib, self.folder, lambda u: page("Нужно второе наблюдение независимо" if u == url else "Первая версия"))
         self.cli("knowledge", "sync")
-        self.assertEqual(editions.resolve(self.lib["five_whys"], editions.history(self.folder))[0]["version"], "2.0.2")
+        initial = self.lib["five_whys"]
+        expected = test_releases.next_version(test_releases.next_version(initial["version"]))
+        self.assertEqual(editions.resolve(initial, editions.history(self.folder))[0]["version"], expected)
         with self.assertRaises(workspace.StaleBasis):
             governance.check_basis(self.case.first, {"data": {"basis_refs": ["project:method.five_whys@1"]}})
         (alert,) = self.inbox(self.case, "jebiga_project_manager")
@@ -390,8 +413,10 @@ print(json.dumps(reply))
         self.assertEqual(verdict["projects"]["spacecraft"]["delivered"], 1)
         (update,) = self.inbox(active)
         change = json.loads(update["body"])["changes"][0]
-        self.assertEqual(change["available"], "2.0.1")
-        self.assertEqual(change["current"], "2.0.0")
+        initial = self.lib["five_whys"]["version"]
+        revised = test_releases.next_version(initial)
+        self.assertEqual(change["available"], revised)
+        self.assertEqual(change["current"], initial)
         self.assertEqual(change["mode"], "approval")
         self.assertIn("согласование", change["action"])
         self.assertEqual(len(self.inbox(active, "jebiga_project_manager")), 2)
@@ -399,18 +424,18 @@ print(json.dumps(reply))
         self.assertEqual(previous, [file.read_bytes() for file in files])
         (status,) = json.loads(active.run_cli(active.cli, "knowledge", "qualifications", active.first.name))
         self.assertEqual(status["admission"], "admitted")
-        self.assertEqual(status["assigned"], "2.0.0")
-        self.assertEqual(status["shared"], "2.0.1")
+        self.assertEqual(status["assigned"], initial)
+        self.assertEqual(status["shared"], revised)
         self.assertTrue(status["recheck_for_new_edition"])
-        self.assertIn("2.0.1", active.staff("status"))
-        self.assertEqual(json.loads(self.cli("knowledge", "status"))["platform"]["five_whys"]["version"], "2.0.1")
+        self.assertIn(revised, active.staff("status"))
+        self.assertEqual(json.loads(self.cli("knowledge", "status"))["platform"]["five_whys"]["version"], revised)
         self.assertFalse((active.project / ".jebiga/method-watch/decisions.json").exists())
         active.run_cli(active.cli, "method", active.first.name, "grant", "five_whys", "DISCOVERY")
         (active.first / "check.md").write_text("Материалы изменились.")
         (status,) = json.loads(active.run_cli(active.cli, "knowledge", "qualifications", active.first.name))
         self.assertEqual(status["admission"], "blocked")
         self.assertEqual(status["employee"], "analyst_a")
-        self.assertEqual(status["shared"], "2.0.1")
+        self.assertEqual(status["shared"], revised)
         active.run_cli(active.cli, "knowledge", "unsubscribe")
         self.assertNotIn("exhibition", json.loads(self.cli("knowledge", "dispatch"))["projects"])
 

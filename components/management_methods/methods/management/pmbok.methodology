@@ -1,6 +1,6 @@
 name = "pmbok"
 title = "PMBOK Guide"
-version = "2.0.0"
+version = "2.1.0"
 family = "reference"
 source = "https://www.pmi.org/standards/pmbok"
 checked = "2026-12-24"
@@ -58,3 +58,19 @@ focus = "PMI · адаптация метода к проекту"
 [[practice.references]]
 url = "https://www.pmi.org/learning/library/decide-which-project-delivery-approach-11047"
 focus = "PMI · факторы выбора способа поставки"
+
+[[practice.references]]
+url = "https://pmineo.org/blog/pmbok-guide-8th-edition-advancing-project-management-for-an-adaptive-digital-and-value-driven-era-23205"
+focus = "PMI Northeast Ohio · обзор изменений в восьмом издании PMBOK Guide"
+
+[[practice.references]]
+url = "https://pmi-centraliowa.org/static/uploaded/Files/Book%20Club%20Resource%20Materials/PMBOK-Guide-Seventh-Edition_Resource-Kit_2022.pdf"
+focus = "PMI · этапы адаптации подхода к проекту по седьмому изданию, слайды 37–41"
+
+[[practice.references]]
+url = "https://pressbooks.bccampus.ca/projectcostsrisksqualityprocurement/chapter/1-4-pmi-standards-for-project-management-and-project-performance-domains/"
+focus = "BCcampus · как связать области деятельности с результатами проекта по седьмому изданию"
+
+[[practice.references]]
+url = "https://pmoer.nasseri.ca/A6.Introduction_Agile"
+focus = "ProjectManagementOER · как выбрать между заранее заданным планом и уточнением плана по результатам работы"

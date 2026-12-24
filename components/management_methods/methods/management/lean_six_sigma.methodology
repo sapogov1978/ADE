@@ -1,6 +1,6 @@
 name = "lean_six_sigma"
 title = "Lean Six Sigma"
-version = "2.0.0"
+version = "2.1.0"
 family = "improvement"
 source = "https://asq.org/quality-resources/six-sigma"
 checked = "2026-12-24"
@@ -64,3 +64,15 @@ focus = "ASQ DMAIC · проверка причин и контроль"
 [[practice.references]]
 url = "https://asq.org/quality-resources/value-stream-mapping"
 focus = "ASQ VSM · наблюдения потока и потери"
+
+[[practice.references]]
+url = "https://www.cis.tennessee.edu/power-lean-six-sigma"
+focus = "Университет Теннесси · как связаны потери, время цикла и разброс результатов"
+
+[[practice.references]]
+url = "https://www.epa.gov/sustainability/environmental-professionals-guide-lean-and-six-sigma-chapter-3"
+focus = "EPA · как выявить причины разброса и проверить улучшения по циклу DMAIC"
+
+[[practice.references]]
+url = "https://www.epa.gov/sustainability/lean-environment-toolkit-chapter-3"
+focus = "EPA · какие данные о потерях добавить на карту потока"

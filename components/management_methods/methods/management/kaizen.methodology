@@ -1,6 +1,6 @@
 name = "kaizen"
 title = "Kaizen"
-version = "2.0.0"
+version = "2.1.0"
 family = "improvement"
 source = "https://www.lean.org/lexicon-terms/continuous-improvement/"
 checked = "2026-12-24"
@@ -58,3 +58,15 @@ focus = "Lean Enterprise Institute · участие исполнителей и
 [[practice.references]]
 url = "https://www.ihi.org/library/model-for-improvement/testing-changes"
 focus = "IHI PDSA · малые пробы и изучение результата"
+
+[[practice.references]]
+url = "https://www.epa.gov/sustainability/lean-thinking-and-methods-kaizen"
+focus = "EPA · как включить исполнителей в поиск и проверку улучшений"
+
+[[practice.references]]
+url = "https://kaizen.com/insights/process-optimization-kaizen-cycles/"
+focus = "Kaizen Institute · как закрепить проверенное изменение в стандарте работы"
+
+[[practice.references]]
+url = "https://deming.org/explore/pdsa/"
+focus = "Институт Деминга · как изучать результат пробы и различать циклы PDSA и PDCA"

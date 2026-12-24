@@ -1,6 +1,6 @@
 name = "agile"
 title = "Agile"
-version = "2.0.0"
+version = "2.1.0"
 family = "cycle"
 source = "https://agilemanifesto.org/iso/ru/principles.html"
 checked = "2026-12-24"
@@ -58,3 +58,11 @@ focus = "GAO-24-105506 · обратная связь и наблюдаемые 
 [[practice.references]]
 url = "https://www.apm.org.uk/resources/find-a-resource/agile-project-management/agile-methods/"
 focus = "APM · различия гибких подходов"
+
+[[practice.references]]
+url = "https://www.gov.uk/service-manual/agile-delivery/core-principles-agile"
+focus = "GOV.UK · как получать отзывы пользователей после каждого изменения"
+
+[[practice.references]]
+url = "https://www.gov.uk/service-manual/agile-delivery/measuring-reporting-progress"
+focus = "GOV.UK · как показать результат итерации и оценить ход работы"

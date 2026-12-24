@@ -1,6 +1,6 @@
 name = "scrum"
 title = "Scrum"
-version = "2.0.0"
+version = "2.1.0"
 family = "iteration"
 source = "https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-Russian.pdf#page=4"
 checked = "2026-12-24"
@@ -64,3 +64,11 @@ focus = "Scrum Guide 2020 · цели, события, обязательств�
 [[practice.references]]
 url = "https://www.scrum.org/resources/evidence-based-management-guide"
 focus = "Scrum.org EBM · проверка ожидаемой ценности"
+
+[[practice.references]]
+url = "https://www.atlassian.com/agile/scrum/scrum-metrics"
+focus = "Atlassian · почему скорость работы команды сама по себе не показывает пользу для пользователя"
+
+[[practice.references]]
+url = "https://www.gov.uk/service-manual/measuring-success/measuring-service-benefits"
+focus = "GOV.UK · как измерить пользу от изменения услуги"

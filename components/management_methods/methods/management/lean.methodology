@@ -1,6 +1,6 @@
 name = "lean"
 title = "Lean"
-version = "2.0.0"
+version = "2.1.0"
 family = "improvement"
 source = "https://www.lean.org/explore-lean/what-is-lean/"
 checked = "2026-12-24"
@@ -64,3 +64,15 @@ focus = "Lean Enterprise Institute · поток и вытягивание"
 [[practice.references]]
 url = "https://asq.org/quality-resources/value-stream-mapping"
 focus = "ASQ · карта текущего и будущего потока"
+
+[[practice.references]]
+url = "https://www.epa.gov/e3/e3-value-stream-mapping-how-guide"
+focus = "EPA · как построить карты текущего и будущего потока создания ценности"
+
+[[practice.references]]
+url = "https://www.leanuk.org/what-is-lean/"
+focus = "Lean Enterprise Academy · как определить ценность для заказчика и найти потери в потоке"
+
+[[practice.references]]
+url = "https://global.toyota/en/company/plant-tours/production-system/"
+focus = "Toyota · как следующий участок запрашивает детали у предыдущего"

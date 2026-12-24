@@ -1,6 +1,6 @@
 name = "hybrid"
 title = "Hybrid"
-version = "2.0.0"
+version = "2.1.0"
 family = "cycle"
 source = "https://www.apm.org.uk/resources/what-is-project-management/what-is-a-life-cycle/"
 checked = "2026-12-24"
@@ -58,3 +58,15 @@ focus = "PMI · выбор способа поставки по условиям
 [[practice.references]]
 url = "https://www.gao.gov/products/gao-24-105506"
 focus = "GAO · проверка результата итераций и зависимости"
+
+[[practice.references]]
+url = "https://www.apm.org.uk/blog/how-the-fca-went-hybrid-on-a-massive-scale/"
+focus = "APM · как британский финансовый регулятор сочетал два подхода"
+
+[[practice.references]]
+url = "https://www.gov.uk/government/publications/the-digital-data-and-technology-playbook/contracting-for-agile-guidance-note-html"
+focus = "GOV.UK · как согласовать этапы договора с работой по итерациям"
+
+[[practice.references]]
+url = "https://projectresources.cdt.ca.gov/understanding-agile/"
+focus = "Департамент технологий Калифорнии · как собрать отзывы участников пилотного проекта"

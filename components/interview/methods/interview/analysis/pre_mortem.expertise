@@ -1,5 +1,5 @@
 name = "pre_mortem"
-version = "2.0.0"
+version = "2.1.0"
 description = "Предварительный разбор неудачи"
 develops = ["discovery", "apply_pre_mortem"]
 signal = "failure"
@@ -62,3 +62,11 @@ focus = "Mitchell, Russo и Pennington · объяснение предпола�
 [[practice.references]]
 url = "https://www.atlassian.com/team-playbook/plays/pre-mortem"
 focus = "Atlassian Team Playbook · индивидуальный сбор и разбор рисков"
+
+[[practice.references]]
+url = "https://www.brookings.edu/articles/the-art-and-science-of-pre-mortems/"
+focus = "Брукингский институт · как разбор возможной неудачи помогает выявить скрытые риски"
+
+[[practice.references]]
+url = "https://www.utsystem.edu/sites/default/files/documents/publication/2025/pre-mortem-planning-exercise/pre-mortem-planning-exercise.pdf"
+focus = "Система Техасского университета · упражнение для поиска причин неудачи и выбора мер"

@@ -1,6 +1,6 @@
 name = "toc"
 title = "Theory of Constraints"
-version = "2.0.0"
+version = "2.1.0"
 family = "flow"
 source = "https://www.leanproduction.com/theory-of-constraints/"
 checked = "2026-12-24"
@@ -64,3 +64,11 @@ focus = "Theory of Constraints Institute · пять фокусирующих ш
 [[practice.references]]
 url = "https://www.lean.org/the-lean-post/articles/what-is-the-theory-of-constraints-and-how-does-it-compare-to-lean-thinking/"
 focus = "Lean Enterprise Institute · сравнение ограничений и потока"
+
+[[practice.references]]
+url = "https://www.monash.edu/business/marketing/marketing-dictionary/t/theory-of-constraints-toc"
+focus = "Университет Монаша · как внутренние и внешние ограничения влияют на выпуск"
+
+[[practice.references]]
+url = "https://online.aurora.edu/capacity-planning/"
+focus = "Университет Авроры · почему загрузка участка и выпуск всего процесса могут различаться"

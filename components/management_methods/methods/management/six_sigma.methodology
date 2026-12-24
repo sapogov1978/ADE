@@ -1,6 +1,6 @@
 name = "six_sigma"
 title = "Six Sigma"
-version = "2.0.0"
+version = "2.1.0"
 family = "improvement"
 source = "https://asq.org/quality-resources/dmaic"
 checked = "2026-12-24"
@@ -64,3 +64,11 @@ focus = "NIST 2.1.1 · характеристика измерений"
 [[practice.references]]
 url = "https://itl.nist.gov/div898/handbook/mpc/section4/mpc41.htm"
 focus = "NIST 2.4.1 · повторяемость и воспроизводимость"
+
+[[practice.references]]
+url = "https://www.epa.gov/sustainability/lean-thinking-and-methods-six-sigma"
+focus = "EPA · измерения и анализ разброса на этапах DMAIC"
+
+[[practice.references]]
+url = "https://www.purdue.edu/leansixsigmaonline/blog/dmaic-vs-dmadv/"
+focus = "Университет Пердью · когда улучшать действующий процесс по DMAIC и когда проектировать новый по DMADV"

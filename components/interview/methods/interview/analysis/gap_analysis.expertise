@@ -1,5 +1,5 @@
 name = "gap_analysis"
-version = "2.0.0"
+version = "2.1.0"
 description = "Анализ разрыва"
 develops = ["discovery", "apply_gap_analysis"]
 signal = "difference"
@@ -62,3 +62,15 @@ focus = "ASQ · сопоставление процессов и результ�
 [[practice.references]]
 url = "https://asq.org/quality-resources/problem-solving"
 focus = "ASQ · отделение определения проблемы от анализа причин"
+
+[[practice.references]]
+url = "https://www.washoecounty.gov/humanresources/files/hrfiles/Performance_Gap_Analysis_web.pdf"
+focus = "Округ Уошо · как описать разницу между текущим и ожидаемым результатом"
+
+[[practice.references]]
+url = "https://email.lean.org/hubfs/How-to-use-A3-PDF-final.pdf"
+focus = "Lean Enterprise Institute · как связать причины отклонения с мерами и проверить результат по форме A3"
+
+[[practice.references]]
+url = "https://www.gov.uk/government/publications/service-costing-in-government/service-costing-in-government"
+focus = "GOV.UK · как проверить сопоставимость затрат на услуги"

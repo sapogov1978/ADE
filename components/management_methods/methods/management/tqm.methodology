@@ -1,6 +1,6 @@
 name = "tqm"
 title = "TQM"
-version = "2.0.0"
+version = "2.1.0"
 family = "quality"
 source = "https://asq.org/quality-resources/total-quality-management"
 checked = "2026-12-24"
@@ -58,3 +58,11 @@ focus = "NIST Baldrige · системное управление и ценно�
 [[practice.references]]
 url = "https://asq.org/quality-resources/tqm/deming-points"
 focus = "ASQ · принципы Деминга и предупреждение дефектов"
+
+[[practice.references]]
+url = "https://deming.org/explore/fourteen-points/"
+focus = "Институт Деминга · предупреждение дефектов и взаимодействие подразделений"
+
+[[practice.references]]
+url = "https://openstax.org/books/introduction-business-2e/pages/10-6-looking-for-a-better-way-improving-production-and-operations"
+focus = "OpenStax · как сотрудники участвуют в улучшении качества на каждом этапе"

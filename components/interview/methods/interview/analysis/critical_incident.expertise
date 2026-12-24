@@ -1,5 +1,5 @@
 name = "critical_incident"
-version = "2.0.0"
+version = "2.1.0"
 description = "Разбор конкретного случая"
 develops = ["discovery", "apply_critical_incident"]
 signal = "vague"
@@ -62,3 +62,7 @@ focus = "Flanagan 1954 · исходное описание метода"
 [[practice.references]]
 url = "https://www.gov.uk/service-manual/user-research/using-in-depth-interviews"
 focus = "GOV.UK · конкретные истории и нейтральные уточнения"
+
+[[practice.references]]
+url = "https://scholar.lib.vt.edu/ejournals/JVER/v25n1/stitt.html"
+focus = "Журнал JVER · как выделить значимые действия в описании случая и сгруппировать наблюдения"

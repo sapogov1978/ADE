@@ -1,5 +1,5 @@
 name = "laddering"
-version = "2.0.0"
+version = "2.1.0"
 description = "Связь свойства с ценностью"
 develops = ["discovery", "apply_laddering"]
 signal = "value"
@@ -62,3 +62,11 @@ focus = "Reynolds и Gutman 1988 · описание метода"
 [[practice.references]]
 url = "https://onlinelibrary.wiley.com/doi/full/10.1002/mar.21521"
 focus = "Kilwinger и соавторы · влияние способа анализа на выводы"
+
+[[practice.references]]
+url = "https://lirias.kuleuven.be/retrieve/97c4d0ae-2865-4f45-95b2-3a33a17653a6"
+focus = "KU Leuven · как связать свойства продукта, последствия выбора и ценности участника интервью"
+
+[[practice.references]]
+url = "https://www.mdpi.com/2071-1050/10/12/4786"
+focus = "Sustainability · как порог частоты влияет на отбор связей для карты ценностей"

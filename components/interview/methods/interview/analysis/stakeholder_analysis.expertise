@@ -1,5 +1,5 @@
 name = "stakeholder_analysis"
-version = "2.0.0"
+version = "2.1.0"
 description = "Участники и полномочия"
 develops = ["discovery", "apply_stakeholder_analysis"]
 signal = "authority"
@@ -62,3 +62,7 @@ focus = "Department of Finance NI · анализ и вовлечение уча
 [[practice.references]]
 url = "https://www.open.edu/openlearn/mod/oucontent/view.php?id=21023&section=2.1"
 focus = "OpenLearn · интересы и влияние участников"
+
+[[practice.references]]
+url = "https://www.local.gov.uk/sites/default/files/documents/How%20to%20map%20stakeholders.pdf"
+focus = "Ассоциация местных органов власти Великобритании · как учесть интерес и влияние участников при выборе способа связи"

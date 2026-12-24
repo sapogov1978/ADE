@@ -1,6 +1,6 @@
 name = "spiral"
 title = "Spiral"
-version = "2.0.0"
+version = "2.1.0"
 family = "cycle"
 source = "https://www.sei.cmu.edu/library/spiral-development-experience-principles-and-refinements-spiral-development-workshop-february-9-2000/"
 checked = "2026-12-24"
@@ -58,3 +58,11 @@ focus = "Boehm 1988 · диаграмма и последовательност�
 [[practice.references]]
 url = "https://doi.org/10.1109/2.59"
 focus = "IEEE · публикация исходной модели и дата"
+
+[[practice.references]]
+url = "https://standards.nasa.gov/sites/default/files/standards/NASA/Baseline/0/nasa-gb-871913.pdf"
+focus = "NASA · оценка рисков на каждом витке спирали, раздел 4.2.1.3"
+
+[[practice.references]]
+url = "https://www.sei.cmu.edu/library/spiral-development-and-evolutionary-acquisition/"
+focus = "Институт программной инженерии Университета Карнеги — Меллона · выбор эксперимента с учётом готовности технологии"
