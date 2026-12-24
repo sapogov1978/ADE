@@ -24,6 +24,8 @@ class TestJEBIGA(unittest.TestCase):
         self.runner = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         shutil.copytree(ROOT / SKILL, self.repo / SKILL)
+        claude = Path(".claude/skills/jebiga")
+        shutil.copytree(ROOT / claude, self.repo / claude)
         shutil.copytree(ROOT / "roles", self.repo / "roles")
         shutil.copyfile(ROOT / "install.py", self.repo / "install.py")
         self.git("init", "-q")

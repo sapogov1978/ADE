@@ -17,7 +17,7 @@ class TestBuildRelease(unittest.TestCase):
         self.root = Path(temp.name)
         for folder in (".agents/skills/jebiga", "roles", "expertise", "adapters", "components"):
             shutil.copytree(ROOT / folder, self.root / folder, ignore=shutil.ignore_patterns("__pycache__"))
-        for file in ("tools/build_release.py", "install.py", "docs/core.md"):
+        for file in ("tools/build_release.py", "install.py", "docs/core.md", "LICENSE"):
             (self.root / file).parent.mkdir(exist_ok=True)
             shutil.copyfile(ROOT / file, self.root / file)
         self.dist = self.root / "dist"

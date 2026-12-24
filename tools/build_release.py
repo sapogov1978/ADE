@@ -4,8 +4,8 @@ import argparse
 import ast
 import json
 import sys
-from contextlib import nullcontext
-from io import BytesIO
+from contextlib import nullcontext, redirect_stdout
+from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
@@ -37,8 +37,30 @@ def build_core(output):
                 for key, source in install.payload().items()}
     contents[f"{name}/install.py"] = (ROOT / "install.py").read_bytes()
     contents[f"{name}/README.md"] = (ROOT / "docs/core.md").read_bytes()
+    contents[f"{name}/LICENSE"] = (ROOT / "LICENSE").read_bytes()
     contents[f"{name}/CORE"] = (jebiga.CORE_VERSION + "\n").encode()
     return archive(output / (name + ".zip"), contents)
+
+
+def build_chat(output):
+    """Подготовить чистый проект для чата с Python. Не читать состояние рабочих проектов."""
+    with TemporaryDirectory() as tmp:
+        project = Path(tmp)
+        with redirect_stdout(StringIO()):
+            install.install(project, core=True, module="management", chat=True)
+        contents = {p.relative_to(project).as_posix(): p.read_bytes()
+                    for p in project.rglob("*") if p.is_file()}
+        for kind, version in (("roles", "0.20.0"), ("expertise", "0.2.0")):
+            _, data, _ = build_catalog(project, version, kind)
+            contents[f".jebiga/{jebiga.PACKS[kind][1]}/{version}.json"] = data
+        _, components, _ = build_components(project, "0.14.0")
+        with ZipFile(BytesIO(components)) as bundle:
+            for entry in bundle.namelist():
+                contents[".jebiga/" + teams.relative(entry)] = bundle.read(entry)
+    contents["START.md"] = (ROOT / "docs/chat-start.md").read_bytes()
+    contents["LICENSE"] = (ROOT / "LICENSE").read_bytes()
+    return archive(output / f"jebiga-chat-{jebiga.CORE_VERSION}.zip",
+                   {"JEBIGA/" + name: data for name, data in contents.items()})
 
 
 def build_module(output, name):
@@ -164,6 +186,8 @@ def packages(args):
         yield build_components(args.output, args.components)
     if args.core:
         yield build_core(args.output)
+    if args.chat:
+        yield build_chat(args.output)
 
 
 def older_versions(target):
@@ -211,6 +235,7 @@ def build(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core", action="store_true", help="Собрать архив Core")
+    parser.add_argument("--chat", action="store_true", help="Собрать автономный проект для чата с Python")
     parser.add_argument("--module", help="Собрать отдельный модуль правил")
     parser.add_argument("--adapter", action="append", default=[], help="Собрать адаптер исполнения")
     parser.add_argument("--components", metavar="X.Y.Z", help="Собрать каталог частей сценария и шаблонов")
@@ -221,8 +246,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "dist",
                         help="В dist/ хранится последняя версия каждого компонента. В другом каталоге сохраняются все версии.")
     args = parser.parse_args()
-    if not any((args.core, args.module, args.components, args.roles, args.expertise, args.team, args.agent, args.adapter)):
-        parser.error("Укажите --core, --module, --components, --adapter, --roles, --expertise, --agent или --team.")
+    if not any((args.core, args.chat, args.module, args.components, args.roles, args.expertise, args.team, args.agent, args.adapter)):
+        parser.error("Укажите --core, --chat, --module, --components, --adapter, --roles, --expertise, --agent или --team.")
     try:
         build(args)
     except (OSError, ValueError, BadZipFile) as exc:
