@@ -209,7 +209,11 @@ else:
         result = "Установлено изменение критерия"
     else:
         obj = json.loads(r["context"])
-        if obj["draft"]:
+        if obj.get("action") == "create_expertise":
+            result = dict(request=obj["gap"]["request"], name="ticket_compare", description="Сверка редакций",
+                          instructions="Сравните редакции и даты.", limits="Только материалы проекта.",
+                          example="Замену пометьте.", counterexample="Без даты оставьте вопрос открытым.")
+        elif obj["draft"]:
             result = dict(revision=obj["draft"]["revision"], decision="approve", reason="Проверено",
                           positive="Два источника приняты", negative="Единственный отклонён")
         else:
@@ -252,6 +256,81 @@ print(json.dumps(reply))
         self.file.write_text(json.dumps(data))
         result = self.cli("knowledge", command, self.case.first.name, "five_whys", self.file, fail=fail)
         return result if fail else json.loads(result)
+
+    def gap(self, automated=False):
+        self.provision(automated)
+        c = self.case
+        role = "jebiga_project_manager"
+        c.employee("pm", role)
+        c.propose("recruitment", role, "--employee", "pm")
+        c.staff("approve", "3", "--decision", "Назначен")
+        profile = c.home / "work.toml"
+        profile.write_text(f'task="SOURCES"\nrole="{role}"\ndecision="R"\nresult="Сверить разные источники"\n'
+                           '[required]\nfact_checking=2\n')
+        self.cli("qualify", c.first.name, "define", profile, "--catalog",
+                 c.first / "team/methods/qualification/competencies.toml")
+        gap, = self.match()["development"]
+        self.assertEqual((gap["next"], gap["missing"]), ("develop", {"fact_checking": 2}))
+        return ("develop", "SOURCES", "pm", "--issuer", "jebiga_staffing", "--service-task", c.first.name)
+
+    def match(self):
+        return json.loads(self.case.staff("match", "SOURCES", "--issuer", "jebiga_staffing"))
+
+    def test_new_expertise_requires_review_then_training_then_qualification(self):
+        args = self.gap()
+        c = self.case
+        path = self.root / "extensions/ticket_compare.expertise"
+        data = json.loads(c.staff(*args))
+        self.assertEqual(data["actor"]["agent"], "author")
+        gap = data["context"]["gap"]
+        self.assertEqual(gap["missing"], {"fact_checking": 2})
+        proposal = dict(request=gap["request"], name="ticket_compare", description="Сверка редакций",
+                        instructions="Сопоставьте даты и решения.", limits="Только записи из задания.",
+                        example="Уточнение с датой.", counterexample="Источник без даты.")
+        self.file.write_text(json.dumps(proposal))
+        args += ("--proposal", self.file)
+        reply = json.loads(c.staff(*args))
+        self.assertEqual(reply["actor"]["agent"], "checker")
+        draft = reply["context"]["draft"]
+        review = c.home / "review.json"
+        args += ("--review", review, "--test", "Сравните две противоречивые записи.")
+        review.write_text(json.dumps(decision(draft, "reject")))
+        self.assertEqual(json.loads(c.staff(*args))["status"], "rejected")
+        self.assertFalse(path.exists())
+        review.write_text(json.dumps(decision(draft)))
+        self.file.write_text(json.dumps(dict(proposal, instructions="Подмена")))
+        c.staff(*args, fail=True)
+        self.assertFalse(path.exists())
+        self.file.write_text(json.dumps(proposal))
+        result = json.loads(c.staff(*args))
+        self.assertEqual(result["status"], "pending")
+        topic = tomllib.loads(path.read_text())
+        self.assertEqual(topic["develops"], ["fact_checking"])
+        self.assertEqual(list(topic["instructions"]), ["jebiga_project_manager"])
+        self.assertEqual(self.match()["action"], "blocked")
+        self.assertEqual(self.match()["development"][0]["next"], "pending")
+        number = str(result["training"])
+        c.staff("approve", number, "--decision", "Обучение разрешено")
+        c.staff("trial", number)
+        c.staff("check", number, "pass", "--evidence", "Разобраны даты и независимость источников")
+        self.assertEqual(self.match()["selected"], {"SOURCES": "pm"})
+        self.cli("brief", c.first.name, "--work", "SOURCES", fail=True)
+
+    def test_automatic_expertise_honours_training_permission(self):
+        c = self.case
+        args = (*self.gap(True), "--auto", "--test", "Разберите ссылку на редакцию.")
+        c.staff("policy", "training", "fixed", "--decision", "Запрет")
+        self.assertEqual(self.match()["development"][0]["next"], "fixed")
+        c.staff(*args, fail=True)
+        self.assertFalse((self.root / "extensions/ticket_compare.expertise").exists())
+        c.staff("policy", "training", "automatic", "--decision", "Разрешено испытание")
+        result = json.loads(c.staff(*args))
+        self.assertEqual(result["status"], "testing")
+        self.assertIn("Сравните редакции", c.staff("trial", str(result["training"])))
+        self.assertEqual(self.match()["action"], "blocked")
+        c.staff("check", str(result["training"]), "fail", "--evidence", "Перепутаны даты")
+        self.assertEqual(self.match()["development"][0]["next"], "train")
+        c.staff(*args, fail=True)
 
     def test_manual_reject_revise_and_requalify(self):
         c = self.case

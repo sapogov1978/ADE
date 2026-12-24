@@ -22,9 +22,23 @@ def options(parser):
     mode.add_argument("--review", type=Path, help="Протокол независимого пересчёта JSON")
 
 
+_GROUPS = re.compile(r"(?<![\d.,])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)")
+_IDENTIFIERS = re.compile(
+    r"https?://[^\s)]+|(?<=\])\([^)\n]*\)|"
+    r"(?<!\w)(?!(?:USD|EUR|GBP|RUB|RSD|CNY|CHF|JPY|CAD|AUD|INR)-)[A-Z][A-Z0-9_]+-\d+"
+    r"(?!\w|[.,]\d|[ \u00a0\u202f]\d{3}|%)|"
+    r"[\u00a7№][ \t]*\d+|(?<!\w)#L?\d+(?!\w)|"
+    r"(?i:\b(?:строк[аиу]|lines?)[ \t]+\d+(?:[–-]\d+)?(?=\b[^\]\n]*\]\())"
+)
+
+
+def ungroup(source):
+    return _GROUPS.sub(lambda m: "".join(m[0].split()), source)
+
+
 def calculation(source):
     # Только десятичные литералы. Не исполняем код и не используем двоичные float.
-    source = text(source, "formula").translate(str.maketrans("×÷−,", "*/-."))
+    source = ungroup(text(source, "formula")).translate(str.maketrans("×÷−,", "*/-."))
     if len(source) > 256 or not re.fullmatch(r"[0-9.+*/() \t-]+", source):
         raise ValueError("Допустимы числа, скобки и операции +, -, *, /.")
     def number(node):
@@ -72,6 +86,7 @@ def calculations(rows):
 
 
 def quantitative(content):
+    content = _IDENTIFIERS.sub(" ", content)
     return bool(re.search(
         r"[\d=%€$£₽×÷±]|\b(?:расход|доход|лимит|смет|бюджет|стоимост|плат[её]ж|финанс|тариф|цен[ауые]|"
         r"прибыл|убыт|сумм|расч[её]т|формул|budget|price|cost|revenue|payment|income|expense|profit|formula)",
@@ -79,6 +94,7 @@ def quantitative(content):
 
 
 def numbers(content):
+    content = ungroup(_IDENTIFIERS.sub(" ", content))
     return re.findall(r"[-−]?[0-9]+(?:[.,][0-9]+)?%?", content)
 
 
@@ -94,7 +110,7 @@ def equations(value):
         for line in value.splitlines():
             if "=" not in line:
                 continue
-            line = re.sub(r"https?://\S+", "", line)
+            line = ungroup(_IDENTIFIERS.sub(" ", line))
             line = re.sub(r"(?<=\d)\s*[xх]\s*(?=\d)", "*", line, flags=re.I)
             for match in re.finditer(r"(?<![<>=!])=(?!=)", line):
                 left, right = line[:match.start()], line[match.end():]

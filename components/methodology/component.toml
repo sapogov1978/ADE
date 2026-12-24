@@ -1,5 +1,5 @@
 name = "methodology"
-description = "Анализ изменений источников и независимая проверка новых редакций методик."
+description = "Создание экспертиз, анализ изменений источников и независимая проверка методик."
 needs = ["qualification"]
 requires = ["jebiga_methodologist", "jebiga_method_reviewer"]
 service_required = true

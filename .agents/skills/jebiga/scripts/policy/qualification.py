@@ -25,6 +25,10 @@ def commands(parser):
     define.add_argument("--catalog", type=Path, required=True)
     define.add_argument("--method", action="append", default=[], help="Добавить требования пакета из снимка команды")
     actions.add_parser("status", help="Показать допуски по всем заданиям")
+    withdraw = actions.add_parser("withdraw", help="Снять задание по решению заказчика")
+    withdraw.add_argument("work")
+    withdraw.add_argument("--basis-ref", required=True)
+    withdraw.add_argument("--reason", required=True)
     for action in ("candidate", "trial", "record", "compare", "admit", "finish", "history"):
         sub = actions.add_parser(action)
         sub.add_argument("work")
@@ -49,6 +53,8 @@ def commands(parser):
             sub.add_argument("--proof", required=True, help="Путь к файлу доказательства внутри задачи")
         if action in ("admit", "finish"):
             sub.add_argument("--reason", required=True)
+        if action == "admit":
+            sub.add_argument("--basis-ref", action="append", default=[], help="Дополнительное основание допуска с версией")
         if action == "finish":
             from .verification import options
             options(sub)
@@ -245,7 +251,7 @@ def read_log(task):
     for i, row in enumerate(data, 1):
         if (not isinstance(row, dict) or row.get("id") != i or row.get("task") != task.name
                 or row.get("action") not in ("define", "candidate", "issue", "record", "admit", "finish",
-                                             "audit_decision", "outcome")
+                                             "audit_decision", "outcome", "withdraw")
                 or not row.get("work") or not row.get("revision")
                 or row.get("digest") != digest({k: v for k, v in row.items() if k != "digest"})):
             raise ValueError(f"Проверьте запись {i} в журнале квалификации.")
@@ -300,7 +306,7 @@ class Registry:
         self.work, self.rev = work, row["revision"]
         self.req = Requirements(row["profile"], row["catalog"])
         self.candidates, self.records = {}, {}
-        self.admission = self.finished = None
+        self.admission = self.finished = self.withdrawal = None
         for event in self.log:
             if event["work"] != work:
                 continue
@@ -314,6 +320,8 @@ class Registry:
                 self.admission = event
             elif event["action"] == "finish":
                 self.finished = event
+            elif event["action"] == "withdraw":
+                self.withdrawal = event
 
     def candidate(self, args):
         agent = text(args.agent, "agent", IDENT)
@@ -502,11 +510,14 @@ class Registry:
     def current_grant(self, work):
         if work not in self.profiles:
             return None
-        return next((e for e in reversed(self.log) if e["work"] == work and e["action"] == "admit"
-                     and e["revision"] == self.profiles[work]["revision"]), None)
+        latest = next((e for e in reversed(self.log) if e["work"] == work and e["action"] in ("admit", "withdraw")
+                       and e["revision"] == self.profiles[work]["revision"]), None)
+        return latest if latest and latest["action"] == "admit" else None
 
     def verified_peer(self, finished, peer):
         grant = self.current_grant(peer)
+        if grant:
+            self.check_permission(peer, grant.get("basis_refs", []))
         review = finished.get("verification") or {}
         if (not grant or grant["id"] >= finished["id"] or review.get("reviewer") != grant["agent"]
                 or review.get("decision") != "confirm"):
@@ -519,8 +530,10 @@ class Registry:
         if (not definition or definition["profile"].get("review_work") != self.work
                 or self.req.profile.get("review_work") or args.review or args.for_review or args.prepared_by):
             raise ValueError("Укажите только связанную работу и принятый протокол.")
-        if "basis_refs" in definition["profile"]:
-            workspace.basis(self.task).check(definition["profile"]["basis_refs"])
+        author = self.current_grant(source)
+        if not author:
+            raise ValueError("Проверьте допуск автора работы " + source)
+        self.check_permission(source, author.get("basis_refs", []))
         closed = next((e for e in reversed(self.log) if e["work"] == source and e["action"] == "finish"
                        and e["revision"] == definition["revision"]), None)
         if not closed or proof(self.task, closed["proof"]) != closed["checksum"]:
@@ -600,6 +613,8 @@ class Registry:
                     candidates=people, recommended=best, budget_version=self.ledger.version, **self.req.report())
 
     def admit(self, args):
+        refs = getattr(args, "basis_ref", [])
+        self.check_permission(self.work, refs)
         report = self.compare()
         chosen = next(p for p in report["candidates"] if p["agent"] == args.agent)
         if not chosen["eligible"]:
@@ -616,16 +631,44 @@ class Registry:
                           runtime=chosen["runtime"], employee_version=chosen["employee_version"],
                           estimate=chosen["budget"]["estimate"],
                           candidate=chosen["candidate"], term=chosen["term"], reason=text(args.reason, "reason"),
-                          evidence={k: chosen["evidence"][k]["id"] for k in self.req.required}, report=report)
+                          evidence={k: chosen["evidence"][k]["id"] for k in self.req.required}, report=report,
+                          basis_refs=refs)
+
+    def check_permission(self, work, refs):
+        """Разрешение на исполнение может появиться позже профиля и испытаний."""
+        snapshot = workspace.basis(self.task)
+        sources = self.profiles[work]["profile"].get("basis_refs", []) + refs
+        snapshot.check(sources)
+        for name in ("scope", "scope." + work):
+            key = self.task.name + ":" + name
+            node = snapshot.nodes.get(key)
+            if not node:
+                continue
+            ref = f"{key}@{node['version']}"
+            if node["kind"] != "authorization":
+                raise workspace.StaleBasis(f"Нет действующего разрешения {ref}. Проверьте решение заказчика.")
+            if ref not in sources:
+                raise workspace.StaleBasis(f"Проверьте решение и оформите допуск с --basis-ref {ref}.")
+
+    def check_withdrawal(self, ref):
+        snapshot = workspace.basis(self.task)
+        snapshot.check([ref])
+        key, _ = workspace.reference(ref, self.task.name)
+        if key != f"{self.task.name}:scope.{self.work}" or snapshot.nodes[key]["kind"] != "withdrawal":
+            raise ValueError("Нужно решение withdrawal о снятии именно этого задания.")
 
     def check_basis(self):
+        if self.withdrawal:
+            raise ValueError("Задание снято. Для возобновления нужна новая редакция профиля.")
         if "basis_refs" in self.req.profile:
             workspace.basis(self.task).check(self.req.profile["basis_refs"])
 
     def authorized(self):
+        self.check_basis()
         grant = self.admission
         if not grant:
             raise ValueError(f"Для {self.work} нет допуска. Выполните compare и admit.")
+        self.check_permission(self.work, grant.get("basis_refs", []))
         actor = self.candidates[grant["agent"]]
         chosen = self.assess(actor)
         if (not chosen["member"] or chosen["term"] != grant["term"] or not chosen["eligible"]
@@ -640,8 +683,16 @@ class Registry:
             self.select(name)
             row = dict(work=name, revision=self.rev)
             try:
+                if self.withdrawal:
+                    self.check_withdrawal(self.withdrawal["basis_ref"])
+                    row.update(status="withdrawn", reason=self.withdrawal["reason"],
+                               basis_ref=self.withdrawal["basis_ref"])
+                    result.append(row)
+                    continue
                 self.check_basis()
                 if self.finished:
+                    if self.admission:
+                        self.check_permission(self.work, self.admission.get("basis_refs", []))
                     if proof(self.task, self.finished["proof"]) != self.finished["checksum"]:
                         raise ValueError(f"Изменился результат {name}. Нужна новая версия задания.")
                     peer = self.req.profile.get("review_work")
@@ -650,8 +701,10 @@ class Registry:
                     if "review_of" in self.finished:
                         source = self.finished["review_of"]
                         previous = self.profiles[source]
-                        if "basis_refs" in previous["profile"]:
-                            workspace.basis(self.task).check(previous["profile"]["basis_refs"])
+                        author = self.current_grant(source)
+                        if not author:
+                            raise ValueError("Проверьте допуск автора работы " + source)
+                        self.check_permission(source, author.get("basis_refs", []))
                         original = next((r for r in self.log if r["digest"] == self.finished["accepted"]), None)
                         if (not original or original["revision"] != previous["revision"]
                                 or proof(self.task, original["proof"]) != original["checksum"]):
@@ -679,6 +732,14 @@ class Registry:
         self.select(args.work)
         if args.action == "history":
             return [entry for entry in self.log if entry["work"] == self.work]
+        if args.action == "withdraw":
+            if self.finished or self.ledger.work_reserve(self.task.name, self.work):
+                raise ValueError("Снять можно только незавершённое задание без открытого резерва.")
+            self.check_withdrawal(args.basis_ref)
+            if self.withdrawal and self.withdrawal["basis_ref"] == args.basis_ref:
+                raise ValueError("Это решение уже применено.")
+            return self.event("withdraw", self.work, revision=self.rev, basis_ref=args.basis_ref,
+                              reason=text(args.reason, "reason"))
         if args.action == "compare":
             return self.compare()
         self.check_basis()
@@ -690,6 +751,19 @@ class Registry:
             from .verification import document
             grant = self.authorized()
             self.ledger.require_funding(self.task.name, self.work, grant)
+            issues = {self.log[i - 1].get("issue") for i in grant["evidence"].values()}
+            previous = next((e for e in self.log if e["action"] == "outcome" and e["issue"] in issues), None)
+            if previous:
+                if previous["verdict"] != "rework" or previous["grant"] != grant["digest"]:
+                    raise ValueError("После отказа или смены допуска проведите новое испытание.")
+                if (proof(self.task, previous["result"]) != previous["result_checksum"]
+                        or proof(self.task, previous["proof"]) != previous["checksum"]):
+                    raise ValueError("Восстановите исходный результат и протокол первой приёмки.")
+                self.directory.check(previous["reviewer"], previous["reviewer_profile"])
+                if proof(self.task, args.proof) == previous["result_checksum"]:
+                    raise ValueError("После возврата предъявите исправленный результат в отдельном файле.")
+                if not (args.for_review or args.review or accepted_review):
+                    raise ValueError("После возврата нужна независимая проверка через --for-review и --review.")
             binding = grant["digest"]
             peer = self.req.profile.get("review_work")
             details = {}

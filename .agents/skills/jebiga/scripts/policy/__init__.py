@@ -23,7 +23,7 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 21, 0):
-        raise ValueError("Для management 0.19.0 установите JEBIGA Core 0.21.0 или новее.")
+        raise ValueError("Для management 0.20.0 установите JEBIGA Core 0.21.0 или новее.")
     api = core
 
 
@@ -134,6 +134,11 @@ def dispatch(repo, args):
     if args.action == "trial" or (args.command == "staff" and args.action == "service"):
         api.show_language()
     if args.command == "staff":
+        if args.action == "develop":
+            from . import development
+            result = development.run(api, repo, task, rev, args)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return
         with api.assignment_lock(api.STATE, "project.lock"):
             return manage_staff(repo, task, rev, args)
     with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
@@ -261,13 +266,14 @@ def before_result(repo, task, rev):
     if state.ledger.limits:
         if any(r["task"] == task.name for r in state.ledger.active.values()):
             raise ValueError("Запишите расходы и закройте резервы задачи.")
-        if not status or any(r["status"] != "finished" for r in status):
-            raise ValueError("Для итога нужны принятые задания. Выполните qualify finish.")
-    if not status and requires_work(task, team):
+    if not status and (state.ledger.limits or requires_work(task, team)):
         raise ValueError("Для результата нужен профиль задания и допуск.")
     for row in status:
         if row["status"] == "blocked":
             raise ValueError(row["reason"])
+        if row["status"] not in ("finished", "withdrawn"):
+            raise ValueError(f"Для итога завершите {row['work']} через qualify finish.")
+    effectiveness.require_acceptance(state, team)
 
 
 def registry(repo, task, rev, ledger=None):
@@ -371,7 +377,7 @@ def qualify(repo, task, rev, args):
     team = teams.snapshot(task)
     rule = team.config.get("audit") if team else None
     if rule:
-        if args.action in ("define", "candidate", "finish") and result["work"] == rule["work"]:
+        if args.action in ("define", "candidate", "finish", "withdraw") and result["work"] == rule["work"]:
             raise ValueError("Назначение и заключение аудитора оформляйте через audit.")
         if args.action == "candidate" and result["role"] == rule["role"]:
             raise ValueError("Аудитор не участвует в подготовке проверяемых материалов.")

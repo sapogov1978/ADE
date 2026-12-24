@@ -164,7 +164,27 @@ def match(api, repo, rev, state, team, args):
     action = ("blocked" if not chosen else "candidate" if register else "estimate" if estimates
               else "recruitment" if recruit else "pending" if wait else "trial" if trials
               else "admitted" if all(r["admitted"] for r in reports.values()) else "compare")
+    development = []
+    if action == "blocked":
+        for work, report in reports.items():
+            if report["candidates"]:
+                continue
+            for agent, gap in report["excluded"].items():
+                if agent not in roster.people or "training" not in gap:
+                    continue
+                available = gap["training"]
+                missing = {k: v for k, v in gap["blocked"]["skills"].items()
+                           if not any(k in skills for skills in available.values())}
+                role = roster.people[agent]["role"]
+                step = "train" if available else "develop"
+                if roster.modes["training"] == "fixed":
+                    step = "fixed"
+                elif roster.has_open_request(role):
+                    step = "pending"
+                development.append(dict(work=work, employee=agent, role=role,
+                                        existing=available, missing=missing, next=step))
     result = dict(action=action, selected=chosen, reasons=reasons, works=reports, modes=roster.modes,
+                  development=development,
                   register=register, estimates=estimates, recruit=recruit, pending=wait, trials=trials)
     result["revision"] = qualification.digest([task.name, state.service, state.log, roster.log, state.directory.log,
                                               state.ledger.events, result])

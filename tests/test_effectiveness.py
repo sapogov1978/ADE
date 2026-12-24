@@ -78,6 +78,50 @@ class Effectiveness(unittest.TestCase):
         return self.staff("outcome", work, verdict, "--admission", grant, "--reviewer", reviewer,
                           "--issuer", HR, "--proof", note, "--quote", quote, *extra, fail=fail)
 
+    def test_close_without_budget_requires_finish_and_current_receipt(self):
+        grant = self.trial("A")
+        close = ("result", self.folder.name)
+        self.assertIn("qualify finish", self.cli(*close, stdin="Итог", fail=True))
+        (self.folder / "A-output.md").write_text("Сведения о расхождениях в каталоге.")
+        self.q("finish", "A", "--proof", "A-output.md", "--reason", "Работа выполнена")
+        self.assertIn("staff outcome", self.cli(*close, stdin="Итог", fail=True))
+        self.assertFalse((self.folder / "result.md").exists())
+        self.outcome("A", grant, "accepted")
+        note = self.folder / "A-receipt.md"
+        original = note.read_text()
+        note.write_text("Подмена.")
+        self.assertIn("staff outcome", self.cli(*close, stdin="Итог", fail=True))
+        note.write_text(original)
+        self.cli(*close, stdin="Итог")
+
+    def test_explicit_withdrawal_is_not_acceptance(self):
+        grant = self.trial("A")
+        self.outcome("A", grant, "failed")
+        self.q("finish", "A", "--proof", "A-output.md", "--reason", "Без исправлений", fail=True)
+        self.cli("memory", self.folder.name, "put", "scope.A", "--kind", "withdrawal",
+                 "--source", "R", "--author", "owner", stdin="Снять проверку каталога.")
+        self.cli("result", self.folder.name, stdin="Итог", fail=True)
+        cmd = ("withdraw", "A", "--reason", "Каталог отменён", "--basis-ref")
+        self.q(*cmd, "JEBIGA-001:scope.A@2", fail=True)
+        self.q(*cmd, "JEBIGA-001:scope.A@1")
+        self.assertEqual(json.loads(self.q("status"))[0]["status"], "withdrawn")
+        self.cli("brief", self.folder.name, "--work", "A", fail=True)
+        self.cli("result", self.folder.name, stdin="Работа снята по решению заказчика.")
+
+    def test_rework_requires_separate_corrected_and_reviewed_copy(self):
+        self.outcome("A", self.trial("A"), "rework")
+        cmd = ("finish", "A", "--reason", "Исправлено", "--proof")
+        self.q(*cmd, "A-output.md", "--for-review", fail=True)
+        (self.folder / "new.md").write_text("Исправлен порядок записей.")
+        self.q(*cmd, "new.md", fail=True)
+        request = json.loads(self.q(*cmd, "new.md", "--for-review"))
+        request.update(decision="confirm", reviewer="peer", evidence="Сверены исправленные записи.")
+        path = self.folder / "verified.json"
+        path.write_text(json.dumps(request))
+        self.q(*cmd, "new.md", "--review", path)
+        self.assertEqual(next(iter(self.report()["groups"].values()))["first_pass"], "0/1")
+        self.cli("result", self.folder.name, stdin="Итог")
+
     def test_observed_outcomes_and_missing_data(self):
         first = self.trial("A")
         self.outcome("A", first, "accepted", fail=True)

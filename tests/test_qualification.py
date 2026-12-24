@@ -60,6 +60,40 @@ class TestQualification(unittest.TestCase):
     def admit(self, name, work="E1", fail=False):
         return self.q("admit", work, name, "--reason", "Критерии проверены", fail=fail)
 
+    def test_late_consent_revocation_and_renewal_keep_trial(self):
+        self.command("add", "JEBIGA-001", "jebiga_author")
+        self.define()
+        self.nominate("alice")
+        self.record("alice", "exhibition_layout", 3)
+        self.record("alice", "group_activity_design")
+        self.record("alice", "observation_planning")
+        first = self.admit("alice")
+        brief = ("brief", "JEBIGA-001", "jebiga_author", "--work", "E1")
+        def put(key, base=0, kind="authorization", *args):
+            self.command("memory", "JEBIGA-001", "put", key, "--kind", kind, "--author", "owner",
+                         "--source", "R", "--base", str(base), *args, stdin="Решение по работе.")
+        def renew(version, fail=False):
+            return self.q("admit", "E1", "alice", "--reason", "Проверены границы",
+                          "--basis-ref", f"JEBIGA-001:scope.E1@{version}", fail=fail)
+        put("scope.OTHER")
+        self.command(*brief)
+        put("goal")
+        put("scope.E1", 0, "authorization", "--depends", "JEBIGA-001:goal@1")
+        self.assertIn("--basis-ref", self.command(*brief, fail=True))
+        self.admit("alice", fail=True)
+        renew(1)
+        self.command(*brief)
+        put("scope.E1", 1, "revocation")
+        self.command(*brief, fail=True)
+        renew(1, fail=True)
+        renew(2, fail=True)
+        put("scope.E1", 2)
+        self.assertEqual(renew(3)["evidence"], first["evidence"])
+        self.command(*brief)
+        put("goal", 1)
+        self.command(*brief, fail=True)
+        self.assertEqual(self.q("status")[0]["status"], "blocked")
+
     def test_profile_before_role_and_no_automatic_qualification(self):
         self.command("add", "JEBIGA-001", "jebiga_author")
         self.assertIn("Инструкция", self.command("brief", "JEBIGA-001", "jebiga_author"))

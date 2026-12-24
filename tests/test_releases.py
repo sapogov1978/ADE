@@ -36,13 +36,13 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.17.0", "--components", "0.12.0",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.18.0", "--components", "0.13.0",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.19.0.zip"
-        with ZipFile(self.out / "jebiga-components-0.12.0.zip") as pack:
+        self.module = self.out / "jebiga-management-0.20.0.zip"
+        with ZipFile(self.out / "jebiga-components-0.13.0.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
-        self.package = self.out / "jebiga-roles-0.17.0.json"
+        self.package = self.out / "jebiga-roles-0.18.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None, settings=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), JEBIGA_HOME=str(self.home / "absent"))
@@ -539,7 +539,7 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         self.run_cli(self.cli, "add", "JEBIGA-002", editor)
         self.assertEqual(self.run_cli(self.cli, "brief", "JEBIGA-002", editor), before)
 
-    def test_qualification_guide_works_offline(self):
+    def qualification_guide(self):
         self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
         self.editing()
         self.run_cli(self.cli, "new", "--team", "editing")
@@ -550,10 +550,32 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         (self.first / "check.md").write_text("Раздел 3. Замечание только к длине 25.")
         (self.first / "review.md").write_text("Результат принят.")
         manual, _ = guide.split("## Испытание и допуск")
-        for line in manual.splitlines():
+        common, variants = manual.split("## 3. Выберите исполнителя")
+        ordinary, permission = variants.split("### Как привязать разрешение к допуску")
+        for line in common.splitlines():
+            if line.startswith('python3 "$jebiga" '):
+                self.run_cli(self.cli, *shlex.split(line)[2:])
+        return ordinary, permission
+
+    def test_qualification_guide_works_offline(self):
+        ordinary, _ = self.qualification_guide()
+        for line in ordinary.splitlines():
             if line.startswith('python3 "$jebiga" '):
                 self.run_cli(self.cli, *shlex.split(line)[2:])
         self.assertIn("finished", self.run_cli(self.cli, "qualify", "JEBIGA-001", "status"))
+
+    def test_permission_guide_works_offline(self):
+        _, permission = self.qualification_guide()
+        source = {"decision.md": "Разрешаю работу.", "stop.md": "Отзываю разрешение.",
+                  "cancel.md": "Снимаю работу с плана."}
+        for line in permission.splitlines():
+            if line.startswith('python3 "$jebiga" '):
+                command, _, file = line.partition(" < ")
+                args = shlex.split(command)[2:]
+                result = self.run_cli(self.cli, *args, stdin=source[file] if file else None)
+                if args[-1] == "status":
+                    self.assertEqual(json.loads(result)[0]["status"], "blocked")
+        self.assertIn("withdrawn", self.run_cli(self.cli, "qualify", "JEBIGA-001", "status"))
 
     def test_qualification_runtime_guide_works_offline(self):
         self.staffed_project("discovery", "Проверить допуск аналитика", ANALYST, parts=("interview",))
@@ -817,6 +839,9 @@ print(json.dumps(reply))
         self.run_cli(*brief, fail=True)
         self.record_interview(approval="Согласую вторую редакцию.", draft_version=2)
         self.assertIn("observer", self.run_cli(*brief))
+        self.run_cli(self.cli, "result", "JEBIGA-001", stdin="Рано", fail=True)
+        (self.first / "visit.md").write_text("Сценарий проверен.")
+        self.run_cli(*q, "finish", "E1", "--proof", "visit.md", "--reason", "Сценарий принят")
         self.run_cli(self.cli, "result", "JEBIGA-001", stdin="Итог")
 
     def test_message_addresses_follow_staffing_and_do_not_grant_access(self):

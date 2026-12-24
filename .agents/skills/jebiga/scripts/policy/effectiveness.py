@@ -216,6 +216,31 @@ def observations(state, methods):
         yield group, observation
 
 
+def require_acceptance(state, team):
+    """Закрытие задачи требует протоколов по фактически использованным испытаниям."""
+    tracked = {e["digest"] for e in state.log if e["action"] == "issue" and e.get("evaluation")}
+    if not tracked:
+        return
+    methods = governance.catalog(team.files, domain="staffing")
+    cases = {row["issuance"]: row for _, row in observations(state, methods)}
+    for work in state.profiles:
+        state.select(work)
+        if not state.admission or state.withdrawal:
+            continue
+        refs = {state.log[i - 1].get("issue") for i in state.admission["evidence"].values()}
+        if not refs.intersection(tracked):
+            continue
+        issue, _ = evidence(state, state.admission)
+        row = cases[issue["digest"]]
+        if row["status"] not in ("accepted", "rework"):
+            raise ValueError(f"Для {work} нужна действующая приёмка staff outcome. " + row.get("reason", row["status"]))
+        if row["status"] == "rework":
+            original = state.log[row["outcome"] - 1]
+            if (state.finished["checksum"] == original["result_checksum"]
+                    or not state.finished.get("verification")):
+                raise ValueError(f"Для {work} нужны исправления и независимая проверка.")
+
+
 def summarize(group, rows):
     counts = Counter(r["status"] for r in rows)
     observed = counts["accepted"] + counts["rework"] + counts["failed"]

@@ -40,6 +40,23 @@ class TestSelection(unittest.TestCase):
     def automatic(self):
         self.case.staff("policy", "recruitment", "automatic", "--decision", "Подбор на стенде")
 
+    def test_single_ticket_is_pm_work_and_requires_a_trial(self):
+        c = self.case
+        c.staffed_project("tickets", "Разобрать карточку", parts=("recruiting",))
+        c.employee("pm", "jebiga_project_manager")
+        c.propose("recruitment", "jebiga_project_manager", "--employee", "pm")
+        c.staff("approve", "1", "--decision", "Ведёт проект")
+        profile = c.home / "ticket.toml"
+        profile.write_text('task="PORTAL"\ndecision="R1"\nresult="Декомпозиция с источниками"\n'
+                           '[required]\nfact_checking=1\ndelivery=1\nwork_tracking=2\n')
+        self.profile(profile)
+        report = self.match(works=("PORTAL",))
+        self.assertEqual(report["selected"], {"PORTAL": "pm"})
+        self.assertFalse(report["development"])
+        self.match("--apply", report["revision"], works=("PORTAL",))
+        self.assertEqual(self.match(works=("PORTAL",))["action"], "trial")
+        self.cli("brief", "JEBIGA-001", "--work", "PORTAL", fail=True)
+
     def test_vacancy_single_candidate_and_stale_approval(self):
         self.finance()
         self.assertIn("кадровая служба", self.match(issuer="jebiga_project_manager", fail=True))
