@@ -358,6 +358,8 @@ def status(state, team, log, handoff):
 
 
 def run(api, state, team, args, require_handoff):
+    if args.action == "recommend":
+        return proportional.review(api, state, team, args)
     if args.action in proportional.ACTIONS:
         return proportional.run(api, state, args)
     if not team or not team.config.get("governance"):

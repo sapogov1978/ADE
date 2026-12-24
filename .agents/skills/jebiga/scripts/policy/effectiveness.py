@@ -288,7 +288,8 @@ def summarize(group, rows):
 def collect(api, repo, registry, task, issuer, project):
     ledger = budget.Ledger(api.STATE)
     paths = [task] if not project else sorted(task.parent.glob("JEBIGA-*"))
-    rows, groups, untracked = [], {}, 0
+    from . import proportional
+    rows, groups, untracked, reviews = [], {}, 0, []
     for folder in paths:
         if not api.TASK.fullmatch(folder.name):
             continue
@@ -298,6 +299,9 @@ def collect(api, repo, registry, task, issuer, project):
             if not team or team.config.get("staffing", {}).get("service") != issuer:
                 continue
             state = registry(repo, current, rev, ledger)
+            decisions = proportional.history(current, proportional.REVIEWS)
+            if decisions:
+                reviews.extend(proportional.joint(current, proportional.history(current), decisions)["reviews"])
             issues = [r for r in state.log if r["action"] == "issue"]
             untracked += sum("evaluation" not in r for r in issues)
             if not any("evaluation" in r for r in issues):
@@ -306,7 +310,7 @@ def collect(api, repo, registry, task, issuer, project):
             for group, row in observations(state, methods):
                 rows.append(row)
                 groups.setdefault(row["group"], (group, []))[1].append(row)
-    return dict(untracked=untracked, observations=rows,
+    return dict(untracked=untracked, observations=rows, reviews=reviews,
                 groups={key: summarize(*value) for key, value in groups.items()})
 
 

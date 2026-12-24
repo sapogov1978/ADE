@@ -23,7 +23,7 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 22, 0):
-        raise ValueError("Для management 0.23.0 установите JEBIGA Core 0.22.0 или новее.")
+        raise ValueError("Для management 0.24.0 установите JEBIGA Core 0.22.0 или новее.")
     core.workspace.GUARDS["fact"] = facts.guard
     api = core
 
@@ -576,7 +576,7 @@ def manage_staff(repo, task, rev, args):
     team = teams.snapshot(task)
     if not team or "staffing" not in team.config:
         raise ValueError("В этой задаче нет кадровой службы.")
-    if (args.action in ("issue", "trial", "check", "match", "assess", "outcome", "effectiveness")
+    if (args.action in ("issue", "trial", "check", "match", "assess", "outcome", "effectiveness", "evaluate")
             and args.issuer != team.config["staffing"]["service"]):
         raise ValueError("Это действие может выполнить только кадровая служба команды.")
     if args.action == "effectiveness":
@@ -606,6 +606,8 @@ def manage_staff(repo, task, rev, args):
             print(tomllib.loads(raw)["developer_instructions"].strip())
             methods = governance.catalog(team.files, domain="staffing")
             if methods:
+                print("Сопоставьте первую приёмку и вклад через staff effectiveness. Для предложения ведущего "
+                      "используйте staff evaluate. Сохраните расхождения. Не переносите допуск.")
                 print("Сверьте условия через staff methods. Перед выбором выполните staff assess.")
                 for key, item in methods.items():
                     print(f"{key} · {item['title']}")
@@ -614,6 +616,11 @@ def manage_staff(repo, task, rev, args):
     with api.assignment_lock(task):
         if api.check_path(task / "result.md").exists():
             raise ValueError("Задача уже завершена.")
+        if args.action == "evaluate":
+            from . import proportional
+            result = proportional.review(api, registry(repo, task, rev), team, args)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return
         if args.action == "match":
             for work in args.works:
                 require_handoff(task, team, work)

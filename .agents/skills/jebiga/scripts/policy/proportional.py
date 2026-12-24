@@ -9,7 +9,8 @@ from . import plan, verification
 from .qualification import IDENT, digest, proof, text
 
 JOURNAL = "contributions.json"
-ACTIONS = ("route", "record", "impact")
+REVIEWS = "contribution-reviews.json"
+ACTIONS = ("route", "record", "impact", "recommend")
 OBLIGATIONS = {"finance", "math", "audit", "facts", "peer", "external"}
 OUTCOMES = ("delivered", "corrected", "prevented", "confirmed", "unchanged", "rejected", "unknown")
 
@@ -21,7 +22,7 @@ def commands(actions):
             sub.add_argument("file", type=Path)
         if name == "route":
             sub.add_argument("--proof")
-        if name == "record":
+        if name in ("record", "recommend"):
             sub.add_argument("--base", type=int, required=True)
 
 
@@ -90,12 +91,12 @@ def match(task, name, check, checksum):
     return dict(result, checksum=checksum)
 
 
-def history(task):
-    if not teams.checked(task / JOURNAL).exists():
+def history(task, filename=JOURNAL):
+    if not teams.checked(task / filename).exists():
         return []
-    rows = json.loads(teams.read_file(task, JOURNAL))
+    rows = json.loads(teams.read_file(task, filename))
     parent = None
-    for row in plan.items(rows, JOURNAL):
+    for row in plan.items(rows, filename):
         if (not isinstance(row, dict) or row.get("parent") != parent
                 or row.get("digest") != digest({k: v for k, v in row.items() if k != "digest"})):
             raise ValueError("Проверьте целостность журнала вклада.")
@@ -122,7 +123,7 @@ def record(api, state, rows, data):
     if not teams.ROLE.fullmatch(role) or (who != state.service and not state.identity(role, who)["member"]):
         raise ValueError("Укажите участника этой задачи.")
     checksum = proof(state.task, data["proof"])
-    if data["proof"] == JOURNAL:
+    if data["proof"] in (JOURNAL, REVIEWS):
         raise ValueError("Нельзя использовать журнал как доказательство вклада.")
     event = dict(data, checksum=checksum, profile=employee["digest"] if employee else None,
                  role=role, at=plan.now(), parent=rows[-1]["digest"] if rows else None)
@@ -142,15 +143,110 @@ def impact(task, rows):
                 stats["missing"][key] += 1
             else:
                 stats[key] += row[key]
-        try:
-            current = proof(task, row["proof"]) == row["checksum"]
-        except (ValueError, OSError):
-            current = False
-        if not current:
+        if not current_file(task, row):
             stats["stale"].append(row["call"])
         else:
             stats["outcomes"][row["outcome"]] += 1
     return dict(version=len(rows), agents=agents)
+
+
+def scope(rows, agent, work):
+    return [r for r in rows if (r["agent"], r["work"]) == (agent, work)]
+
+
+def current_file(task, event):
+    try:
+        return proof(task, event["proof"]) == event["checksum"]
+    except (OSError, ValueError):
+        return False
+
+
+def joint(task, rows, reviews):
+    """Показываем последнее предложение для каждого исполнителя и задания."""
+    latest, replies = {}, {}
+    for event in reviews:
+        if event["action"] == "recommend":
+            latest[event["agent"], event["work"]] = event
+        else:
+            replies[event["recommendation"]] = event
+    results = []
+    for (agent, work), proposal in latest.items():
+        reply = replies.get(proposal["digest"])
+        selected = scope(rows, agent, work)
+        status = reply["decision"] if reply else "pending"
+        if ([r["digest"] for r in selected] != proposal["basis"]
+                or not all(current_file(task, r) for r in [*selected, proposal])
+                or (reply and not current_file(task, reply))):
+            status = "stale"
+        basis = set(proposal["basis"])
+        observed = [r for r in selected if r["digest"] in basis]
+        results.append(dict(task=task.name, agent=agent, work=work, status=status, proposal=proposal,
+                            response=reply, stats=impact(task, observed)["agents"].get(agent)))
+    return dict(review_version=len(reviews), reviews=results)
+
+
+def is_manager(state, team, manager):
+    if team.config.get("governance"):
+        from . import governance
+        return any(grant["agent"] == manager for grant in governance.leaders(state, team).values())
+    entry = team.config["entry"]
+    if manager != entry and state.directory.current.get(manager, {}).get("role") != entry:
+        return False
+    return state.identity(entry, manager)["member"]
+
+
+def review(api, state, team, args):
+    task = state.task
+    reviews = history(task, REVIEWS)
+    if (not state.service or not team or args.base != len(reviews)
+            or teams.checked(task / "result.md").exists()):
+        raise ValueError("Нужны кадровая служба, открытая задача и текущая review_version из manage impact.")
+    rows = history(task)
+    data = json.loads(teams.checked(args.file).read_text(encoding="utf-8"))
+    if args.action == "recommend":
+        plan.fields(data, ["work", "agent", "manager", "calls", "axis", "proposal", "proof", "quote"])
+        agent, manager = (text(data[k], k, IDENT) for k in ("agent", "manager"))
+        if (not is_manager(state, team, manager)
+                or manager.casefold() in (agent.casefold(), state.service.casefold()) or agent == state.service):
+            raise ValueError("Оценку другого участника даёт ведущий команды.")
+        if data["axis"] not in ("quality", "risk", "cost", "unknown"):
+            raise ValueError("Укажите основание оценки качества, риска или затрат.")
+        if data["proposal"] not in ("retain", "adjust", "investigate"):
+            raise ValueError("Предложите сохранить назначение, изменить его или собрать данные.")
+        selected = scope(rows, agent, text(data["work"], "work", IDENT))
+        if (not selected or [r["call"] for r in selected] != data["calls"]
+                or not all(current_file(task, r) for r in selected)):
+            raise ValueError("Укажите все вызовы задания по порядку и проверьте доказательства.")
+        if data["axis"] == "cost" and any(r["tokens"] is None or r["milliseconds"] is None for r in selected):
+            raise ValueError("Для сравнения затрат нужны полные показатели.")
+        excluded = {r["checksum"] for r in selected}
+        data["basis"] = [r["digest"] for r in selected]
+    else:
+        plan.fields(data, ["recommendation", "decision", "proof", "quote"])
+        if args.issuer != state.service or data["decision"] not in ("agreed", "disputed", "insufficient"):
+            raise ValueError("Проверьте полномочия и решение кадровой службы.")
+        pending = next((r["proposal"] for r in joint(task, rows, reviews)["reviews"]
+                        if r["status"] == "pending" and r["proposal"]["digest"] == data["recommendation"]), None)
+        if not pending or not is_manager(state, team, pending["manager"]):
+            raise ValueError("Нужно актуальное предложение ведущего.")
+        basis = set(pending["basis"])
+        excluded = {r["checksum"] for r in rows if r["digest"] in basis}
+        excluded.add(pending["checksum"])
+        data["issuer"] = args.issuer
+    if data["proof"] in (JOURNAL, REVIEWS):
+        raise ValueError("Сохраните заключение отдельно от журнала.")
+    checksum = proof(task, data["proof"])
+    if checksum in excluded:
+        raise ValueError("Сохраните результат, мнение ведущего и заключение службы в отдельных документах.")
+    quote = text(data["quote"], "quote")
+    if quote not in teams.read_file(task, data["proof"]) or proof(task, data["proof"]) != checksum:
+        raise ValueError("В заключении нет указанной цитаты или файл изменился.")
+    verification.equations(quote)
+    event = dict(data, action=args.action, at=plan.now(), checksum=checksum,
+                 parent=reviews[-1]["digest"] if reviews else None)
+    event["digest"] = digest(event)
+    api.write_atomic(task / REVIEWS, plan.encode(reviews + [event]))
+    return dict(review_version=len(reviews) + 1, event=event)
 
 
 def run(api, state, args):
@@ -165,7 +261,7 @@ def run(api, state, args):
         return result
     rows = history(state.task)
     if args.action == "impact":
-        return impact(state.task, rows)
+        return dict(impact(state.task, rows), **joint(state.task, rows, history(state.task, REVIEWS)))
     if args.base != len(rows) or teams.checked(state.task / "result.md").exists():
         raise ValueError("Задача завершена или версия журнала изменилась. Сверьте manage impact.")
     return record(api, state, rows, json.loads(teams.checked(args.file).read_text(encoding="utf-8")))
