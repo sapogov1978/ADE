@@ -52,16 +52,22 @@ def render(library):
              "Если сайт издателя недоступен, найдите нужный вопрос в последнем столбце. Например, для PMBOK Guide там отдельно указаны материалы по седьмому и восьмому изданиям. Монитор проверяет каждый адрес отдельно. Доступность обзора не подтверждает актуальность оригинала.", "",
              "См. [как применять методику](../.agents/skills/jebiga/references/practices.md) и [как проверить изменения источников](development.md#проверка-источников-методик)."]
     for domain, (title, folder, ext) in SECTIONS.items():
-        lines += ["", "## " + title, "", "| Пакет и дата проверки | Основной источник | Дополнительные материалы и их применение |",
-                  "| --- | --- | --- |"]
+        lines += ["", "## " + title, ""]
+        if domain == "staffing":
+            lines += ["[Кадровая служба](staffing-guide.md) сверяет рекомендации с условиями работы и результатами испытаний. Порядок ссылок не задаёт приоритет.", "",
+                      "| Пакет и дата проверки | Источники и их применение |", "| --- | --- |"]
+        else:
+            lines += ["| Пакет и дата проверки | Основной источник | Дополнительные материалы и их применение |",
+                      "| --- | --- | --- |"]
         for name, row in sorted(library.items()):
             if row.get("domain", "management" if "family" in row else "interview") != domain:
                 continue
             link = f"{folder}/{name}{ext}"
-            refs = "<br>".join(f'[{r["focus"]}]({r["url"]})' for r in row["practice"]["references"])
+            materials = practice.sources(row) if domain == "staffing" else row["practice"]["references"]
+            refs = "<br>".join(f'[{r["focus"]}]({r["url"]})' for r in materials)
             label = row.get("title", row.get("description"))
-            lines.append(f'| [{label}](../components/{link}) · {row["checked"]} | '
-                         f'[{urlsplit(row["source"]).hostname}]({row["source"]}) | {refs} |')
+            primary = "" if domain == "staffing" else f'[{urlsplit(row["source"]).hostname}]({row["source"]}) | '
+            lines.append(f'| [{label}](../components/{link}) · {row["checked"]} | {primary}{refs} |')
     return "\n".join(lines) + "\n"
 
 

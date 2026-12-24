@@ -104,10 +104,22 @@ def get(library, name):
     return library[name]
 
 
+def sources(item):
+    """Собрать источники пакета без изменения сохранённой редакции."""
+    focus = "Основной источник"
+    if item.get("domain") == "staffing":
+        label = item.get("title") or item.get("description") or item["name"]
+        focus = f'{urlsplit(item["source"]).hostname} · {label}'
+    return [dict(url=item["source"], focus=focus), *item["practice"]["references"]]
+
+
 def summary(item):
-    return dict(name=item["name"], version=item["version"], required=item["required"],
-                title=item.get("title", item.get("description")), source=item["source"],
-                checked=item["checked"], age_days=(date.today() - date.fromisoformat(item["checked"])).days)
+    result = dict(name=item["name"], version=item["version"], required=item["required"],
+                  title=item.get("title", item.get("description")), source=item["source"],
+                  checked=item["checked"], age_days=(date.today() - date.fromisoformat(item["checked"])).days)
+    if item.get("domain") == "staffing":
+        result["sources"] = sources(item)
+    return result
 
 
 def template(item):

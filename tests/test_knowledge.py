@@ -71,6 +71,30 @@ class TestChanges(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     editions.propose("a", item, None, data, {})
 
+    def test_staff_methods_when_opm_is_unavailable(self):
+        library = {k: v for k, v in self.lib.items() if v.get("domain") == "staffing"}
+        self.assertTrue(library)
+
+        def fetch(url):
+            if urlsplit(url).hostname == "www.opm.gov":
+                raise OSError("Сайт недоступен")
+            return page(url)
+
+        report = monitor.watch(library, self.root, fetch)
+        for name, item in library.items():
+            with self.subTest(method=name):
+                sources = practice.summary(item)["sources"]
+                expected = {url for url, row in report.items() if name in row["methods"]}
+                self.assertEqual({r["url"] for r in sources}, expected)
+                working = {urlsplit(url).hostname for url in expected if report[url]["status"] == "first"}
+                self.assertGreaterEqual(len(working), 2)
+                self.assertNotIn("www.opm.gov", working)
+                guide = editions.guide(item, dict(url=item["source"], draft=dict(proposal=dict(reason="Проба")),
+                                                  review=dict(reason="Проверено")))
+                self.assertNotIn("Основной источник", guide)
+                for ref in sources:
+                    self.assertIn(f'[{ref["focus"]}]({ref["url"]})', guide)
+
     def test_other_sources_remain_visible_during_publisher_outage(self):
         # Повторяем сбой девяти сайтов 24.12.2026 без обращения к сети.
         offline = {"asq.org", "doi.org", "onlinelibrary.wiley.com", "pubmed.ncbi.nlm.nih.gov",

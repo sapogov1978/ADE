@@ -103,9 +103,8 @@ def guide(item, record):
     for step in data["steps"]:
         lines += ["", "### " + step["id"], "", step["action"], "", step["output"], "", step["check"]]
     lines += ["", "## Пример и исключение", "", data["example"], "", data["counterexample"],
-              "", "## Контрольное задание", "", item["trial"], "", data["pass"], "", "## Основания", "",
-              f"- [Основной источник]({item['source']})"]
-    lines += [f"- [{r['focus']}]({r['url']})" for r in data["references"]]
+              "", "## Контрольное задание", "", item["trial"], "", data["pass"], "", "## Основания", ""]
+    lines += [f"- [{r['focus']}]({r['url']})" for r in practice.sources(item)]
     return "\n".join(" ".join(line.split()) for line in lines) + "\n"
 
 

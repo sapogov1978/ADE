@@ -1,16 +1,16 @@
 name = "succession"
 title = "Подготовка замены и передача работы"
-version = "2.0.0"
+version = "2.1.0"
 domain = "staffing"
 family = "continuity"
-source = "https://www.opm.gov/policy-data-oversight/human-capital-framework/reference-materials/leadership-knowledge-management/successionplanning.pdf"
+source = "https://www.cipd.org/en/knowledge/factsheets/succession-planning-factsheet/"
 checked = "2026-12-24"
 when = ["critical_work","roster_checked"]
 exclude = ["handover_forbidden"]
 steps = "Проверьте зависимость от одного исполнителя. Испытайте замену и воспроизведите передачу работы."
 output = "План замены, подтверждённые границы готовности и условия возврата"
 revisit = "Сменились доступ, исполнитель, общая зависимость или срок недоступности."
-trial = "Смоделируйте отсутствие основного исполнителя. Выявите общую зависимость двух кандидатов и сохраните независимость проверки."
+trial = "Передайте работу замене на разрешённых материалах. Включите исключение, которое прежний исполнитель решал по опыту. Проверьте общую зависимость."
 
 [required]
 apply_succession = 2
@@ -25,7 +25,7 @@ fallback = "Если замены нет, укажите затронутые р
 technique = "Мысленно исключите основного исполнителя. Затем исключите общую среду или поставщика. Для каждого сценария проверьте доступный состав и передачу по сохранённым материалам."
 example = "Для проверки каталога доступны два агента одной модели. При сбое общего сервиса оба недоступны. Служба запрашивает испытание в другой среде."
 counterexample = "Второму агенту дали доступ первого и сочли резерв готовым без проверки."
-pass = "Покажите общую причину отказа, отдельное испытание замены и условия остановки. Сохраните ограничения доступа и разделение обязанностей."
+pass = "Покажите, как замена самостоятельно разобрала исключение. Назовите общую причину отказа, условие остановки и ограничения доступа."
 
 [[practice.steps]]
 id = "critical"
@@ -41,9 +41,9 @@ check = "Выдержит ли замена отказ общего постав
 
 [[practice.steps]]
 id = "handover"
-action = "Подготовьте разрешённые версии материалов, незакрытые вопросы и критерий продолжения. Испытайте замену на копии без доступа к чужой учётной записи."
-output = "Протокол передачи и независимая проверка результата"
-check = "Достаточно ли материалов без пояснения выбывшего исполнителя?"
+action = "Укажите разрешённые материалы и открытые вопросы. Запишите порядок разбора исключения, который знал только основной исполнитель. Передайте замене новый случай без доступа к чужой учётной записи."
+output = "Протокол самостоятельной работы замены и недостающие сведения"
+check = "Сможет ли замена разобрать исключение без подсказки основного исполнителя?"
 
 [[practice.steps]]
 id = "return"
@@ -52,13 +52,17 @@ output = "Согласуемый план продолжения или оста
 check = "Кто проверит итог и закроет временный доступ?"
 
 [[practice.references]]
-url = "https://www.cipd.org/en/knowledge/factsheets/succession-planning-factsheet/"
-focus = "CIPD · критические функции и готовность замены"
-
-[[practice.references]]
 url = "https://airc.nist.gov/airmf-resources/playbook/manage/"
 focus = "NIST MANAGE · риски зависимостей, восстановление и вывод из эксплуатации"
 
 [[practice.references]]
 url = "https://www.opm.gov/policy-data-oversight/human-capital-framework/reference-materials/strategic-alignment/workforceplanning.pdf"
 focus = "OPM · план устранения дефицита компетенций"
+
+[[practice.references]]
+url = "https://www.opm.gov/policy-data-oversight/human-capital-framework/reference-materials/leadership-knowledge-management/successionplanning.pdf"
+focus = "OPM · развитие резерва для критичных работ"
+
+[[practice.references]]
+url = "https://www2.gov.bc.ca/assets/gov/careers/managers-supervisors/knowledge-transfer/knowledge_transfer_manager_guide.pdf"
+focus = "Служба Британской Колумбии · передача записанных правил и опыта разбора исключений"

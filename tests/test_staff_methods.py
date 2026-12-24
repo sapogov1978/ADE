@@ -30,12 +30,16 @@ class StaffMethods(unittest.TestCase):
         service = c.staff("service")
         for name in hr:
             self.assertIn(name, service)
+            row = hr[name]
+            self.assertIn(row["source"], {item["url"] for item in row["sources"]})
+            self.assertTrue(all(item["focus"] for item in row["sources"]))
         folder = c.components / "recruiting/methods/staffing"
         (folder / "work_sample.methodology").write_text("broken")
         self.assertEqual(json.loads(c.staff("methods")), hr)
         sample = json.loads(c.run_cli(c.cli, "method", c.first.name, "show", "work_sample"))
         self.assertEqual(sample["practice"]["skill"], "apply_work_sample")
         self.assertEqual(sample["domain"], "staffing")
+        self.assertEqual(hr["work_sample"]["sources"][1:], sample["practice"]["references"])
 
     def test_evidence_exclusions_and_no_automatic_assignment(self):
         c = self.case
