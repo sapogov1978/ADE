@@ -37,13 +37,13 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.19.0", "--components", "0.14.0",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.20.0", "--components", "0.14.0",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.21.0.zip"
+        self.module = self.out / "jebiga-management-0.22.0.zip"
         with ZipFile(self.out / "jebiga-components-0.14.0.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
-        self.package = self.out / "jebiga-roles-0.19.0.json"
+        self.package = self.out / "jebiga-roles-0.20.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None, settings=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), JEBIGA_HOME=str(self.home / "absent"))
@@ -702,9 +702,11 @@ print(json.dumps(reply))
         self.run_cli(*q, "define", work, "--catalog", catalog, "--method", "example_mapping", "--method", "counterevidence")
         self.run_cli(*q, "candidate", "CHECK_FACTS", "observer", "--basis", "Сверить источники")
         self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Нет испытания", fail=True)
-        self.issue("CHECK_FACTS", "observer", "Новая проверка источников и критериев")
-        for skill, level in (("fact_checking", "2"), ("group_activity_design", "2"), ("observation_planning", "2"),
-                             ("apply_example_mapping", "3"), ("apply_counterevidence", "2")):
+        (self.first / "methods.md").write_text("Новая проверка источников и критериев")
+        issue = json.loads(self.staff("issue", "CHECK_FACTS", "observer", "--issuer", "jebiga_staffing",
+                                      "--case", "methods.md"))
+        self.assertEqual(set(issue["skills"]), {"fact_checking", "apply_example_mapping", "apply_counterevidence"})
+        for skill, level in (("fact_checking", "2"), ("apply_example_mapping", "3"), ("apply_counterevidence", "2")):
             self.run_cli(*q, "record", "CHECK_FACTS", "observer", skill, level, "pass",
                          "--observed", "Выявил расхождения", "--reviewer", "jebiga_staffing", "--proof", "trial.md")
         self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Проверены источники")
@@ -761,10 +763,15 @@ print(json.dumps(reply))
         self.issue("DISCOVERY", "analyst_a", case)
         trial = json.loads(self.run_cli(self.cli, "run", self.first.name, "--work", "DISCOVERY", "--trial",
                                         "analyst_a", stdin=case))
-        for skill in ("discovery", "apply_example_mapping", "apply_five_whys"):
-            self.run_cli(*q, "record", "DISCOVERY", "analyst_a", skill, "2", "pass", "--run-id", trial["id"],
-                         "--reviewer", "jebiga_staffing", "--proof", "check.md", "--observed", "Сопоставила объяснения")
-        self.run_cli(*q, "admit", "DISCOVERY", "analyst_a", "--reason", "Подтверждены обе методики")
+        history = json.loads(self.run_cli(*q, "history", "DISCOVERY"))
+        self.assertEqual(history[-1]["skills"], ["apply_five_whys"])
+        original = next(row for row in history if row["action"] == "admit")
+        (self.first / "why.md").write_text("Сравнила две причины задержки.")
+        record = json.loads(self.run_cli(
+            *q, "record", "DISCOVERY", "analyst_a", "apply_five_whys", "2", "pass", "--run-id", trial["id"],
+            "--reviewer", "jebiga_staffing", "--proof", "why.md", "--observed", "Сопоставила объяснения"))
+        renewed = json.loads(self.run_cli(*q, "admit", "DISCOVERY", "analyst_a", "--reason", "Подтверждены обе методики"))
+        self.assertEqual(renewed["evidence"], {**original["evidence"], "apply_five_whys": record["id"]})
         self.record_interview(draft=doc, fail=True)
         _, conclusion = method_report(self, "example_mapping", "interview", state["method_context"],
                                       "DISCOVERY", "CHECK_FACTS")

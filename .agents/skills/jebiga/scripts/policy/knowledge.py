@@ -215,8 +215,9 @@ def process(api, repo, folder, library, name, actors):
 def exam(api, state, agent):
     updates = {digest(item): item for r in editions.history(api.STATE / "method-watch")
                if r["review"]["decision"] == "approve" and (item := r["draft"]["candidate"])}
+    missing = state.trial_criteria(state.candidates[agent])
     tests = [updates[v] for k, v in state.req.profile.get("conditions", {}).items()
-             if v in updates and updates[v]["practice"]["skill"] == k and k in state.req.required]
+             if v in updates and updates[v]["practice"]["skill"] == k and k in state.req.required and k in missing]
     if not tests:
         return None, None
     material = "\n\n".join(f"{item['name']} · {item['version']}\n{item['trial']}" for item in tests)
@@ -226,10 +227,12 @@ def exam(api, state, agent):
 def examine(api, state, team, agent):
     if not state.service or not team or not state.req.profile.get("conditions"):
         return
-    file, material = exam(api, state, agent)
-    if not file or staffing.Roster(state.task, team).modes["qualification_update"] != "automatic":
+    if staffing.Roster(state.task, team).modes["qualification_update"] != "automatic":
         return
     state.select(state.work)
+    file, material = exam(api, state, agent)
+    if not file:
+        return
     if not state.identity(state.candidates[agent]["role"], agent)["member"]:
         return
     api.write_atomic(state.task / file, material + "\n")

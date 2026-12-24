@@ -40,8 +40,8 @@ def plan(state, team, args):
 
 def check_plan(state, methods, issue):
     evaluation = issue["evaluation"]
-    if issue["issuer"] != state.service or state.profiles[issue["work"]]["revision"] != issue["revision"]:
-        raise ValueError("Изменилась служба или редакция работы.")
+    if issue["issuer"] != state.service or evaluation["criteria"] != criteria(state):
+        raise ValueError("Изменилась служба или требования к квалификации.")
     state.check_basis()
     for name, version in evaluation["methods"].items():
         if name not in methods or digest(methods[name]) != version["digest"]:
@@ -53,13 +53,22 @@ def check_plan(state, methods, issue):
         raise ValueError("Изменился контрольный пример.")
 
 
+def observed_issue(state, grant):
+    refs = {state.log[i - 1].get("issue") for i in grant["evidence"].values()}
+    expected = criteria(state)
+    return next((row for row in reversed(state.log) if row["action"] == "issue" and row["digest"] in refs
+                 and row["work"] == grant["work"] and row.get("evaluation")
+                 and row["evaluation"]["criteria"] == expected), None)
+
+
 def evidence(state, grant):
     checks = [state.log[i - 1] for i in grant["evidence"].values()]
-    issues = {row.get("issue") for row in checks}
-    if len(issues) != 1 or any(row["action"] != "record" or row["outcome"] != "pass" for row in checks):
-        raise ValueError("Для допуска нет единого подтверждённого испытания.")
-    issue = next((r for r in state.log if r["action"] == "issue" and r["digest"] in issues), None)
-    if not issue or not issue.get("evaluation") or issue["binding"]["candidate"] != grant["candidate"]:
+    if any(row["action"] != "record" or row["outcome"] != "pass" or row["agent"] != grant["agent"]
+           for row in checks):
+        raise ValueError("Проверьте доказательства допуска.")
+    # Учитываем только испытание по этой работе. Другие навыки могут иметь собственные протоколы.
+    issue = observed_issue(state, grant)
+    if not issue:
         raise ValueError("При выдаче испытания не фиксировали план этого кандидата.")
     return issue, checks
 
@@ -148,9 +157,10 @@ def status(state, issue, outcome, records, statuses):
     if not outcome:
         if any(r["outcome"] == "fail" for r in latest.values()):
             return "trial_failed"
-        if not all(k in latest and latest[k]["level"] >= level for k, level in state.req.required.items()):
+        if not all(k in latest and latest[k]["level"] >= level for k, level in state.req.required.items()
+                   if k in issue.get("skills", state.req.required)):
             return "incomplete"
-        if not state.admission or state.admission["candidate"] != issue["binding"]["candidate"]:
+        if not state.admission or observed_issue(state, state.admission) != issue:
             return "without_admission"
     grant = state.authorized()
     linked, _ = evidence(state, grant)
@@ -160,17 +170,25 @@ def status(state, issue, outcome, records, statuses):
         return "without_admission"
     if not outcome:
         return "pending"
-    if (outcome["grant"] != grant["digest"] or outcome["admission"] != grant["id"]
+    # Повторное применение оценки не меняет первую приёмку по исходному допуску.
+    original = state.log[outcome["admission"] - 1]
+    if (original["action"] != "admit" or original["digest"] != outcome["grant"]
+            or original["work"] != state.work or observed_issue(state, original) != issue
+            or (original != grant and outcome["verdict"] != "accepted")
             or statuses[state.work]["status"] == "blocked"):
         raise ValueError("Основания приёмки утратили силу.")
     state.directory.check(outcome["reviewer"], outcome["reviewer_profile"])
     if outcome["peer"]:
-        work = state.req.profile["review_work"]
+        work = state.req.profile.get("review_work")
+        if not work:
+            raise ValueError("Изменилось задание независимой проверки.")
         peer = state.current_grant(work)
         if not peer or peer["digest"] != outcome["peer"] or statuses[work]["status"] == "blocked":
             raise ValueError("Изменилась независимая проверка.")
-    if outcome["verdict"] == "accepted" and (not state.finished
-                                             or state.finished["checksum"] != outcome["result_checksum"]):
+    if outcome["verdict"] == "accepted" and not any(
+            row["action"] == "finish" and row["admission"] == original["id"]
+            and row["proof"] == outcome["result"] and row["checksum"] == outcome["result_checksum"]
+            for row in state.log):
         raise ValueError("Нет связанного принятого результата.")
     if (proof(state.task, outcome["proof"]) != outcome["checksum"]
             or proof(state.task, outcome["result"]) != outcome["result_checksum"]):
@@ -227,8 +245,7 @@ def require_acceptance(state, team):
         state.select(work)
         if not state.admission or state.withdrawal:
             continue
-        refs = {state.log[i - 1].get("issue") for i in state.admission["evidence"].values()}
-        if not refs.intersection(tracked):
+        if not observed_issue(state, state.admission):
             continue
         issue, _ = evidence(state, state.admission)
         row = cases[issue["digest"]]

@@ -94,6 +94,38 @@ class Effectiveness(unittest.TestCase):
         note.write_text(original)
         self.cli(*close, stdin="Итог")
 
+    def test_permission_revision_keeps_test_and_requires_first_acceptance(self):
+        first = self.trial("A")
+        self.cli("memory", self.folder.name, "put", "scope", "--kind", "authorization",
+                 "--source", "R", "--author", "owner", stdin="Разрешить проверку каталога.")
+        path = self.folder / "A.toml"
+        path.write_text('basis_refs=["JEBIGA-001:scope@1"]\n' + path.read_text())
+        self.q("define", path, "--catalog", self.folder / "team/methods/qualification/competencies.toml")
+        self.q("candidate", "A", "observer", "--basis", "Проверка")
+        match = json.loads(self.staff("match", "A", "--issuer", HR))
+        self.assertEqual((match["action"], match["trials"]), ("compare", []))
+        grant = json.loads(self.q("admit", "A", "observer", "--reason", "Подтверждено"))
+        self.assertNotEqual(first, str(grant["id"]))
+        self.assertEqual(self.report()["observations"][0]["status"], "pending")
+        (self.folder / "A-output.md").write_text("Сведения о расхождениях в каталоге.")
+        self.q("finish", "A", "--proof", "A-output.md", "--reason", "Результат принят")
+        self.assertIn("staff outcome", self.cli("result", self.folder.name, stdin="Итог", fail=True))
+        self.outcome("A", str(grant["id"]), "accepted")
+        self.assertEqual([r["status"] for r in self.report()["observations"]], ["accepted"])
+        self.cli("memory", self.folder.name, "put", "scope", "--kind", "authorization", "--base", "1",
+                 "--source", "R", "--author", "owner", stdin="Продлить разрешение на проверку каталога.")
+        path.write_text(path.read_text().replace("scope@1", "scope@2"))
+        self.q("define", path, "--catalog", self.folder / "team/methods/qualification/competencies.toml")
+        self.q("candidate", "A", "observer", "--basis", "Новое поручение")
+        renewed = json.loads(self.q("admit", "A", "observer", "--reason", "Новый допуск"))
+        self.assertEqual(grant["evidence"], renewed["evidence"])
+        self.assertIn("qualify finish", self.cli("result", self.folder.name, stdin="Итог", fail=True))
+        (self.folder / "second.md").write_text("Повторная вычитка каталога.")
+        self.q("finish", "A", "--proof", "second.md", "--reason", "Повторная вычитка принята")
+        observation, = self.report()["observations"]
+        self.assertEqual((observation["status"], observation["admission"]), ("accepted", grant["id"]))
+        self.cli("result", self.folder.name, stdin="Итог")
+
     def test_explicit_withdrawal_is_not_acceptance(self):
         grant = self.trial("A")
         self.outcome("A", grant, "failed")
@@ -127,12 +159,20 @@ class Effectiveness(unittest.TestCase):
         self.outcome("A", first, "accepted", fail=True)
         self.q("finish", "A", "--proof", "A-output.md", "--reason", "Результат принят")
         self.outcome("A", first, "accepted")
-        second = self.trial("B")
-        self.outcome("B", second, "failed")
-        self.trial("C")
-        self.trial("D", passed=False)
-        self.outcome("E", self.trial("E", "exhibit"), "rework")
-        results = self.report()
+        # Для независимых наблюдений нужны отдельные задачи с теми же условиями.
+        original = self.folder
+        for n, work in enumerate("BCDE", 2):
+            self.cli("new", "--team", "review")
+            self.folder = original.parent / f"JEBIGA-{n:03}"
+            self.prepare()
+            grant = self.trial(work, "exhibit" if work == "E" else "print", passed=work != "D")
+            if work == "B":
+                self.outcome(work, grant, "failed")
+                second = self.folder
+            if work == "E":
+                self.outcome(work, grant, "rework")
+        self.folder = original
+        results = self.report("--project")
         self.assertEqual(len(results["groups"]), 2)
         summary = {r["cohort"]: r for r in results["groups"].values()}
         self.assertEqual(summary["print"]["first_pass"], "1/2")
@@ -140,11 +180,11 @@ class Effectiveness(unittest.TestCase):
         self.assertEqual(summary["exhibit"]["first_pass"], "0/1")
         self.assertEqual(summary["print"]["causes"], {"skill": 1})
         self.assertIsNone(summary["print"]["trial_costs"])
-        self.assertEqual(results, self.report())
-        (self.folder / "B-receipt.md").write_text("Протокол изменился.")
-        self.assertEqual(self.report()["observations"][1]["status"], "stale")
+        self.assertEqual(results, self.report("--project"))
+        (second / "B-receipt.md").write_text("Протокол изменился.")
+        self.assertEqual(self.report("--project")["observations"][1]["status"], "stale")
         self.define("A", 2)
-        self.assertEqual(self.report()["observations"][0]["status"], "stale")
+        self.assertEqual(self.report("--project")["observations"][0]["status"], "stale")
 
     def test_plan_authority_and_protocol(self):
         cmd, plan = self.setup_case("OLD")

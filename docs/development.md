@@ -123,7 +123,7 @@ git config --local user.email "dev@example.org"
 Для подготовки официального выпуска или сборки прежней версии укажите отдельный каталог через `--output`. Например, выполните `python3 tools/build_release.py --core --output ~/JEBIGA-releases`. В этом каталоге сохраняются разные версии. Сборка не публикует файлы на GitHub.
 
 ```sh
-python3 tools/build_release.py --core --module management --roles 0.19.0 --expertise 0.2.0 --components 0.14.0 --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
+python3 tools/build_release.py --core --module management --roles 0.20.0 --expertise 0.2.0 --components 0.14.0 --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
 python3 tools/build_release.py --agent jebiga_project_manager --agent jebiga_business_analyst --agent jebiga_staffing
 ```
 

@@ -270,6 +270,11 @@ class Registry:
         self.ledger = ledger
         self.log = read_log(task)
         self.profiles = {e["work"]: e for e in self.log if e["action"] == "define"}
+        self.issues = {e["digest"]: e for e in self.log if e["action"] == "issue"}
+        # В старых журналах выдача заменяла испытание по всем умениям задания.
+        self.last_issue = {(e["work"], e["agent"], skill): e["id"]
+                           for e in self.issues.values() for skill in e.get("skills", [None])}
+        self.outcomes = {e["issue"]: e for e in self.log if e["action"] == "outcome"}
 
     def event(self, action, work, **values):
         item = dict(id=len(self.log) + 1, task=self.task.name, work=work, action=action,
@@ -308,11 +313,10 @@ class Registry:
         self.candidates, self.records = {}, {}
         self.admission = self.finished = self.withdrawal = None
         for event in self.log:
-            if event["work"] != work:
-                continue
-            if event["action"] == "record":
-                self.records[event["agent"], event["skill"]] = event
-            if event["revision"] != self.rev:
+            if event["action"] == "record" and (event["work"] == work or event.get("employee")):
+                key = event["agent"], event["skill"]
+                self.records.setdefault(key, []).append(event)
+            if event["work"] != work or event["revision"] != self.rev:
                 continue
             if event["action"] == "candidate":
                 self.candidates[event["agent"]] = event
@@ -377,7 +381,7 @@ class Registry:
                     methods=identity["methods"])
 
     def issue(self, agent, case, *, evaluation=None):
-        self.trial(agent)
+        _, trial = self.trial(agent)
         if not self.service or agent.casefold() == self.service.casefold():
             raise ValueError("Нужна отдельная кадровая служба.")
         case = relative(case)
@@ -386,6 +390,7 @@ class Registry:
         return self.event("issue", self.work, revision=self.rev, issuer=self.service, agent=agent,
                           role=self.candidates[agent]["role"],
                           case=case, checksum=checksum, binding=self.trial_profile(self.candidates[agent]),
+                          skills=sorted(trial["criteria"]),
                           **({"evaluation": evaluation} if evaluation else {}))
 
     def issued(self, actor):
@@ -406,20 +411,30 @@ class Registry:
         self.check_basis()
         if agent not in self.candidates or self.finished:
             raise ValueError("Нужен кандидат для текущей версии открытого задания.")
-        role = self.candidates[agent]["role"]
-        self.check_runtime(self.candidates[agent])
+        actor = self.candidates[agent]
+        role = actor["role"]
+        self.check_runtime(actor)
         if self.service and not self.identity(role, agent)["member"]:
             raise ValueError("Сначала назначьте сотрудника и его экспертизы. Рабочий допуск оформите после испытания.")
         if any(key.startswith("required.") for key in self.req.errors):
             raise ValueError("Исправьте обязательные требования перед испытанием.")
-        criteria = {}
-        for name in sorted(self.req.skills()):
-            minimum = max(self.req.required.get(name, 0),
-                          max((needs.get(name, 0) for needs in self.req.preferred.values()), default=0))
-            criteria[name] = self.req.catalog[name]["levels"][:minimum]
+        criteria = self.trial_criteria(actor)
+        if not criteria:
+            raise ValueError("Квалификация подтверждена. Выполните qualify compare без повторного испытания.")
+        conditions = self.req.profile.get("conditions", {})
         return role, dict(work=self.work, revision=self.rev, agent=agent, criteria=criteria,
-                          runtime=self.candidates[agent].get("runtime"),
-                          conditions=self.req.profile.get("conditions", {}), **self.req.report())
+                          runtime=actor.get("runtime"), required={k: self.req.required[k] for k in criteria},
+                          conditions={k: conditions[k] for k in criteria if k in conditions})
+
+    def trial_criteria(self, actor):
+        """Выделить пробелы до выдачи задания и до запуска модели."""
+        identity = self.identity(actor["role"], actor["agent"])
+        criteria = {}
+        for name, minimum in self.req.required.items():
+            row, gap = self.evidence(actor, identity, name, minimum)
+            if gap or self.outcomes.get(row.get("issue"), {}).get("verdict") == "failed":
+                criteria[name] = self.req.catalog[name]["levels"][:minimum]
+        return criteria
 
     @staticmethod
     def methods(identity, skill, explicit):
@@ -452,6 +467,8 @@ class Registry:
         skill = args.skill
         if skill not in self.req.skills():
             raise ValueError("Компетенция отсутствует в требованиях или её зависимости не определены.")
+        if issue and "skills" in issue and skill not in issue["skills"]:
+            raise ValueError("Эта компетенция не входит в контрольное задание.")
         _, _, definitions = self.req.expand(skill, args.level)
         signatures = {str(n): digest(self.req.expand(skill, n)[2]) for n in range(1, args.level + 1)}
         role = actor["role"]
@@ -466,10 +483,60 @@ class Registry:
                           observed=text(args.observed, "observed"), proof=args.proof,
                           checksum=proof(self.task, args.proof))
 
-    def gap(self, actor, identity, name, minimum):
-        check = self.records.get((actor["agent"], name))
-        if not check:
-            return "нет доказательства"
+    def evidence(self, actor, identity, name, minimum):
+        """Выбрать последнюю оценку для этих условий. У допуска остаётся собственный номер."""
+        signatures = {}
+        fallback = shared = None
+        for row in reversed(self.records.get((actor["agent"], name), ())):
+            local = row["work"] == self.work
+            if local and fallback is None:
+                fallback = row
+            if row.get("employee") != actor.get("employee") or row.get("runtime") != actor.get("runtime"):
+                continue
+            level = min(minimum, row["level"])
+            if level not in signatures:
+                signatures[level] = digest(self.req.expand(name, level)[2])
+            if row["signatures"].get(str(level)) != signatures[level]:
+                continue
+            # Не возвращаемся к старому успеху после неудачи в тех же условиях.
+            if row["outcome"] == "fail":
+                return (shared, None) if shared else (row, "последняя проверка не пройдена")
+            gap = self.gap(actor, identity, name, minimum, row)
+            if local:
+                # Новая оценка по другому заданию не заменяет действующее доказательство.
+                return (shared, None) if shared and gap else (row, gap)
+            if not gap and shared is None:
+                shared = row
+        if shared:
+            return shared, None
+        if fallback:
+            return fallback, self.gap(actor, identity, name, minimum, fallback)
+        return None, "нет доказательства"
+
+    def original_issue(self, actor, identity, check):
+        """Проверить исходное испытание отдельно от права провести новое."""
+        issue = self.issues.get(check.get("issue"))
+        if not issue or issue["issuer"] != self.service or check["reviewer"] != self.service:
+            raise ValueError("Нет выдачи контрольного задания кадровой службой.")
+        binding = issue["binding"]
+        if (issue["agent"] != actor["agent"] or issue["role"] != actor["role"]
+                or issue["work"] != check["work"] or issue["revision"] != check["revision"]
+                or issue["id"] >= check["id"] or binding.get("employee") != actor.get("employee")
+                or (actor.get("employee") and binding.get("term") != identity["term"])
+                or binding["role_version"] != identity["version"]
+                or ("skills" in issue and check["skill"] not in issue["skills"])):
+            raise ValueError("Проверьте назначение и исходное испытание сотрудника.")
+        if any(self.last_issue.get((issue["work"], actor["agent"], skill), 0) > issue["id"]
+               for skill in (None, check["skill"])):
+            raise ValueError("Нужен результат последнего испытания этой компетенции.")
+        if proof(self.task, issue["case"]) != issue["checksum"]:
+            raise ValueError("Изменилось контрольное задание.")
+        outcome = self.outcomes.get(issue["digest"])
+        if outcome and outcome["verdict"] != "accepted" and (
+                not self.admission or self.admission["digest"] != outcome["grant"]):
+            raise ValueError("После отказа или возврата пересмотрите квалификацию сотрудника.")
+
+    def gap(self, actor, identity, name, minimum, check):
         if actor.get("runtime") != check.get("runtime") or actor.get("employee") != check.get("employee"):
             return "испытание относится к другой конфигурации исполнителя"
         if check["outcome"] != "pass":
@@ -481,8 +548,8 @@ class Registry:
         try:
             if check["methods"] != self.methods(identity, name, check["method"]):
                 return "методика изменилась"
-            if self.service and self.issued(actor)["digest"] != check.get("issue"):
-                return "проверьте результат последнего задания кадровой службы"
+            if self.service:
+                self.original_issue(actor, identity, check)
             if actor.get("runtime"):
                 run = check["run"]
                 file = runtime.receipt_path(self.task, run["id"])
@@ -581,17 +648,24 @@ class Registry:
         if missing:
             gaps["access"] = "нет подтверждения доступа — " + ", ".join(sorted(missing))
 
+        evidence = {}
+
         def failures(needs):
-            return {name: gap for name, minimum in needs.items()
-                    if (gap := self.gap(actor, identity, name, minimum))}
+            missing = {}
+            for name, minimum in needs.items():
+                row, gap = self.evidence(actor, identity, name, minimum)
+                if gap:
+                    missing[name] = gap
+                if row and name not in evidence:
+                    evidence[name] = dict(id=row["id"], level=row["level"], proof=row["proof"],
+                                          outcome=row["outcome"], run=row.get("run"),
+                                          work=row["work"], revision=row["revision"], issue=row.get("issue"))
+            return missing
 
         required_gaps = failures(self.req.required)
         if required_gaps:
             gaps["competencies"] = required_gaps
         preferred = {key: failures(needs) for key, needs in self.req.preferred.items()}
-        evidence = {name: dict(id=row["id"], level=row["level"], proof=row["proof"], outcome=row["outcome"],
-                               run=row.get("run"))
-                    for name in sorted(self.req.skills()) if (row := self.records.get((agent, name)))}
         return dict(agent=agent, role=role, candidate=actor["id"], member=identity["member"],
                     employee_version=actor.get("employee_version"),
                     runtime=actor.get("runtime"),
@@ -619,6 +693,9 @@ class Registry:
         chosen = next(p for p in report["candidates"] if p["agent"] == args.agent)
         if not chosen["eligible"]:
             raise ValueError("Допуск запрещён. " + json.dumps(chosen["gaps"], ensure_ascii=False))
+        if any(self.outcomes.get(chosen["evidence"][name].get("issue"), {}).get("verdict") == "failed"
+               for name in self.req.required):
+            raise ValueError("После отказа пересмотрите назначение и проведите новое испытание.")
         if not chosen["member"]:
             raise ValueError("Сначала подключите исполнителя по правилам команды.")
         if chosen["budget"]["state"] not in ("not_configured", "fits"):
@@ -752,7 +829,8 @@ class Registry:
             grant = self.authorized()
             self.ledger.require_funding(self.task.name, self.work, grant)
             issues = {self.log[i - 1].get("issue") for i in grant["evidence"].values()}
-            previous = next((e for e in self.log if e["action"] == "outcome" and e["issue"] in issues), None)
+            previous = next((e for e in self.log if e["action"] == "outcome" and e["work"] == self.work
+                             and e["issue"] in issues and e["verdict"] != "accepted"), None)
             if previous:
                 if previous["verdict"] != "rework" or previous["grant"] != grant["digest"]:
                     raise ValueError("После отказа или смены допуска проведите новое испытание.")
