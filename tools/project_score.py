@@ -186,10 +186,10 @@ def view(data, folder):
 
 
 def demo_table(labels, revisions, a, b):
-    """Объединить материалы, для которых совпадают все четыре решения о выпуске."""
+    """Сгруппировать материалы по эталону и двум решениям о выпуске."""
     expected = set(a["expected"])
     columns = [expected]
-    for diff in (a["applied"], b["applied"], a["python"]):
+    for diff in (a["applied"], b["applied"]):
         columns.append((expected - set(diff["missing"])) | set(diff["extra"]))
     groups = defaultdict(list)
     tags = set(revisions.values()).union(*columns)
@@ -202,10 +202,10 @@ def demo_table(labels, revisions, a, b):
     lines = ["| Можно выпускать? | Материалы |", "|---|---|"]
     for decisions, names in groups.items():
         if len(set(decisions)) == 1:
-            verdict = "Все — да" if decisions[0] else "Все — нет"
+            verdict = "Оба — да" if decisions[0] else "Оба — нет"
         else:
             cells = []
-            for label, allowed in zip(("Эталон", "Codex", "JEBIGA", "Python"), decisions, strict=True):
+            for label, allowed in zip(("Эталон", "Codex", "JEBIGA"), decisions, strict=True):
                 answer = "да" if allowed else "нет"
                 if allowed != decisions[0]:
                     answer = f"**{answer}**"
@@ -225,9 +225,9 @@ def demo(data):
         "Раскройте неделю. Вы увидите исходное решение. Затем выберите условие, которое изменилось перед выпуском. "
         "Изменения не суммируются.",
         "Например, откройте первую неделю выставки. Выберите «Вход через двор». Посмотрите, что произойдёт с билетом и сценарием тренинга.",
-        "**Codex** показывает ответ до изменения. **JEBIGA** повторно проверяет версии документов в Core. "
-        "**Python** проверяет ответ Codex отдельной программой. После изменения модель не вызывали.",
-        "«Все» означает, что три варианта совпали с эталоном. Жирный шрифт показывает расхождение с эталоном.",
+        "**Codex** — готовый список из чата. **JEBIGA** — список после сверки версий в Core. "
+        "Изменение внесли в проект после ответа. Новых запросов к модели не было.",
+        "«Оба» означает, что оба решения совпали с эталоном. Жирный шрифт показывает расхождение с эталоном.",
         "[Итоги и ограничения](README.md) · [Время и токены](results.md) · [Как собрать отчёт в HTML](replay.md)",
     ]
     for name, case in cases.items():
@@ -275,11 +275,10 @@ def markdown(data):
     print("|---|---|---:|---:|---:|")
     for arm, name in names.items():
         for key, label in (("draft", "Черновик"), ("review", "Второй сеанс"),
-                           ("applied", "К исполнению"), ("python", "Контроль на Python")):
+                           ("applied", "К исполнению")):
             row = data[arm]["regular"][key]
             print(f"| {name} | {label} | {row['exact']} из {row['total']} | {row['extra']} | {row['missing']} |")
-    print("\nКонтроль на Python повторно проверяет версии после второго сеанса. Он использует карту связей своей ветки. Это отдельный расчёт.\n")
-    print("## Все даты\n")
+    print("\n## Все даты\n")
     print("В колонках вариантов указаны расхождения. «Лишние» — ошибочные разрешения. «Пропуск» — лишние запреты. «Верно» означает точное совпадение.\n")
     print("| Проект | Неделя | Можно выпустить из 12 | Codex | JEBIGA |")
     print("|---|---:|---:|---|---|")
@@ -294,16 +293,14 @@ def markdown(data):
             a, b = (explain(v["applied"]) for v in records)
             print(f"| {title} | {wave[0].split()[-1]} | {len(records[0]['expected'])} | {a} | {b} |")
     print("\n## Если условия изменились перед исполнением\n")
-    print("Для каждой даты отдельно проверили пять замен исходных условий. Вторая колонка показывает, что произошло с тем же ответом после замены. Эти опыты не входят в основное сравнение.\n")
+    print("Для каждой даты проверили пять отдельных изменений после ответа. Повторных запросов к модели не было. "
+          "Этот опыт проверяет применение готового списка и не влияет на оценку исходных ответов.\n")
     print("| Ответ | Способ применения | Верные списки | Ошибочные выпуски | Лишние запреты |")
     print("|---|---|---:|---:|---:|")
-    for arm, name in names.items():
-        for key, label in (("review", "Без повторной проверки"), ("applied", "Проверка Core"),
-                           ("python", "Контроль на Python")):
-            if key == "applied" and arm == "codex":
-                continue
-            row = data[arm]["late"][key]
-            print(f"| {name} | {label} | {row['exact']} из {row['total']} | {row['extra']} | {row['missing']} |")
+    for arm, label in (("codex", "Готовый список из чата"), ("jebiga", "Сверка версий в Core")):
+        row = data[arm]["late"]["applied"]
+        print(f"| {names[arm]} | {label} | {row['exact']} из {row['total']} | {row['extra']} | {row['missing']} |")
+    print("\n[Как проверили вклад сверки версий](#технический-контроль)")
     print("\n## Время и расход токенов\n")
     print("В таблице время вызовов указано в секундах. Оно включает ожидание ответа. Вход уже включает кеш. Итого — вход плюс выход.\n")
     print("| Проект | Вариант | Вызовы | Вход | Из них из кеша | Выход | Итого | Время, с |")
@@ -332,6 +329,18 @@ def markdown(data):
         cells = [f"{branch['projects'][project]['stats']['links']} из {len(cases[project]['docs'])}"
                  for branch in data.values()]
         print(f"| {title} | " + " | ".join(cells) + " |")
+
+    print("\n## Технический контроль\n")
+    print("Чтобы отделить эффект сверки версий от работы модели, мы [написали отдельную программу](replay.md#зачем-нужна-контрольная-программа). "
+          "Она обрабатывает сохранённые ответы обеих сторон на этапе оценки. "
+          "Эти расчёты не входят в оценку Codex и JEBIGA.\n")
+    print("| Исходный список | Условия | Обработка | Верные списки | Лишние разрешения | Лишние запреты |")
+    print("|---|---|---|---:|---:|---:|")
+    for stage, condition in (("regular", "Без изменений"), ("late", "После изменения")):
+        for arm, name in names.items():
+            for key, label in (("review", "Без сверки"), ("python", "Контрольная программа на Python")):
+                row = data[arm][stage][key]
+                print(f"| {name} | {condition} | {label} | {row['exact']} из {row['total']} | {row['extra']} | {row['missing']} |")
 
 
 if __name__ == "__main__":

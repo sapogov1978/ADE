@@ -76,6 +76,16 @@ class ProjectTrialTests(unittest.TestCase):
         jebiga = {"applied": score.diff(truth, truth)}
         table = score.demo_table(score.LABELS["gallery"], {f"R{i}": f"R{i}@1" for i in range(1, 4)},
                                  codex, jebiga)
-        self.assertIn("| Все — да | Билет |", table)
-        self.assertIn("| Эталон — да<br>Codex — **нет**<br>JEBIGA — да<br>Python — **нет** | Указатель |", table)
-        self.assertIn("| Эталон — нет<br>Codex — **да**<br>JEBIGA — нет<br>Python — нет | Сценарий тренинга |", table)
+        self.assertIn("| Оба — да | Билет |", table)
+        self.assertIn("| Эталон — да<br>Codex — **нет**<br>JEBIGA — да | Указатель |", table)
+        self.assertIn("| Эталон — нет<br>Codex — **да**<br>JEBIGA — нет | Сценарий тренинга |", table)
+        self.assertNotIn("Python", table)
+
+    def test_control_only_appears_in_technical_results(self):
+        before, control = (trial.DOC / "results.md").read_text(encoding="utf-8").split("## Технический контроль")
+        self.assertNotIn("Python", before)
+        self.assertIn("Контрольная программа на Python", control)
+        self.assertNotIn("Python", (trial.DOC / "demo.md").read_text(encoding="utf-8"))
+        template = (TOOLS / "project_view.html").read_text(encoding="utf-8")
+        self.assertNotIn("Python", template)
+        self.assertNotIn(".python", template)
