@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import teams
 
-from . import governance, practice, publications
+from . import editions, governance, practice, publications
 
 FIELDS = {
     *governance.FLAGS,
@@ -266,6 +266,7 @@ def run(api, repo, args):
             raise ValueError("Для просмотра каталога укажите только --list и при необходимости --from.")
         return listing(keys, read)
     team, parts = build(args, read, api.STATE / "extensions")
+    editions.apply(api.STATE, team.files)
     if args.archive:
         api.validate_team(team, *api.current_catalog(repo, rev))
         buffer = BytesIO()

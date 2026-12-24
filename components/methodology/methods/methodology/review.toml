@@ -1,0 +1,7 @@
+task = "METHOD_CHECK"
+role = "jebiga_method_reviewer"
+decision = "method-verdict"
+result = "Независимо проверить источник, изменение процедуры, подходящий случай и исключение."
+
+[required]
+method_analysis = 3

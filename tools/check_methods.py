@@ -1,26 +1,20 @@
 """Проверить пакеты JEBIGA и собрать справочник источников из снимка репозитория."""
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
-from hashlib import sha256
-from http.client import HTTPException
-import json
 from pathlib import Path
 import sys
 import tomllib
 from urllib.parse import urlsplit
-from urllib.request import Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".agents/skills/jebiga/scripts"))
 sys.path.insert(0, str(ROOT / "components/interview/tools"))
-import method_sources
 import techniques
 from policy import governance, practice
+from policy.monitor import watch
 
 GUIDE = ROOT / "docs/method-sources.md"
 CACHE = ROOT / ".jebiga/method-watch"
-LIMIT = 16 * 1024 * 1024
 
 
 def packages():
@@ -61,48 +55,6 @@ def render(library):
     return "\n".join(lines) + "\n"
 
 
-def download(url):
-    # Запускайте только для проверенного каталога разработчика. Запрос не содержит данных задачи.
-    request = Request(practice.link(url), headers={"User-Agent": "JEBIGA/1.0 source-monitor"})
-    with build_opener(method_sources.NoRedirect()).open(request, timeout=10) as response:
-        raw = response.read(LIMIT + 1)
-        if response.status != 200 or len(raw) > LIMIT:
-            raise ValueError("Проверьте ответ сервера и размер документа.")
-        if raw.startswith(b"%PDF-"):
-            return sha256(raw).hexdigest()
-        if response.headers.get_content_type() != "text/html":
-            raise ValueError("Ожидается HTML или PDF.")
-        return method_sources.fingerprint(raw.decode(response.headers.get_content_charset() or "utf-8",
-                                                     errors="replace"), "")
-
-
-def watch(library, folder, fetch=download):
-    urls = {}
-    for name, item in library.items():
-        for url in [item["source"], *(r["url"] for r in item["practice"]["references"])]:
-            urls.setdefault(url, []).append(name)
-    folder.mkdir(parents=True, exist_ok=True)
-    baseline = folder / "baseline.json"
-    previous = json.loads(baseline.read_text(encoding="utf-8")) if baseline.exists() else {}
-
-    def inspect(url):
-        try:
-            checksum = fetch(url)
-        except (OSError, ValueError, HTTPException, LookupError) as error:
-            return {"methods": urls[url], "status": "unavailable", "error": str(error)[:160]}
-        status = "first" if url not in previous else "same" if previous[url] == checksum else "changed"
-        return {"methods": urls[url], "status": status, "digest": checksum}
-
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        report = dict(zip(urls, pool.map(inspect, urls)))
-    for url, row in report.items():
-        if row["status"] == "first":
-            previous[url] = row["digest"]
-    for path, data in ((baseline, previous), (folder / "report.json", report)):
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return report
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="Обновить таблицу источников")
@@ -116,7 +68,13 @@ def main():
         raise SystemExit("Сверьте источники и обновите справочник через --write.")
     print("Методик", len(library), "шагов", sum(len(v["practice"]["steps"]) for v in library.values()))
     if args.online:
-        report = watch(library, CACHE)
+        import jebiga
+        import runtime
+        CACHE.parent.mkdir(exist_ok=True)
+        with jebiga.assignment_lock(CACHE.parent, "knowledge.lock"):
+            report = watch(library, CACHE)
+            if not (CACHE / "catalog.json").exists():
+                runtime.save(CACHE / "catalog.json", library)
         for url, row in report.items():
             print(row["status"], url)
         if any(row["status"] in ("unavailable", "changed") for row in report.values()):

@@ -11,6 +11,7 @@ import teams
 from teams import field, ROLE
 from . import audit, budget, compose, employees, governance, plan, practice, qualification, staffing, verification
 from .staffing import MODES, PERMISSIONS
+from . import knowledge, editions
 
 
 TEAM_FIELDS = {*governance.FLAGS, "audit", "staffing", "qualification_required", "handoff"}
@@ -21,8 +22,8 @@ API = 1
 
 def connect(core):
     global api
-    if core.version_key(core.CORE_VERSION) < (0, 19, 0):
-        raise ValueError("Для management 0.13.0 установите JEBIGA Core 0.19.0 или новее.")
+    if core.version_key(core.CORE_VERSION) < (0, 20, 0):
+        raise ValueError("Для management 0.14.0 установите JEBIGA Core 0.20.0 или новее.")
     api = core
 
 
@@ -30,6 +31,7 @@ def commands(parser, brief):
     compose.commands(parser)
     governance.commands(parser)
     practice.commands(parser)
+    knowledge.commands(parser)
     plan.commands(parser)
     audit.commands(parser)
     employees.commands(parser)
@@ -37,7 +39,7 @@ def commands(parser, brief):
     qualification.commands(parser)
     budget.commands(parser)
     brief.add_argument("--work", help="Выдать задание только при действующем допуске")
-    return {"staff", "qualify", "budget", "employee", "audit", "plan", "compose", "manage", "method"}
+    return {"staff", "qualify", "budget", "employee", "audit", "plan", "compose", "manage", "method", "knowledge"}
 
 
 def run(repo, args):
@@ -69,6 +71,9 @@ def review_result(task, content, args):
 
 
 def dispatch(repo, args):
+    if args.command == "knowledge":
+        print(json.dumps(knowledge.run(api, repo, args), ensure_ascii=False, indent=2))
+        return
     if args.command == "compose":
         api.STATE.mkdir(exist_ok=True)
         with api.assignment_lock(api.STATE, "project.lock"):
@@ -181,7 +186,12 @@ def requires_work(task, team):
                          team.config.get("staffing", {}).get("employee_required")))
 
 
+def prepare_team(team):
+    editions.apply(api.STATE, team.files)
+
+
 def context(repo, task, rev, team):
+    knowledge.tick(api, repo)
     ledger = budget.Ledger(api.STATE)
     if ledger.events:
         print("Бюджет проекта — " + json.dumps(ledger.status()["resources"], ensure_ascii=False))
@@ -367,6 +377,8 @@ def qualify(repo, task, rev, args):
             raise ValueError("Аудитор не участвует в подготовке проверяемых материалов.")
     if args.action == "define":
         require_handoff(task, teams.snapshot(task), result["work"])
+    if args.action == "candidate":
+        knowledge.examine(api, state, team, args.agent)
     if len(state.log) != count:
         api.write_atomic(task / "qualifications.json", json.dumps(state.log, ensure_ascii=False, indent=2) + "\n")
     print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -398,6 +410,8 @@ def resolve_run(repo, task, rev, args):
 
 def prepare_run(repo, task, rev, args, config):
     if args.trial is not None:
+        if getattr(args, "method_test", False):
+            knowledge.trial_permission(task)
         require_handoff(task, teams.snapshot(task), args.work)
         state = registry(repo, task, rev)
         state.select(args.work)
@@ -508,12 +522,14 @@ def check_team_methods(repo, rev, team):
         print("Источник методик команды недоступен.")
         return
     current = choices[name]()
+    prepare_team(current)
     paths = set(team.workflow.get("methods", [])) | set(current.workflow.get("methods", []))
     if any(current.files.get(p) != team.files.get(p) for p in paths):
         print("Методика сценария изменилась. Проверьте новую команду в отдельной задаче.")
 
 
 def show_staff(repo, task, rev, team, history=False):
+    knowledge.alert(api, task, team)
     roster = staffing.Roster(task, team)
     _, topics = api.current_catalog(repo, rev, task)
     roster.status(topics, history)
@@ -581,6 +597,7 @@ def manage_staff(repo, task, rev, args):
             return latest
 
         if args.action == "review":
+            knowledge.alert(api, task, team)
             check_team_methods(repo, rev, team)
             current = latest_methods(repo, rev, task, team)
             updates = method_updates(roster, topics, current, bundled)

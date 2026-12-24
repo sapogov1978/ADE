@@ -222,9 +222,15 @@ def leaders(state, team):
     }
 
 
+def has_project_facts(snapshot):
+    """Публикация в каталоге сама по себе не меняет основания каждой задачи."""
+    return any(node["kind"] != "method" or not key.startswith("project:method.")
+               for key, node in snapshot.nodes.items())
+
+
 def check_basis(task, row):
     snapshot = workspace.basis(task)
-    if not row["data"].get("basis_refs") and snapshot.nodes:
+    if not row["data"].get("basis_refs") and has_project_facts(snapshot):
         raise workspace.StaleBasis("У прежнего предложения нет ссылок на основания. Подготовьте новую редакцию.")
     snapshot.check(row["data"].get("basis_refs", []))
 
@@ -272,7 +278,7 @@ def propose(data, state, team, handoff, methods, log):
     )
     snapshot = workspace.basis(state.task)
     refs = data.setdefault("basis_refs", [])
-    if snapshot.nodes and not refs:
+    if has_project_facts(snapshot) and not refs:
         raise ValueError("Укажите точные версии оснований в basis_refs. Сверьте graph и memory.")
     snapshot.check(refs)
     for question in plan.items(data.get("questions", []), "questions", True):

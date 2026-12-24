@@ -25,7 +25,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".jebiga"
 TASK = re.compile(r"JEBIGA-[0-9]{3,}")
-CORE_VERSION = "0.19.1"
+CORE_VERSION = "0.20.0"
 PACKS = {"roles": ("jebiga-roles/1", "catalogs", ROLE),
          "expertise": ("jebiga-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -333,6 +333,8 @@ def new_task(repo, local=False, selection=None):
     roles, topics = include_extensions(roles, topics, extra)
     choices, active = team_catalog(repo, rev)
     team = resolve_team(choices, active if selection is None else selection, roles, topics)
+    if team and policy and hasattr(policy, "prepare_team"):
+        policy.prepare_team(team)
     if team:
         topics.update(extension_catalog("expertise", team_methods(team)))
     if team and "template" in team.workflow:
@@ -758,9 +760,9 @@ def record_result(task, text):
     print(path.relative_to(PROJECT))
 
 
-def execute(repo, args):
+def execute(repo, args, context=None, expected=None):
     task, rev = open_task(args.task)
-    context = sys.stdin.read().strip()
+    context = sys.stdin.read().strip() if context is None else context.strip()
     if not context:
         raise ValueError("Передайте задание и разрешённый контекст через стандартный ввод.")
     instructions = StringIO()
@@ -787,6 +789,8 @@ def execute(repo, args):
         if (not isinstance(binding, dict) or binding.get("purpose", "work") not in ("trial", "work")
                 or not instructions.getvalue().strip()):
             raise ValueError("Модуль не подготовил инструкции и назначение для запуска.")
+        if expected and any(binding.get(k) != v for k, v in expected.items()):
+            raise ValueError("Назначение изменилось до запуска. Проверьте разрешение.")
         show_language()
         # Не допускаем замены среды, участника или резерва во время проверки.
         runtime.verify(STATE, config, source_code)

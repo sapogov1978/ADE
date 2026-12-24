@@ -1,0 +1,9 @@
+name = "methodology"
+description = "Анализ изменений источников и независимая проверка новых редакций методик."
+needs = ["qualification"]
+requires = ["jebiga_methodologist", "jebiga_method_reviewer"]
+service_required = true
+methods = ["methods/methodology/author.toml", "methods/methodology/review.toml"]
+instructions = '''
+Откройте .agents/skills/jebiga/references/knowledge.md. Назначьте разных сотрудников на METHOD_AUTHOR и METHOD_CHECK. Кадровая служба проверяет каждого на отдельном примере. Проверяющий не редактирует предложение автора. Старая редакция сохраняется до принятия новой. При недостатке данных оставьте изменение на ручной разбор.
+'''
