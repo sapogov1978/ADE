@@ -1,0 +1,11 @@
+task = "PREPARE"
+decision = "Как обработать повтор запроса после потери ответа?"
+result = "Подготовить контракт обработки повторов и проверить сохранность заказа."
+role = "jebiga_backend"
+review_work = "VERIFY"
+
+[required]
+api_contract = 2
+
+[reasons]
+api_contract = "Повтор после обрыва связи может создать второй заказ."

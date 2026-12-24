@@ -11,7 +11,7 @@ import teams
 from teams import field, ROLE
 from . import audit, budget, compose, employees, governance, plan, practice, qualification, staffing, verification
 from .staffing import MODES, PERMISSIONS
-from . import knowledge, editions, selection, effectiveness, facts
+from . import knowledge, editions, selection, effectiveness, facts, workplan
 
 
 TEAM_FIELDS = {*governance.FLAGS, "audit", "staffing", "qualification_required", "handoff"}
@@ -22,8 +22,8 @@ API = 1
 
 def connect(core):
     global api
-    if core.version_key(core.CORE_VERSION) < (0, 22, 0):
-        raise ValueError("Для management 0.25.0 установите JEBIGA Core 0.22.0 или новее.")
+    if core.version_key(core.CORE_VERSION) < (0, 24, 0):
+        raise ValueError("Для management 0.26.0 установите JEBIGA Core 0.24.0 или новее.")
     core.workspace.GUARDS["fact"] = facts.guard
     api = core
 
@@ -388,6 +388,11 @@ def qualify(repo, task, rev, args):
     if args.action == "finish":
         team = teams.snapshot(task)
         accepted_review = governance.gate(state, team, require_handoff(task, team), args.work, args)
+    if args.action in ("admit", "finish"):
+        state.select(args.work)
+        if args.action == "admit" or state.admission:
+            workplan.gate(state, args.agent if args.action == "admit" else state.admission["agent"],
+                          execution=args.action == "finish")
     count = len(state.log)
     result = state.run(args, accepted_review)
     team = teams.snapshot(task)
@@ -476,6 +481,7 @@ def before_brief(repo, task, rev, args, config=None):
         if state.finished:
             raise ValueError("Задание уже завершено.")
         grant = state.authorized()
+        job = workplan.gate(state, grant["agent"], execution=True)
         if role is None:
             args.role = role = grant["role"]
         if grant["role"] != role:
@@ -495,6 +501,8 @@ def before_brief(repo, task, rev, args, config=None):
             print("При нехватке остатка остановите работу и передайте менеджеру расчёт дефицита.")
         print(f"Задание {work} · версия {state.rev} · исполнитель {grant['agent']}")
         print(state.req.profile["result"])
+        if job:
+            print("Критерий приёмки — " + job["acceptance"])
         print("Решение — " + state.req.profile["decision"])
         if state.req.profile.get("methods"):
             library = practice.catalog(team.files if team else {})
@@ -590,6 +598,13 @@ def manage_staff(repo, task, rev, args):
     if (args.action in ("issue", "trial", "check", "match", "assess", "outcome", "effectiveness", "evaluate")
             and args.issuer != team.config["staffing"]["service"]):
         raise ValueError("Это действие может выполнить только кадровая служба команды.")
+    if args.action in workplan.ACTIONS:
+        with api.assignment_lock(task):
+            if args.action not in ("economy", "explain", "settle") and api.check_path(task / "result.md").exists():
+                raise ValueError("Задача уже завершена.")
+            result = workplan.run(api, repo, rev, registry(repo, task, rev), team, args, require_handoff)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.action == "effectiveness":
         result = effectiveness.report(api, repo, registry, task, args)
         print(json.dumps(result, ensure_ascii=False, indent=2))

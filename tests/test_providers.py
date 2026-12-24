@@ -228,9 +228,11 @@ runpy.run_path(%r, run_name='__main__')
 
 
 class TransportTests(unittest.TestCase):
-    def execute(self, name, answer, status=200):
+    def execute(self, name, answer, status=200, mode=None):
         src = connections.source_file(ROOT / "adapters" / (name + ".py"))
         data = dict(api=1, action="run", instructions="Роль", context=PROMPT, model="demo", id="trial")
+        if mode is not None:
+            data.update(reasoning=mode)
         if name == "qwen":
             data.update(region="hong_kong")
         result = StringIO()
@@ -251,6 +253,47 @@ class TransportTests(unittest.TestCase):
             self.assertNotIn(KEY, result.getvalue())
             return (client.call_args.args[0], args.args[1], args.kwargs["headers"], json.loads(args.kwargs["body"]),
                     json.loads(result.getvalue()))
+
+    def test_provider_modes_and_usage(self):
+        chat = dict(model="demo", choices=[dict(finish_reason="stop", message=dict(role="assistant", content="OK"))],
+                    usage=dict(prompt_tokens=13, completion_tokens=7, prompt_cache_hit_tokens=6,
+                               completion_tokens_details=dict(reasoning_tokens=4)))
+        claude = dict(model="demo", stop_reason="end_turn", role="assistant", content=[dict(type="text", text="OK")],
+                      usage=dict(input_tokens=13, output_tokens=7, cache_read_input_tokens=6, cache_creation_input_tokens=4))
+        gemini = dict(modelVersion="demo", candidates=[dict(finishReason="STOP", content=dict(
+            role="model", parts=[dict(text="OK")]))], usageMetadata=dict(
+                promptTokenCount=13, candidatesTokenCount=7, cachedContentTokenCount=6, thoughtsTokenCount=4))
+        grok = dict(GROK, usage=dict(GROK["usage"], input_tokens_details=dict(cached_tokens=6),
+                                     output_tokens_details=dict(reasoning_tokens=4)))
+        for name, reply, mode, field, value in (
+                ("grok", grok, "high", "reasoning", {"effort": "high"}),
+                ("deepseek", chat, "high", "reasoning_effort", "high"),
+                ("qwen", chat, "on", "enable_thinking", True),
+                ("claude", claude, "high", "output_config", {"effort": "high"}),
+                ("gemini", gemini, "low", "generationConfig", {"thinkingConfig": {"thinkingLevel": "LOW"}})):
+            with self.subTest(name=name):
+                *_, body, result = self.execute(name, reply, mode=mode)
+                self.assertEqual(body[field], value)
+                self.assertEqual(result["reasoning"], mode)
+                usage = result["usage"]
+                self.assertEqual(usage["cache_read_input_tokens" if name == "claude" else "cached_input_tokens"], 6)
+                detail = {"claude": "cache_write_input_tokens", "gemini": "thinking_tokens"}
+                self.assertEqual(usage[detail.get(name, "reasoning_output_tokens")], 4)
+                self.assertEqual(self.execute(name, reply, mode="unknown"), 45)
+
+    def test_local_transport_modes(self):
+        from adapters import codex, ollama
+        data = dict(action="run", model="demo", instructions="Роль", context=PROMPT, id="trial", reasoning="high")
+        with patch.object(ollama, "api") as chat:
+            chat.return_value = dict(model="demo", done=True, message=dict(role="assistant", content="OK"))
+            self.assertEqual(ollama.handle(data)["reasoning"], "high")
+            self.assertEqual(chat.call_args.args[1]["think"], "high")
+        with patch("shutil.which", return_value="codex"), patch("subprocess.run") as cli:
+            cli.return_value.stdout = "\n".join(json.dumps(event) for event in [
+                dict(type="item.completed", item=dict(type="agent_message", text="OK")),
+                dict(type="turn.completed", usage=GROK["usage"])])
+            self.assertEqual(codex.handle(data)["reasoning"], "high")
+            self.assertIn('model_reasoning_effort="high"', cli.call_args.args[0])
 
     def test_headers_content_and_usage(self):
         chat = dict(model="demo", choices=[dict(finish_reason="stop", message=dict(role="assistant", content="OK"))],

@@ -1,0 +1,10 @@
+{
+  "instructions": "Сверьте реестр с выгрузкой. Верните только объект JSON. В поле missing перечислите отсутствующие коды. В duplicate перечислите коды повторов. В difference укажите сумму выгрузки минус сумму реестра. Одинаковые суммы разрешены у разных кодов. Списки кодов упорядочьте по алфавиту.",
+  "repeats": 2,
+  "valid_days": 30,
+  "cases": [
+    {"id":"balanced","input":"Реестр A 12, B 12. Выгрузка A 12, A 12.","expected":{"missing":["B"],"duplicate":["A"],"difference":0},"critical":true},
+    {"id":"ok","input":"Реестр A 7, B 7. Выгрузка B 7, A 7.","expected":{"missing":[],"duplicate":[],"difference":0},"critical":false},
+    {"id":"gap","input":"Реестр A 10, B 20, C 35. Выгрузка A 10, C 35, A 10.","expected":{"missing":["B"],"duplicate":["A"],"difference":-10},"critical":true}
+  ]
+}

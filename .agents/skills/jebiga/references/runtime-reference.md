@@ -92,3 +92,23 @@ Core передаёт рабочие инструкции роли с назна
 Вывод содержит номер запуска `id`, конфигурацию `runtime`, результат `result`, длительность `elapsed_ms` и расход `usage`. Журнал находится в `.jebiga/tasks/JEBIGA-001/runs/НОМЕР.json`. Пустой `usage` означает отсутствие данных. Показатели использования не определяют стоимость без тарифа. При действующем бюджете проверьте фактический расход по отчёту поставщика и запишите его через `budget spend`. Успешный запуск сам по себе не подтверждает приёмку и не закрывает резерв.
 
 Если проверка или запуск завершились ошибкой, изучите сообщение и журнал. После прерывания процесса может остаться статус `running`. Сверьте состояние с исполнителем до повторной отправки. Каждый вызов `run` создаёт новое поручение. Автоматического повтора и автоматической замены модели нет.
+
+## Режим рассуждений
+
+В Core 0.24.0 параметр `runtime add --reasoning` закрепляет режим за профилем исполнения. Если параметр отсутствует, действует прежнее поведение адаптера. Для сравнения режимов одной модели зарегистрируйте разные профили. Проверяйте поддержку режима для конкретной версии модели. Ответ адаптера подтверждает передачу параметра. Он не доказывает фактическую глубину рассуждений модели.
+
+| Адаптер | Допустимые значения в адаптере | Куда попадает параметр |
+| --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/config-reference) | `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra` | `model_reasoning_effort` |
+| [Ollama](https://docs.ollama.com/capabilities/thinking) | `on`, `off`, `low`, `medium`, `high` | `think` |
+| [Grok](https://docs.x.ai/developers/model-capabilities/text/reasoning) | `none`, `low`, `medium`, `high`, `xhigh` | `reasoning.effort` |
+| [DeepSeek](https://api-docs.deepseek.com/guides/thinking_mode/) | `off`, `low`, `high`, `max` | `thinking.type` и при включении `reasoning_effort` |
+| [Claude](https://platform.claude.com/docs/en/build-with-claude/effort) | `low`, `medium`, `high`, `xhigh`, `max` | `output_config.effort` |
+| [Gemini](https://ai.google.dev/gemini-api/docs/thinking) | `minimal`, `low`, `medium`, `high` | `generationConfig.thinkingConfig.thinkingLevel` |
+| [Qwen](https://www.alibabacloud.com/help/en/model-studio/deep-thinking) | `on`, `off` | `enable_thinking` |
+
+Проверяйте `runtime discover` после обновления адаптеров. Если программа отклонила старую копию, сначала сверьте её с новой. Для замены повторите `runtime add` с флагом `--replace`. Обновите назначение через `employee revise`. Кадровая служба проверит новую конфигурацию до допуска.
+
+## Счётчики токенов
+
+Верните целые неотрицательные `usage.input_tokens` и `usage.output_tokens`. Если в них уже включены токены чтения кеша или рассуждения, передайте соответствующую часть в `cached_input_tokens` или `reasoning_output_tokens`. Для дополнительно учитываемых токенов используйте `cache_read_input_tokens`, `cache_write_input_tokens` и `thinking_tokens`. Примеры различий приведены в описаниях [кеша Claude](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) и [счётчиков DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion). Если счётчиков нет, оставьте `usage` пустым. Модуль управления отметит пропуск.

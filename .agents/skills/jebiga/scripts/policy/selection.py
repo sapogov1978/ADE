@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import json
 import tomllib
 
-from . import budget, qualification, staffing
+from . import budget, comparison, metering, qualification, staffing, workplan
 
 
 def alternative(state, employee, declarations, topics):
@@ -38,7 +38,7 @@ def alternative(state, employee, declarations, topics):
                 preferred=report["score"], budget=cost, version=employee["version"])
 
 
-def combinations(choices, peers, roster, ledger):
+def combinations(choices, peers, roster, ledger, plan=None):
     """Искать совместимый состав. Одно лицо может выполнять несколько совместимых работ."""
     order = sorted(choices, key=lambda w: (len(choices[w]), w))
     best, rank, prices, attempts = {}, None, {}, 0
@@ -57,7 +57,9 @@ def combinations(choices, peers, roster, ledger):
             rows = [choices[work][name] for work, name in selected.items()]
             score = (sum(not r["proven"] for r in rows), sum(r["budget"]["state"] == "incomplete" for r in rows),
                      len(hires), -sum(r["preferred"] for r in rows), len(set(selected.values())))
-            cheaper = (rank == score and not score[1] and spent != prices
+            if plan:
+                score = comparison.objective(rows, plan) + score
+            cheaper = (not plan and rank == score and not score[1] and spent != prices
                        and all(spent[u] <= prices[u] for u in ledger.limits))
             if rank is None or score < rank or cheaper:
                 rank, best, prices = score, selected.copy(), spent
@@ -67,6 +69,22 @@ def combinations(choices, peers, roster, ledger):
             if any(selected.get(other) == agent for other in peers[work]):
                 reasons.add("Нужны независимые исполнители.")
                 continue
+            if plan:
+                def conflict(peer):
+                    other = choices[peer][selected[peer]]["comparison"]
+                    return (plan["jobs"][work].get("distinct_provider") or plan["jobs"][peer].get("distinct_provider")) and (
+                        row["comparison"]["provider"] == other["provider"])
+                if any(conflict(peer) for peer in peers[work] if peer in selected):
+                    reasons.add("Автору и проверяющему нужны разные поставщики.")
+                    continue
+                ceiling = budget.amount(plan["ceiling"])
+                unit = plan["currency"].lower()
+                if unit in ledger.limits:
+                    ceiling = min(ceiling, ledger.available(unit))
+                total_price = sum(budget.amount(choices[k][a]["comparison"]["upper"]) for k, a in selected.items())
+                if total_price + budget.amount(row["comparison"]["upper"]) > ceiling:
+                    reasons.add("Верхняя оценка расходов моделей превышает доступный лимит.")
+                    continue
             pending = dict(hires)
             if not row["member"]:
                 pending[agent] = row["role"]
@@ -100,7 +118,19 @@ def match(api, repo, rev, state, team, args):
     raw = api.profiles(repo, task, rev, sorted(roles.keys() - excluded))
     declarations = {role: qualification.levels(tomllib.loads(source).get("capabilities", {}))
                     for role, source in raw.items()}
+    events = metering.history(task)
+    plan = workplan.current(state, events)
+    if plan and set(args.works) != plan["versions"].keys():
+        raise ValueError("Включите в подбор все работы плана — " + ", ".join(plan["order"]))
+    eligible_roles = set()
+    for work in args.works:
+        state.select(work)
+        eligible_roles.update(role for role, skills in declarations.items()
+                              if state.req.profile.get("role", role) == role
+                              and all(skills.get(k, 0) >= v for k, v in state.req.required.items()))
+    virtual, profiles = comparison.discover(state, sorted(eligible_roles))
     choices, peers, reports = {}, {}, {}
+    limits = []
     for work in sorted(args.works):
         state.select(work)
         state.check_basis()
@@ -123,7 +153,9 @@ def match(api, repo, rev, state, team, args):
                 pass  # Устаревший допуск не удерживает место за прежним исполнителем.
         for agent, employee in sorted(state.directory.current.items()):
             role = employee["role"]
-            if role not in declarations or agent.casefold() == state.service.casefold():
+            if (role not in declarations or agent.casefold() == state.service.casefold()
+                    or agent in virtual and (req.profile.get("role", role) != role
+                        or any(declarations[role].get(k, 0) < v for k, v in req.required.items()))):
                 continue
             try:
                 candidate = alternative(state, employee, declarations[role], topics)
@@ -136,17 +168,49 @@ def match(api, repo, rev, state, team, args):
                 skipped[agent] = {"blocked": "recruitment=fixed"}
             elif candidate["budget"]["state"] not in ("fits", "not_configured", "incomplete"):
                 skipped[agent] = {"blocked": candidate["budget"]}
-            elif current and current != agent:
-                skipped[agent] = {"blocked": "Сначала пересмотрите действующий допуск."}
             else:
+                if plan:
+                    info = comparison.score(state, employee, events, plan)
+                    candidate["comparison"] = info
+                    if "blocked" in info:
+                        skipped[agent] = dict(blocked=info["blocked"], comparison=info)
+                        continue
+                elif profiles:
+                    skipped[agent] = dict(blocked="Для выбора моделей нужен план работ.",
+                                          runtime=(employee["runtime"] or {}).get("name"), role=role)
+                    continue
+                if current and current != agent:
+                    skipped[agent] = dict(blocked="Сначала пересмотрите действующий допуск.",
+                                          comparison=candidate.get("comparison", {}))
+                    continue
                 options[agent] = candidate
+        if plan:
+            job = plan["plan"]["jobs"][work]
+            measured = [r["comparison"] for r in (*options.values(), *skipped.values())
+                        if "score" in r.get("comparison", {})]
+            # Назначенный на парное задание участник больше недоступен. Его оценка остаётся в сравнении.
+            for agent, row in skipped.items():
+                blocked = row.get("blocked")
+                if (not isinstance(blocked, dict) or "review_work" not in blocked
+                        or blocked.keys() - {"review_work", "competencies"}):
+                    continue
+                info = comparison.score(state, state.directory.get(agent), events, plan)
+                if "score" in info:
+                    skipped[agent]["comparison"] = info
+                    measured.append(info)
+            if (len({(r["provider"], r["model"]) for r in measured}) < job.get("min_models", 2)
+                    or len({r["provider"] for r in measured}) < job.get("min_providers", 1)):
+                limits.append(work + " — недостаточно сопоставимых измерений разных моделей или поставщиков.")
         choices[work] = options
         suitable = [role for role, claims in declarations.items() if req.profile.get("role", role) == role
                     and all(claims.get(k, 0) >= v for k, v in req.required.items())]
         reports[work] = dict(result=req.profile["result"], revision=state.rev, requirements=req.report(),
                              admitted=current, independent_work=sorted(peers[work]),
                              roles=suitable, candidates=options, excluded=skipped)
-    chosen, reasons = combinations(choices, peers, roster, state.ledger)
+    if profiles and not plan:
+        limits.append("Ведущий должен задать зависимости, критерии и бюджет через staff plan.")
+    chosen, reasons = ({}, limits) if limits else combinations(choices, peers, roster, state.ledger,
+                                                               plan["plan"] if plan else None)
     register, recruit, estimates, wait, trials = [], {}, [], [], []
     for work, agent in chosen.items():
         row = choices[work][agent]
@@ -167,7 +231,9 @@ def match(api, repo, rev, state, team, args):
     development = []
     if action == "blocked":
         for work, report in reports.items():
-            if report["candidates"]:
+            # Подключение другой службы не устраняет реальный пробел в умениях.
+            if report["candidates"] or any("comparison" in row or "runtime" in row
+                                           for row in report["excluded"].values()):
                 continue
             for agent, gap in report["excluded"].items():
                 if agent not in roster.people or "training" not in gap:
@@ -186,6 +252,14 @@ def match(api, repo, rev, state, team, args):
     result = dict(action=action, selected=chosen, reasons=reasons, works=reports, modes=roster.modes,
                   development=development,
                   register=register, estimates=estimates, recruit=recruit, pending=wait, trials=trials)
+    result["profiles"] = profiles
+    result["proposals"] = comparison.proposals(repo, task, reports, profiles, state.profiles,
+                                                 roster.modes["recruitment"] != "fixed")
+    if not profiles:
+        result["model_gap"] = "Нет профилей моделей. Для сравнения подключите разрешённые среды через runtime add."
+    if plan:
+        comparison.describe_choice(result, plan, virtual)
+        result["evidence_version"] = len(events)
     result["revision"] = qualification.digest([task.name, state.service, state.log, roster.log, state.directory.log,
                                               state.ledger.events, result])
     if args.apply is None:
@@ -193,11 +267,19 @@ def match(api, repo, rev, state, team, args):
     if args.apply != result["revision"]:
         raise ValueError("Условия подбора изменились. Повторите staff match.")
     if action == "candidate":
+        for agent in result.get("register_profiles", []):
+            item = virtual[agent]
+            del state.directory.current[agent]
+            state.directory.current[agent] = state.directory.run(SimpleNamespace(action="register", agent=agent, role=item["role"],
+                                runtime=item["runtime"]["name"], access=[], availability=None, cost=None,
+                                basis="Подбор " + args.apply))
         for work in register:
             state.select(work)
             state.candidate(SimpleNamespace(agent=chosen[work], role=None, runtime=None, access=[],
                                             cost=None, availability=None, basis="Подбор " + args.issuer + " " + args.apply))
         path, rows = task / "qualifications.json", state.log
+        if result.get("register_profiles"):
+            api.write_atomic(state.directory.path, json.dumps(state.directory.log, ensure_ascii=False, indent=2) + "\n")
     elif action == "recruitment":
         result["requests"] = []
         applied = set()
@@ -215,7 +297,12 @@ def match(api, repo, rev, state, team, args):
                 applied.add(role)
         api.add_roles(repo, task, rev, sorted(applied), quiet=True)
         path, rows = roster.path, roster.log
+    elif plan and chosen and action in ("compare", "admitted", "trial", "estimate"):
+        path = None
     else:
         raise ValueError("Нет кадровых действий для записи. Следующий шаг — " + action)
-    api.write_atomic(path, json.dumps(rows, ensure_ascii=False, indent=2) + "\n")
+    if path:
+        api.write_atomic(path, json.dumps(rows, ensure_ascii=False, indent=2) + "\n")
+    if plan:
+        metering.record(task, "selection", args.issuer, plan_id=plan["id"], **result)
     return result

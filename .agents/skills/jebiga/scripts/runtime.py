@@ -39,6 +39,7 @@ def commands(parser, resolve=False):
     add.add_argument("--credential", help="Ссылка на ключ. Укажите env:ИМЯ_API_KEY или keychain:имя")
     add.add_argument("--region", help="Регион обслуживания ключа")
     add.add_argument("--model", required=True)
+    add.add_argument("--reasoning", help="Режим рассуждений, который подтверждает адаптер")
     add.add_argument("--allow-external", action="store_true")
     add.add_argument("--replace", action="store_true")
     add.add_argument("--timeout", type=int, default=300)
@@ -87,12 +88,14 @@ def read_profile(root, name):
         raise ValueError("Проверьте файл среды исполнения.")
     config, source = record["profile"], record["source"]
     required = FIELDS | {"name", "sha256", "timeout", "allow_external"}
-    if (not isinstance(config, dict) or config.keys() - {"credential", "region", "project_adapter"} != required
+    if (not isinstance(config, dict) or config.keys() - {"credential", "region", "project_adapter", "reasoning"} != required
             or config["name"] != name or type(config["timeout"]) is not int or not 1 <= config["timeout"] <= 3600
             or type(config["allow_external"]) is not bool or not isinstance(source, str)
             or config["sha256"] != sha256(source.encode()).hexdigest()):
         raise ValueError("Изменён файл среды исполнения. Проверьте адаптер.")
     valid_metadata({k: config[k] for k in FIELDS})
+    if "reasoning" in config:
+        effort(config["reasoning"])
     if config["delivery"] == "external" and not config["allow_external"]:
         raise ValueError("Внешняя передача не разрешена.")
     connections.validate(config, root)
@@ -159,13 +162,23 @@ def invoke(source, payload, timeout, config=None, root=None):
     return reply
 
 
-def describe(source, model, region=None):
+def effort(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,23}", value):
+        raise ValueError("Проверьте режим рассуждений.")
+    return value
+
+
+def describe(source, model, region=None, reasoning=None):
     if not MODEL.fullmatch(model):
         raise ValueError("Недопустимое имя модели.")
     payload = dict(action="describe", model=model)
     if region:
         payload["region"] = region
+    if reasoning is not None:
+        payload["reasoning"] = effort(reasoning)
     info = invoke(source, payload, 15)
+    if info.pop("reasoning", None) != reasoning:
+        raise ValueError("Адаптер не подтвердил режим рассуждений.")
     if info.pop("available", None) is not True:
         raise ValueError("Адаптер или модель недоступны.")
     return valid_metadata(info)
@@ -174,7 +187,7 @@ def describe(source, model, region=None):
 def verify(root, config, source, check_key=False):
     marker = blocked(root, config)
     try:
-        if describe(source, config["model"], config.get("region")) != {k: config[k] for k in FIELDS}:
+        if describe(source, config["model"], config.get("region"), config.get("reasoning")) != {k: config[k] for k in FIELDS}:
             raise ValueError("Среда изменилась. Обновите профиль и проверьте квалификацию.")
         if check_key and "credential" in config:
             connections.get_key(config)
@@ -201,7 +214,7 @@ def discover(root, repo, args):
     info = connections.discover(repo, args.provider, args.probe_local, root)
     info["invalid_profiles"] = []
     info["profiles"] = [{k: p[k] for k in ("name", "adapter", "model", "delivery", "blocked", "key",
-                                          "credential", "region") if k in p}
+                                          "credential", "region", "reasoning") if k in p}
                         for p in profiles(root, info["invalid_profiles"]) if not args.provider or p["adapter"] == args.provider]
     return info
 
@@ -225,7 +238,10 @@ def manage(root, repo, args):
     source, options = connections.resolve(repo, args.adapter, args.credential, args.region, root)
     if "credential" in options and not args.allow_external:
         raise ValueError("Для передачи данных поставщику укажите --allow-external.")
-    info = describe(source, args.model, options.get("region"))
+    reasoning = getattr(args, "reasoning", None)
+    info = describe(source, args.model, options.get("region"), reasoning)
+    if reasoning is not None:
+        options["reasoning"] = reasoning
     if info["delivery"] == "external" and not args.allow_external:
         raise ValueError("Эта среда передаёт данные внешней службе. Для разрешения укажите --allow-external.")
     config = dict(name=args.name, **info, sha256=sha256(source.encode()).hexdigest(),
@@ -266,8 +282,9 @@ def dispatch(task, role, config, source, instructions, context, binding):
     path = receipt_path(task, number)
     data = dict(id=number, model=config["model"], task=task.name, role=role,
                 purpose=binding.get("purpose", "work"), instructions=instructions, context=context)
-    if "region" in config:
-        data["region"] = config["region"]
+    for field in ("region", "reasoning"):
+        if field in config:
+            data[field] = config[field]
     row = dict(id=number, task=task.name, role=role, runtime=config, binding=binding,
                input_sha256=sha256(json.dumps(data, sort_keys=True).encode()).hexdigest(),
                status="running", started=now())
@@ -275,6 +292,8 @@ def dispatch(task, role, config, source, instructions, context, binding):
     start = time.monotonic()
     try:
         reply = invoke(source, dict(action="run", **data), config["timeout"], config, task.parents[1])
+        if reply.pop("reasoning", None) != config.get("reasoning"):
+            raise ValueError("Не подтверждён режим рассуждений.")
         result, usage = output(reply, number)
         row.update(status="completed", result=result, usage=usage)
     except (OSError, ValueError) as error:

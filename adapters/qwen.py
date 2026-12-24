@@ -2,7 +2,7 @@
 
 from _api import chat_answer, chat_request, serve
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 def endpoint(region, model):
@@ -13,9 +13,9 @@ def endpoint(region, model):
 
 def build(request, key):
     body = chat_request(request)
-    body["enable_thinking"] = False
+    body["enable_thinking"] = request.get("reasoning") == "on"
     return {"Authorization": "Bearer " + key}, body
 
 
 if __name__ == "__main__":
-    serve("qwen", VERSION, endpoint, build, chat_answer)
+    serve("qwen", VERSION, endpoint, build, chat_answer, ('on', 'off'))

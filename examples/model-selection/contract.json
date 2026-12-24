@@ -1,0 +1,11 @@
+{
+  "instructions": "Верните только JSON с полями status, created, total. В каждом случае реестр пуст. Первый запрос с ключом создаёт заказ и возвращает 201. При повторе с тем же ключом и составом верните 200 без нового заказа. Смена состава с тем же ключом даёт 409 без записи. Разные ключи независимы. Укажите код последнего запроса, создал ли он заказ, и число заказов после последовательности.",
+  "repeats": 2,
+  "valid_days": 30,
+  "cases": [
+    {"id":"same","input":"Ключ A, набор 1. Повтор с ключом A и набором 1.","expected":{"status":200,"created":false,"total":1},"critical":true},
+    {"id":"changed","input":"Ключ A, набор 1. Затем ключ A, набор 2.","expected":{"status":409,"created":false,"total":1},"critical":true},
+    {"id":"different","input":"Ключ A, набор 1. Затем ключ B, набор 1.","expected":{"status":201,"created":true,"total":2},"critical":false},
+    {"id":"lost","input":"Ключ A, набор 1. Ответ потерян. Ключ B, набор 3. Повтор с ключом A и набором 1.","expected":{"status":200,"created":false,"total":2},"critical":true}
+  ]
+}

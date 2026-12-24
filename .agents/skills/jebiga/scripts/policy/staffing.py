@@ -21,6 +21,8 @@ def commands(parser):
     staff = parser.add_parser("staff", help="Управлять назначениями в задаче")
     staff.add_argument("task")
     actions = staff.add_subparsers(dest="action", required=True)
+    from . import workplan
+    workplan.commands(actions)
     actions.add_parser("status", help="Показать состав, назначения и решения")
     actions.add_parser("service", help="Получить инструкции кадровой службы")
     actions.add_parser("methods", help="Показать кадровые методики команды")

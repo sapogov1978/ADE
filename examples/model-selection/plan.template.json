@@ -1,0 +1,28 @@
+{
+  "goal": "При повторной отправке заказа покупатель получает результат без дубликата заказа.",
+  "currency": null,
+  "ceiling": null,
+  "priority": "quality",
+  "jobs": {
+    "PREPARE": {
+      "after": [],
+      "acceptance": "Контракт определяет код ответа и изменение реестра при потере ответа, повторе и смене состава заказа.",
+      "calls": 1,
+      "min_score": 100,
+      "risk": "critical",
+      "min_models": 2,
+      "min_providers": 2,
+      "distinct_provider": true
+    },
+    "VERIFY": {
+      "after": [],
+      "acceptance": "Проверяющий воспроизвёл переходы отдельно и указал каждое расхождение с контрактом.",
+      "calls": 1,
+      "min_score": 100,
+      "risk": "critical",
+      "min_models": 2,
+      "min_providers": 2,
+      "distinct_provider": true
+    }
+  }
+}

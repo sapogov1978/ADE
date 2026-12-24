@@ -2,7 +2,7 @@
 
 from _api import chat_answer, chat_request, serve
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 def endpoint(region, model):
@@ -10,8 +10,14 @@ def endpoint(region, model):
 
 
 def build(request, key):
-    return {"Authorization": "Bearer " + key}, chat_request(request)
+    body = chat_request(request)
+    mode = request.get("reasoning")
+    if mode:
+        body["thinking"] = {"type": "disabled" if mode == "off" else "enabled"}
+        if mode != "off":
+            body["reasoning_effort"] = mode
+    return {"Authorization": "Bearer " + key}, body
 
 
 if __name__ == "__main__":
-    serve("deepseek", VERSION, endpoint, build, chat_answer)
+    serve("deepseek", VERSION, endpoint, build, chat_answer, ('off', 'low', 'high', 'max'))

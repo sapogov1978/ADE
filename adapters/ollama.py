@@ -5,7 +5,7 @@ import json
 import sys
 
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 PORT = 11434
 
 
@@ -24,6 +24,10 @@ def api(path, data=None):
 
 def handle(request):
     model = request["model"]
+    mode = request.get("reasoning")
+    if mode is not None and mode not in ('on', 'off', 'low', 'medium', 'high'):
+        raise ValueError("Режим рассуждений недоступен")
+    extra = {"reasoning": mode} if mode else {}
     if request["action"] == "describe":
         entry = next((item for item in api("tags")["models"] if item["name"] == model), None)
         if not entry or "cloud" in model.lower() or entry.get("remote_model") or entry.get("remote_host"):
@@ -33,8 +37,9 @@ def handle(request):
             return dict(api=1, model=model, available=False)
         engine = api("version")["version"] + "/" + entry["digest"]
         return dict(api=1, adapter="ollama", version=VERSION, model=model, engine=engine,
-                    available=True, delivery="local", tools=[])
-    result = api("chat", dict(model=model, stream=False, messages=[
+                    available=True, **extra, delivery="local", tools=[])
+    options = {"think": {"on": True, "off": False}.get(mode, mode)} if mode else {}
+    result = api("chat", dict(model=model, stream=False, **options, messages=[
         dict(role="system", content=request["instructions"]),
         dict(role="user", content=request["context"])]))
     if (result.get("done") is not True or result.get("model") != model
@@ -42,7 +47,7 @@ def handle(request):
         raise ValueError("Неполный ответ или другая модель")
     usage = {out: result[key] for key, out in (("prompt_eval_count", "input_tokens"),
              ("eval_count", "output_tokens")) if key in result}
-    return dict(api=1, model=model, id=request["id"], result=result["message"]["content"], usage=usage)
+    return dict(api=1, model=model, id=request["id"], result=result["message"]["content"], usage=usage, **extra)
 
 
 if __name__ == "__main__":

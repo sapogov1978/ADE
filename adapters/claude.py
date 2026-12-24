@@ -2,7 +2,7 @@
 
 from _api import counts, serve
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 def endpoint(region, model):
@@ -11,8 +11,11 @@ def endpoint(region, model):
 
 def build(request, key):
     headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
-    return headers, dict(model=request["model"], max_tokens=4096, system=request["instructions"],
-                         messages=[dict(role="user", content=request["context"])])
+    body = dict(model=request["model"], max_tokens=4096, system=request["instructions"],
+                messages=[dict(role="user", content=request["context"])])
+    if "reasoning" in request:
+        body["output_config"] = {"effort": request["reasoning"]}
+    return headers, body
 
 
 def parse(data):
@@ -20,8 +23,9 @@ def parse(data):
         raise ValueError
     parts = [part["text"] for part in data["content"] if part["type"] == "text"]
     return data["model"], "\n".join(parts), counts(data.get("usage", {}),
-        input_tokens="input_tokens", output_tokens="output_tokens")
+        input_tokens="input_tokens", output_tokens="output_tokens",
+        cache_read_input_tokens="cache_read_input_tokens", cache_write_input_tokens="cache_creation_input_tokens")
 
 
 if __name__ == "__main__":
-    serve("claude", VERSION, endpoint, build, parse)
+    serve("claude", VERSION, endpoint, build, parse, ('low', 'medium', 'high', 'xhigh', 'max'))

@@ -110,7 +110,7 @@ class Project:
         subprocess.run([sys.executable, ROOT / "install.py", "--core", "--no-chat", self.path],
                        capture_output=True, check=True)
         for role in ROLES:
-            source, = (ROOT / "roles").glob("*/" + role + ".toml")
+            source = DOC / "roles" / (role + ".toml")
             shutil.copyfile(source, self.db / "extensions" / (role + ".agent"))
         self.run("language", "ru")
         self.scope = Path(self.run("new", "--no-team").splitlines()[0]).parent.name
