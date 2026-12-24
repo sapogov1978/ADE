@@ -1,0 +1,65 @@
+name = "statistical_integrity"
+title = "Проверка статистических сравнений"
+version = "2.0.0"
+domain = "facts"
+family = "research"
+source = "https://osr.statisticsauthority.gov.uk/wp-content/uploads/sites/3/2021/04/Misleadingness-Paper-2.pdf"
+checked = "2026-12-24"
+when = ["metric_comparison"]
+exclude = ["no_definition"]
+steps = "Повторите расчёт на сопоставимых группах и проверьте чувствительность к выбору периода."
+output = "Проверенный показатель с интервалом применимости"
+revisit = "Покажите абсолютные значения и доступный диапазон. Запросите недостающую базу."
+trial = "Пересчитайте доли для двух филиалов и вместе. Проверьте изменение состава выборки."
+
+[required]
+fact_checking = 2
+apply_statistical_integrity = 2
+
+[practice]
+skill = "apply_statistical_integrity"
+principle = "Повторите расчёт на сопоставимых группах и проверьте чувствительность к выбору периода."
+terms = "Знаменатель задаёт базу сравнения. Доля и изменение доли имеют разные единицы."
+inputs = "Числитель, знаменатель, период, выборка, правила пропуска и исходный график."
+limits = "Без базы сравнения нельзя переносить динамику выборки на всю совокупность."
+fallback = "Покажите абсолютные значения и доступный диапазон. Запросите недостающую базу."
+technique = "Восстановите числитель и знаменатель. Повторите расчёт до округления. Передайте его на независимый пересчёт. Пересчитайте показатель по подгруппам и соседним периодам. Сравните веса и пропуски."
+example = "Доля возвратов выросла с 2 % до 3 %. Изменение составляет один процентный пункт."
+counterexample = "Сравнили целый год с неполным кварталом без пояснения."
+pass = "Итог взвешен по размеру групп. Проверены оси и соседний период."
+
+[[practice.steps]]
+id = "define"
+action = "Уточните единицу наблюдения, размер каждой группы, период и исключения."
+output = "Определение показателя"
+check = "Кого исключили из знаменателя?"
+
+[[practice.steps]]
+id = "compute"
+action = "Восстановите числитель и знаменатель. Повторите расчёт до округления. Передайте его на независимый пересчёт."
+output = "Формула и единицы"
+check = "Различили ли доли, проценты и процентные пункты?"
+
+[[practice.steps]]
+id = "sensitivity"
+action = "Пересчитайте показатель по подгруппам и соседним периодам. Сравните веса и пропуски."
+output = "Альтернативные сравнения"
+check = "Сохранится ли направление изменения при прежних весах?"
+
+[[practice.steps]]
+id = "display"
+action = "Сверьте оси, подписи и масштаб с таблицей. Укажите ограничения переноса на другую совокупность."
+output = "График с пояснением"
+check = "Сохраняется ли впечатление при полной шкале?"
+
+[[practice.references]]
+url = "https://osr.statisticsauthority.gov.uk/guidance/addressing-misuse-and-misinterpretation-of-official-statistics-action-guidance/"
+focus = "OSR. Как проверить и исправить ошибочную интерпретацию"
+
+[[practice.references]]
+url = "https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-14"
+focus = "GRADE. Косвенные данные, неточность и риск смещения"
+
+[[practice.references]]
+url = "https://www.gov.uk/government/publications/the-magenta-book/magenta-book-annex-a-analytical-methods-for-use-within-an-evaluation-html"
+focus = "Magenta Book, приложение A. Альтернативные объяснения и сравнение сценариев"

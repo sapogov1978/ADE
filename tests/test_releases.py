@@ -11,6 +11,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+import fact_fixture
 from management_fixture import method_report, reviewed
 from zipfile import ZipFile
 
@@ -36,13 +37,13 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.18.0", "--components", "0.13.0",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.19.0", "--components", "0.14.0",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.20.0.zip"
-        with ZipFile(self.out / "jebiga-components-0.13.0.zip") as pack:
+        self.module = self.out / "jebiga-management-0.21.0.zip"
+        with ZipFile(self.out / "jebiga-components-0.14.0.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
-        self.package = self.out / "jebiga-roles-0.18.0.json"
+        self.package = self.out / "jebiga-roles-0.19.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None, settings=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), JEBIGA_HOME=str(self.home / "absent"))
@@ -672,14 +673,7 @@ print(json.dumps(reply))
                       search="Проверены сотрудники и каталог", reason="Нет действующего наблюдателя")
         self.record_interview(changes=[choice])
         evidence = self.first / "evidence/plan.md"
-        evidence.parent.mkdir()
-        evidence.write_text("Вход B предназначен для групп.")
-        sources = [dict(title="План выставки", link="evidence/plan.md", locator="Вход B",
-                        checked="2025-01-02", evidence="У групп свой вход"),
-                   dict(title="Журнал входа", link="https://example.org/records", locator="Таблица 1",
-                        checked="2025-01-02", evidence="В журнале нет групп")]
-        expert = dict(op="expert", id="D", revision=1, sources=sources, verdict="confirmed",
-                      effect="Проверить оба входа", finding="Есть отдельный вход для групп")
+        expert = dict(op="expert", id="D", revision=1, fact_ref="JEBIGA-001:fact.entry@3")
         clear = dict(expert, no_gaps="Оба входа учтены")
         self.record_interview(changes=[clear], fail=True)
         self.propose("recruitment", "jebiga_qa", "--employee", "observer")
@@ -705,17 +699,23 @@ print(json.dumps(reply))
         checks = self.first / "team/methods/qualification/competencies.toml"
         catalog.write_text((folder / "competencies.toml").read_text() + "\n" + checks.read_text())
         work.write_text(work.read_text().replace("[required]", "[required]\nfact_checking = 2\napply_example_mapping = 3"))
-        self.run_cli(*q, "define", work, "--catalog", catalog, "--method", "example_mapping")
+        self.run_cli(*q, "define", work, "--catalog", catalog, "--method", "example_mapping", "--method", "counterevidence")
         self.run_cli(*q, "candidate", "CHECK_FACTS", "observer", "--basis", "Сверить источники")
         self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Нет испытания", fail=True)
         self.issue("CHECK_FACTS", "observer", "Новая проверка источников и критериев")
         for skill, level in (("fact_checking", "2"), ("group_activity_design", "2"), ("observation_planning", "2"),
-                             ("apply_example_mapping", "3")):
+                             ("apply_example_mapping", "3"), ("apply_counterevidence", "2")):
             self.run_cli(*q, "record", "CHECK_FACTS", "observer", skill, level, "pass",
                          "--observed", "Выявил расхождения", "--reviewer", "jebiga_staffing", "--proof", "trial.md")
         self.run_cli(*q, "admit", "CHECK_FACTS", "observer", "--reason", "Проверены источники")
         expert.update(revision=2)
         clear.update(revision=2)
+        fact_fixture.admit(self, decision, review=True, request=2)
+        fact_fixture.fact(self, "open", fact_fixture.claim(decision), 0)
+        submitted = fact_fixture.fact(self, "submit", fact_fixture.finding(self), 1)
+        self.record_interview(changes=[dict(clear, fact_ref=submitted["ref"])], fail=True)
+        reviewed_entry = fact_fixture.fact(self, "review", fact_fixture.review(submitted), 2)
+        self.assertEqual(reviewed_entry["ref"], expert["fact_ref"])
         for invalid in (dict(choice, agent="other"), dict(choice, skill="exhibition_layout")):
             self.record_interview(changes=[invalid, clear], fail=True)
         for invalid in (dict(clear, revision=1), expert, dict(expert, questions=["missing"]),
@@ -724,7 +724,7 @@ print(json.dumps(reply))
         followup = dict(goal, id="Q2", depends=["Q"], areas=["groups"], question="Учитываем вход групп?")
         state = self.record_interview(changes=[
             dict(op="area", name="groups", description="Групповой вход"), followup,
-            dict(expert, verdict="refuted", questions=["Q2"], followup="Q2")])
+            dict(expert, questions=["Q2"], followup="Q2")])
         self.assertEqual(state["domains"]["D"]["report"]["agent"], "observer")
         self.assertEqual(state["blockers"], ["Q2"])
         self.assertFalse(state["ready_for_draft"])
@@ -737,7 +737,7 @@ print(json.dumps(reply))
             checked="Обнаружен второй вход", neutral=True, plain=True, alternatives=[
                 dict(answer="Да", effect="Учесть оба входа"), dict(answer="Нет", effect="Оставить основной вход")]))
         self.record_interview(changes=[ask], fail=True)
-        self.admit_analyst(request="2", method="example_mapping")
+        self.admit_analyst(request="3", method="example_mapping")
         self.record_interview(changes=[ask])
         self.record_interview(changes=[reply, dict(op="wrap", id="W2")])
         state = self.record_interview(changes=[dict(op="answer", id="W2", source="customer", answer="Нет", more=False)])
@@ -771,7 +771,8 @@ print(json.dumps(reply))
         self.record_interview(draft=doc)
         text = (self.first / "problem-v1.md").read_text()
         for expected in ("Опровергнуто", "Включить группы", "Проверить оба входа", "evidence/plan.md",
-                         "https://example.org/records", "Таблица 1", "2025-01-02", "fact_checking.md"):
+                         "https://records.example.edu/visits", "Таблица 1", "2025-01-02", "fact_checking.md",
+                         "counterevidence.methodology", "Обозначение входа не доказывает проход.", "2099-01-01"):
             self.assertIn(expected, text)
         self.record_interview(approval="Согласовано", draft_version=1)
         self.assertEqual(self.run_cli(script, "handoff"), text)
@@ -783,6 +784,9 @@ print(json.dumps(reply))
         self.run_cli(script, "handoff", fail=True)
         self.run_cli(*q, "define", folder / "exhibition.toml", "--catalog", folder / "competencies.toml", fail=True)
         evidence.write_text("Вход B предназначен для групп.")
+        self.assertEqual(self.run_cli(script, "handoff"), text)
+        fact_fixture.fact(self, "open", fact_fixture.claim(decision), 3)
+        self.run_cli(script, "handoff", fail=True)
         state = self.record_interview(changes=[gap, choice])
         self.assertNotEqual(state["domains"]["D"]["decision"], decision)
         self.record_interview(changes=[clear], fail=True)

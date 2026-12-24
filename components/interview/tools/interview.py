@@ -261,7 +261,12 @@ def assess_domain(graph, key, change, task):
         return
     if domain["status"] not in ("checking", "research"):
         raise ValueError("Сначала запросите подбор у кадровой службы.")
-    report = fact_checks.evidence(change, task)
+    ref = required(change, "fact_ref")
+    if not re.fullmatch(r"JEBIGA-[0-9]{3,}:fact\.[A-Za-z0-9][A-Za-z0-9_.-]*@[1-9][0-9]*", ref):
+        raise ValueError("Укажите точную ссылку fact_ref на заключение.")
+    grant = expert_admission(task, domain, change.get("revision"))
+    record = json.loads(project_command(task, "fact", "get", ref.split(":fact.")[1].split("@")[0]))
+    report = fact_checks.evidence(change, task, domain, grant, record)
     questions = strings(change, "questions")
     if questions and "no_gaps" in change:
         raise ValueError("Укажите новые вопросы или обоснуйте отсутствие пробелов.")
@@ -283,7 +288,6 @@ def assess_domain(graph, key, change, task):
                         if r["decision"] == domain["decision"] and "followup" in r)
         for parent in domain["depends"]:
             invalidate(graph, parent, preserve=preserve)
-    grant = expert_admission(task, domain, change.get("revision"))
     entries = graph.setdefault("research", [])
     report.update(grant, entry=len(entries) + 1, domain=key, decision=domain["decision"],
                   topic=domain["topic"], statement=domain["statement"], depends=domain["depends"])
@@ -559,6 +563,12 @@ def review_status(graph, rules, current_method, task):
     if not current_method:
         status.update(ready_for_draft=False, method_changed=True)
     changed = fact_checks.changed_files(graph, task)
+    if task is not None:
+        try:
+            if refs := fact_checks.references(graph):
+                project_command(task, "memory", "check", *refs)
+        except ValueError as error:
+            status.update(ready_for_draft=False, invalid_facts=str(error))
     if changed:
         status.update(ready_for_draft=False, sources_changed=changed)
     draft = graph.get("draft")
@@ -653,7 +663,10 @@ def run(db, batch=None, history=False, *, localized=False, task=None):
             # Согласие и его отзыв должны быть видны модулю управления одновременно с редакцией графа.
             db.execute("CREATE TABLE IF NOT EXISTS handoff_files (path TEXT PRIMARY KEY, sha256 TEXT NOT NULL)")
             db.execute("DELETE FROM handoff_files")
+            db.execute("CREATE TABLE IF NOT EXISTS handoff_refs (ref TEXT PRIMARY KEY)")
+            db.execute("DELETE FROM handoff_refs")
             if "approval" in batch:
+                db.executemany("INSERT INTO handoff_refs VALUES (?)", [(r,) for r in set(fact_checks.references(graph))])
                 draft = graph["draft"]
                 files.update(fact_checks.attachments(graph))
                 for report in draft.get("reports", {}).values():

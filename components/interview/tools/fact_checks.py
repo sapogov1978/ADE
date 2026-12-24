@@ -69,28 +69,59 @@ def source(item, task):
     return data
 
 
-def evidence(change, task):
-    verdict = field(change, "verdict")
-    if verdict not in ("confirmed", "refuted", "conflict", "inconclusive"):
-        raise ValueError("Проверьте результат исследования в verdict.")
-    sources = change.get("sources")
-    if not isinstance(sources, list) or not sources:
-        raise ValueError("Приложите проверенные источники к заключению.")
-    return dict(verdict=verdict, finding=field(change, "finding"), effect=field(change, "effect"),
-                sources=[source(s, task) for s in sources])
+def evidence(change, task, domain, grant, record):
+    """Содержание заключения берём только из реестра. Интервью добавляет вопросы."""
+    if change.keys() - {"op", "id", "revision", "fact_ref", "questions", "followup", "no_gaps"}:
+        raise ValueError("Вместо текста и решения исполнителя укажите fact_ref из реестра.")
+    claim = record["claim"]
+    actor = record.get("author", {})
+    if (record["ref"] != change["fact_ref"] or claim["decision"] != domain["decision"]
+            or claim["statement"] != domain["statement"] or actor.get("work") != "CHECK_FACTS"
+            or actor.get("agent") != grant["agent"] or actor.get("grant") != grant["admission"]):
+        raise ValueError("Заключение относится к другому утверждению или допуску.")
+    report = record["report"]
+    verdict = report["verdict"]
+    if verdict in ("confirmed", "refuted"):
+        if not record["current"] or record["status"] != "resolved":
+            raise ValueError("Заключение требует проверки или утратило силу.")
+    elif verdict not in ("conflict", "inconclusive") or record["status"] != verdict:
+        raise ValueError("Проверьте статус исследования.")
+    sources = []
+    for src in report["sources"]:
+        item = source(dict(src, evidence=src["quote"]), task)
+        if task is not None and local_digest(task, src["snapshot"]) != src["sha256"]:
+            raise ValueError("Изменилась копия источника.")
+        item.update(snapshot=src["snapshot"], sha256=src["sha256"], reason=src["reason"],
+                    valid_until=src["valid_until"])
+        sources.append(item)
+    return dict(verdict=verdict, finding=report["finding"], effect=report["effect"], sources=sources,
+                fact_ref=record["ref"], confidence=report["confidence"], grounds=report["grounds"],
+                limits=report["limits"], method=claim["method"], scope=claim["scope"])
+
+
+def active(graph):
+    for report in graph.get("research", []):
+        if "entry" not in report or graph["domains"][report["domain"]].get("report", {}).get("entry") == report["entry"]:
+            yield report
+
+
+def references(graph):
+    return [field(r, "fact_ref") for r in active(graph) if r["verdict"] in ("confirmed", "refuted")]
 
 
 def attachments(graph):
     result = {}
-    for report in graph.get("research", []):
+    for report in active(graph):
         for s in report["sources"]:
-            if "sha256" in s and result.setdefault(s["link"], s["sha256"]) != s["sha256"]:
+            if "sha256" in s and result.setdefault(s.get("snapshot", s["link"]), s["sha256"]) != s["sha256"]:
                 raise ValueError("Для другой редакции источника используйте новое имя файла.")
     return result
 
 
 def changed_files(graph, task):
     changed = []
+    if task is None:
+        return changed
     for link, digest in attachments(graph).items():
         try:
             if local_digest(task, link) == digest:
@@ -102,9 +133,11 @@ def changed_files(graph, task):
 
 
 LABELS = dict(heading="Основания решений", intent="Решение заказчика", assumption="Предположение",
+              confidence="Уверенность", limits="Ограничения", scope="Область проверки",
+              very_low="очень низкая", low="низкая", medium="средняя", high="высокая", very_high="очень высокая",
               confirmed="Подтверждено", refuted="Опровергнуто", conflict="Обнаружено противоречие",
               inconclusive="Данных недостаточно", effect="Влияние на решение", reply="После уточнения",
-              methods="Методики", checked="Проверено", previous="Предыдущая проверка")
+              methods="Методики", checked="Проверено", until="Перепроверить после", previous="Предыдущая проверка")
 
 
 def plain(text):
@@ -150,11 +183,19 @@ def render(graph, draft, localized):
         lines.append(f'### {heading} · {plain(report["topic"])}')
         lines.append(plain(report["statement"]))
         lines.append(plain(report["finding"]))
+        if "fact_ref" in report:
+            lines.append(f'{label("scope")} — {plain(report["scope"])}. '
+                         f'[{plain(report["method"])}](team/methods/facts/{report["method"]}.methodology)')
+            lines.append(f'{label("confidence")} — {label(report["confidence"])}. {plain(report["grounds"])}')
+            lines.append(f'{label("limits")} — {plain(report["limits"])}')
         citations = []
         for source in report["sources"]:
             version = " · " + plain(source["version"]) if "version" in source else ""
+            note = ""
+            if "reason" in source:
+                note = f' {plain(source["reason"])} {label("until")} {source["valid_until"]}.'
             citations.append(f'- {citation(source)} · {plain(source["locator"])}'
-                             f'{version} · {label("checked")} {source["checked"]} — {plain(source["evidence"])}')
+                             f'{version} · {label("checked")} {source["checked"]} — «{plain(source["evidence"])}».{note}')
         lines.append("\n".join(citations))
         lines.append(f'**{label("effect")}** — {plain(report["effect"])}')
         if report.get("resolution"):

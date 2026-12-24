@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import sqlite3
 import sys
@@ -17,8 +18,7 @@ def source(**fields):
 
 
 def report(verdict, **fields):
-    return dict(op="expert", id="D1", verdict=verdict, revision=1, sources=[source()],
-                finding="Есть отдельная очередь.", effect="Нужно сравнить две очереди.", **fields)
+    return dict(op="expert", id="D1", revision=1, fact_ref=f"JEBIGA-001:fact.{verdict}@1", **fields)
 
 
 class TestFactChecks(unittest.TestCase):
@@ -30,7 +30,25 @@ class TestFactChecks(unittest.TestCase):
             role="jebiga_business_analyst", agent="ann", revision=1, admission=11))
         self.addCleanup(grant.stop)
         grant.start()
+        lookup = patch.object(interview, "project_command", side_effect=self.lookup)
+        lookup.start()
+        self.addCleanup(lookup.stop)
         self.record(question("Q", areas=list(self.state["missing"])), answer("Q", "Очередь одна"))
+
+    def lookup(self, task, action, op, verdict):
+        self.assertEqual((action, op), ("fact", "get"))
+        confirmed = verdict == "confirmed"
+        resolved = verdict in ("confirmed", "refuted")
+        src = source(evidence="Все посетители ждут в общей очереди.") if confirmed else source()
+        return json.dumps(dict(ref=report(verdict)["fact_ref"], current=resolved,
+                               status="resolved" if resolved else verdict,
+                               author=dict(work="CHECK_FACTS", agent="ann", grant=11),
+                               claim=dict(statement="Очередь одна", decision="D1.1", method="counterevidence", scope="Утро"),
+                               report=dict(verdict=verdict, confidence="high", grounds="Журнал", limits="Одна смена",
+                                           finding="Очередь одна." if confirmed else "Есть отдельная очередь.",
+                                           effect="Можно измерять время для одной очереди." if confirmed else "Сравнить очереди.",
+                                           sources=[dict(src, quote=src["evidence"], snapshot="evidence/report.md",
+                                                         sha256="abc", reason="Наблюдение", valid_until="2099-12-31")])))
 
     def record(self, *changes, **data):
         if changes:
@@ -69,9 +87,10 @@ class TestFactChecks(unittest.TestCase):
 
     def test_confirmation_needs_evidence_and_explanation(self):
         self.check()
-        finding = dict(report("confirmed"), finding="Очередь одна.",
-                       sources=[source(evidence="Все посетители ждут в общей очереди.")],
-                       effect="Можно измерять время для одной очереди.")
+        finding = report("confirmed")
+        with self.assertRaisesRegex(ValueError, "fact_ref"):
+            self.record(dict(finding, finding="Очередь одна.", verdict="confirmed", no_gaps="Проверено",
+                             sources=[source(link="https://archive.invalid/report", evidence="Работают две очереди.")]))
         with self.assertRaisesRegex(ValueError, "no_gaps"):
             self.record(finding)
         self.record(dict(finding, no_gaps="Учтены все посетители за период наблюдения."))
@@ -88,7 +107,7 @@ class TestFactChecks(unittest.TestCase):
                      source(link="../other"), source(checked="9999-12-31"), source(checked="вчера"),
                      source(locator=" "), source(evidence=""), source(link="https://")):
             with self.subTest(item=item), self.assertRaises(ValueError):
-                self.record(dict(report("confirmed", no_gaps="Проверено"), sources=[item]))
+                fact_checks.source(item, None)
         self.assertNotIn("research", interview.run(self.db))
         with self.assertRaises(ValueError):
             self.record(report("refuted"))

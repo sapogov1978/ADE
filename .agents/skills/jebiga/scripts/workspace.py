@@ -8,12 +8,15 @@ import json
 import re
 import sqlite3
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 from teams import checked
 
 
 COMMANDS = {"memory", "graph", "message"}
+# Модуль регистрирует пространство имён и проверку действительности записи.
+GUARDS = {}
 ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}")
 SCHEMA = """
 CREATE TABLE entries(
@@ -122,12 +125,30 @@ def entry(row):
 
 
 def latest(db, scope):
-    # Читаем только метаданные. Тексты отдельных версий доступны через memory.
-    query = """SELECT scope, name, version, kind, dependencies FROM entries
+    # Только модуль, который ведёт запись, читает её содержимое при проверке.
+    query = """SELECT scope, name, version, kind, dependencies,
+                      CASE WHEN kind GLOB 'managed.*' THEN body END AS managed_body FROM entries
                JOIN (SELECT scope, name, MAX(version) AS version FROM entries
                      WHERE ?='project' OR scope IN ('project',?) GROUP BY scope,name)
                USING(scope,name,version) ORDER BY scope,name"""
-    return {r["scope"] + ":" + r["name"]: entry(r) for r in db.execute(query, (scope, scope))}
+    nodes = {}
+    root = None
+    for row in db.execute(query, (scope, scope)):
+        node = nodes[row["scope"] + ":" + row["name"]] = entry(row)
+        body = node.pop("managed_body")
+        if not node["kind"].startswith("managed."):
+            continue
+        guard = GUARDS.get(node["kind"].removeprefix("managed."))
+        if not guard:
+            node["invalid"] = "Отсутствует модуль проверки записи."
+            continue
+        if root is None:
+            root = Path(db.execute("PRAGMA database_list").fetchone()[2]).parent
+        try:
+            guard(root, node["scope"], body)
+        except (ValueError, OSError) as error:
+            node["invalid"] = str(error)
+    return nodes
 
 
 def analyse(nodes):
@@ -139,6 +160,8 @@ def analyse(nodes):
             node = nodes[key]
             node["stale"] = [dep for dep, version in node["dependencies"].items()
                              if nodes[dep]["version"] != version or nodes[dep]["stale"]]
+            if node.get("invalid"):
+                node["stale"].append(key)
     except CycleError as error:
         raise ValueError("Цикл зависимостей — " + " → ".join(error.args[1])) from error
 
@@ -177,6 +200,8 @@ class Basis:
                 raise StaleBasis("Отсутствует основание " + ref)
             if version != node["version"]:
                 raise StaleBasis(f"Устарело основание {ref}. Текущая версия — {key}@{node['version']}.")
+            if node.get("invalid"):
+                raise StaleBasis(f"Устарело основание {ref}. " + node["invalid"])
             if node["stale"]:
                 raise StaleBasis(f"Устарело основание {ref}. Сверьте зависимости — " + ", ".join(node["stale"]))
 
@@ -186,7 +211,7 @@ def basis(task):
         return Basis(db, task.name)
 
 
-def memory(db, args, body):
+def memory(db, args, body, *, owner=None):
     scope = args.scope
     if args.action == "check":
         Basis(db, scope).check(args.refs)
@@ -216,6 +241,14 @@ def memory(db, args, body):
                 return described(row)
         raise ValueError("Запись или версия отсутствует.")
     head = rows.fetchone()
+    prefix = name.partition(".")[0]
+    if owner is None:
+        if (args.kind.startswith("managed.") or (head and head["kind"].startswith("managed."))
+                or ("." in name and prefix in GUARDS)):
+            raise ValueError("Изменяйте запись через модуль, который её ведёт.")
+    elif (owner not in GUARDS or not name.startswith(owner + ".") or args.kind != "managed." + owner
+          or (head and head["kind"] != args.kind)):
+        raise ValueError("Проверьте владельца записи в памяти.")
     current = head["version"] if head else 0
     if current != args.base:
         raise ValueError(f"Текущая версия {current}. Сверьте изменения до записи через --base.")

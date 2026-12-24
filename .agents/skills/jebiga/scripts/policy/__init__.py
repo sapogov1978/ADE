@@ -11,7 +11,7 @@ import teams
 from teams import field, ROLE
 from . import audit, budget, compose, employees, governance, plan, practice, qualification, staffing, verification
 from .staffing import MODES, PERMISSIONS
-from . import knowledge, editions, selection, effectiveness
+from . import knowledge, editions, selection, effectiveness, facts
 
 
 TEAM_FIELDS = {*governance.FLAGS, "audit", "staffing", "qualification_required", "handoff"}
@@ -22,8 +22,9 @@ API = 1
 
 def connect(core):
     global api
-    if core.version_key(core.CORE_VERSION) < (0, 21, 0):
-        raise ValueError("Для management 0.20.0 установите JEBIGA Core 0.21.0 или новее.")
+    if core.version_key(core.CORE_VERSION) < (0, 22, 0):
+        raise ValueError("Для management 0.21.0 установите JEBIGA Core 0.22.0 или новее.")
+    core.workspace.GUARDS["fact"] = facts.guard
     api = core
 
 
@@ -31,6 +32,7 @@ def commands(parser, brief):
     compose.commands(parser)
     governance.commands(parser)
     practice.commands(parser)
+    facts.commands(parser)
     knowledge.commands(parser)
     plan.commands(parser)
     audit.commands(parser)
@@ -39,7 +41,7 @@ def commands(parser, brief):
     qualification.commands(parser)
     budget.commands(parser)
     brief.add_argument("--work", help="Выдать задание только при действующем допуске")
-    return {"staff", "qualify", "budget", "employee", "audit", "plan", "compose", "manage", "method", "knowledge"}
+    return {"staff", "qualify", "budget", "employee", "audit", "plan", "compose", "manage", "method", "knowledge", "fact"}
 
 
 def run(repo, args):
@@ -101,6 +103,11 @@ def dispatch(repo, args):
     if args.command == "budget":
         return manage_budget(repo, args)
     task, rev = api.open_task(args.task)
+    if args.command == "fact":
+        with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
+            result = facts.run(api, registry(repo, task, rev), teams.snapshot(task), args, require_handoff)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.command == "method":
         with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):
             result = practice.run(registry(repo, task, rev), teams.snapshot(task), args)
@@ -237,6 +244,10 @@ def require_handoff(task, team, work=None):
         with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
             db.execute("PRAGMA trusted_schema = OFF")
             files = db.execute("SELECT path, sha256 FROM handoff_files").fetchall()
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='handoff_refs'").fetchone():
+                refs = [r[0] for r in db.execute("SELECT ref FROM handoff_refs")]
+                if refs:
+                    facts.require_refs(task, refs)
     except sqlite3.Error as exc:
         raise ValueError(error) from exc
     if not files:
@@ -257,6 +268,7 @@ def require_handoff(task, team, work=None):
 
 def before_result(repo, task, rev):
     team = teams.snapshot(task)
+    facts.gate(task)
     handoff = require_handoff(task, team)
     state = registry(repo, task, rev)
     if team and "audit" in team.config:
