@@ -9,6 +9,20 @@ from pathlib import Path
 import project_trial as trial
 
 DOC = trial.DOC
+TITLES = {"gallery": "Выставка", "returns": "Пункт выдачи", "simulator": "Планетарий"}
+
+# Короткие подписи к документам R1–R12. Исходные описания входят в протокол опыта.
+LABELS = {
+    "gallery": ("Билет", "Указатель", "Сценарий тренинга", "Баннер сайта", "Афиша",
+                "Карточка экскурсии", "Лимит регистрации", "Листовка", "Объявление в фойе",
+                "Табличка с названием", "Таблица дежурств", "Анонс в рассылке"),
+    "returns": ("Плакат для покупателя", "Шпаргалка новичка", "Сценарий отказа", "График водителя",
+                "Проверка приёмки", "Наклейка", "Памятка диспетчера", "Список мест", "Сценарий разговора",
+                "Проверка возврата", "Контрольный лист", "План стажировки"),
+    "simulator": ("Заставка", "Афиша", "Тренажёрный пример", "Лист приёмки", "Путеводитель",
+                  "Демо для школы", "Монтажный лист", "Пультовые наклейки", "Карточка озвучки",
+                  "План смены экскурсоводов", "Перевод заставки", "Программа дня"),
+}
 
 
 def changes(links, key):
@@ -171,9 +185,78 @@ def view(data, folder):
         "DATA_HERE", trial.compact(cases).replace("<", "\\u003c"))
 
 
+def demo_table(labels, revisions, a, b):
+    """Объединить материалы, для которых совпадают все четыре решения о выпуске."""
+    expected = set(a["expected"])
+    columns = [expected]
+    for diff in (a["applied"], b["applied"], a["python"]):
+        columns.append((expected - set(diff["missing"])) | set(diff["extra"]))
+    groups = defaultdict(list)
+    tags = set(revisions.values()).union(*columns)
+    for tag in sorted(tags, key=lambda t: tuple(map(int, t[1:].split("@")))):
+        key, version = tag.split("@")
+        name = labels[int(key[1:]) - 1]
+        if len(tags) > len(revisions):
+            name += f" (ред. {version})"
+        groups[tuple(tag in col for col in columns)].append(name)
+    lines = ["| Можно выпускать? | Материалы |", "|---|---|"]
+    for decisions, names in groups.items():
+        if len(set(decisions)) == 1:
+            verdict = "Все — да" if decisions[0] else "Все — нет"
+        else:
+            cells = []
+            for label, allowed in zip(("Эталон", "Codex", "JEBIGA", "Python"), decisions, strict=True):
+                answer = "да" if allowed else "нет"
+                if allowed != decisions[0]:
+                    answer = f"**{answer}**"
+                cells.append(f"{label} — {answer}")
+            verdict = "<br>".join(cells)
+        materials = ", ".join(names).capitalize()
+        lines.append(f"| {verdict} | {materials} |")
+    return "\n".join(lines)
+
+
+def demo(data):
+    """Собрать раскрывающиеся разделы GitHub из тех же результатов, что и в HTML."""
+    cases = json.loads((DOC / "projects.json").read_text(encoding="utf-8"))
+    blocks = [
+        "# Что можно выпускать?",
+        "[Выставка](#выставка) · [Пункт выдачи](#пункт-выдачи) · [Планетарий](#планетарий)",
+        "Раскройте неделю. Вы увидите исходное решение. Затем выберите условие, которое изменилось перед выпуском. "
+        "Изменения не суммируются.",
+        "Например, откройте первую неделю выставки. Выберите «Вход через двор». Посмотрите, что произойдёт с билетом и сценарием тренинга.",
+        "**Codex** показывает ответ до изменения. **JEBIGA** повторно проверяет версии документов в Core. "
+        "**Python** проверяет ответ Codex отдельной программой. После изменения модель не вызывали.",
+        "«Все» означает, что три варианта совпали с эталоном. Жирный шрифт показывает расхождение с эталоном.",
+        "[Итоги и ограничения](README.md) · [Время и токены](results.md) · [Как собрать отчёт в HTML](replay.md)",
+    ]
+    for name, case in cases.items():
+        blocks.extend(["## " + TITLES[name], case["goal"]])
+        conditions, revisions = {}, {}
+        a, b = (data[arm]["projects"][name]["stages"] for arm in ("codex", "jebiga"))
+        for wave, first, second in zip(trial.timeline(case), a, b, strict=True):
+            conditions.update({k.split("@")[0]: v for k, v in wave["условия"].items()})
+            revisions.update({v.split("@")[0]: v for v in wave["новые редакции"] if v.startswith("R")})
+            before = len(first["control"]["expected"])
+            blocks.append(f'<details>\n<summary><strong>{wave["дата"]}</strong> · Можно выпустить {before} из {len(revisions)}</summary>')
+            blocks.append(demo_table(LABELS[name], revisions, first["control"], second["control"]))
+            blocks.append("**Какое условие изменить?**")
+            for key, condition in conditions.items():
+                after = len(first[key]["expected"])
+                impact = f"На пересмотр — **{before - after}**." if before != after else "Список не изменился."
+                blocks.extend([
+                    f"<details>\n<summary>{condition}</summary>",
+                    f"Можно выпустить **{after} из {len(revisions)}**. {impact}",
+                    demo_table(LABELS[name], revisions, first[key], second[key]),
+                    "</details>",
+                ])
+            blocks.append("</details>")
+    return "\n\n".join(blocks)
+
+
 def markdown(data):
     """Показать все проекты в одинаковом порядке. Не округлять отдельные вызовы до суммирования."""
-    titles = {"gallery": "Выставка", "returns": "Пункт выдачи", "simulator": "Планетарий"}
+    titles = TITLES
     names = {"codex": "Codex", "jebiga": "JEBIGA"}
     cases = json.loads((DOC / "projects.json").read_text(encoding="utf-8"))
 
@@ -257,9 +340,13 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--detail", action="store_true")
     mode.add_argument("--markdown", action="store_true")
+    mode.add_argument("--demo", action="store_true", help="Собрать интерактивный отчёт для GitHub")
     mode.add_argument("--html", action="store_true")
     args = parser.parse_args()
     data = report(args.folder)
+    if args.demo:
+        print(demo(data))
+        raise SystemExit
     if args.html:
         print(view(data, args.folder))
         raise SystemExit

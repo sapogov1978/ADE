@@ -68,3 +68,14 @@ class ProjectTrialTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Условия изменились"):
                 trial.session("gallery", case, "codex", folder)
             observer.assert_not_called()
+
+    def test_demo_keeps_the_reference_and_each_verdict_separate(self):
+        truth = {"R1@1", "R2@1"}
+        codex = {"expected": sorted(truth), "applied": score.diff({"R1@1", "R3@1"}, truth),
+                 "python": score.diff({"R1@1"}, truth)}
+        jebiga = {"applied": score.diff(truth, truth)}
+        table = score.demo_table(score.LABELS["gallery"], {f"R{i}": f"R{i}@1" for i in range(1, 4)},
+                                 codex, jebiga)
+        self.assertIn("| Все — да | Билет |", table)
+        self.assertIn("| Эталон — да<br>Codex — **нет**<br>JEBIGA — да<br>Python — **нет** | Указатель |", table)
+        self.assertIn("| Эталон — нет<br>Codex — **да**<br>JEBIGA — нет<br>Python — нет | Сценарий тренинга |", table)
