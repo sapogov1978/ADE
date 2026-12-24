@@ -1,0 +1,58 @@
+name = "internal_mobility"
+title = "Внутренний подбор по доступным компетенциям"
+version = "2.0.0"
+domain = "staffing"
+family = "sourcing"
+source = "https://prod.cipd.org/en/knowledge/factsheets/talent-factsheet/"
+checked = "2026-12-24"
+when = ["profile_ready","roster_checked","internal_pool"]
+exclude = ["profile_outdated","reassignment_forbidden"]
+steps = "Проверьте действующих сотрудников по доказательствам и свободным срокам. Оцените последствия перехода для текущих работ."
+output = "Внутренние кандидаты, цена перехода и незакрытые работы"
+revisit = "Изменились загрузка, сроки или независимость проверки."
+trial = "Найдите двух внутренних кандидатов. Исключите подходящего по навыкам сотрудника, если его переход остановит обязательную проверку."
+
+[required]
+apply_internal_mobility = 2
+
+[practice]
+skill = "apply_internal_mobility"
+terms = "Внутренний резерв включает сотрудников проекта, чьи умения могут подойти для другой работы."
+principle = "Рассматривайте последствия для обеих работ. Свободная роль не означает свободного сотрудника."
+inputs = "Справочник сотрудников, открытые назначения, подтверждения умений и сроки."
+limits = "Не используйте закрытые материалы других задач. Смена работы не переносит допуск."
+fallback = "При нехватке ресурсов верните сравнение обучения, внешнего поиска и пересмотра срока."
+technique = "Составьте список по компетенциям. Проверьте каждого кандидата вместе с работами, которые останутся без исполнителя."
+example = "Проверяющий завершил выставочный каталог и может проверить следующий после нового допуска."
+counterexample = "Единственного проверяющего сделали автором, сохранив за ним независимую проверку."
+pass = "Покажите влияние на прежние работы. Различите наличие умения, доступность и право назначения."
+
+[[practice.steps]]
+id = "pool"
+action = "Сопоставьте требования с реестром проекта. Для каждого совпадения проверьте давность и условия доказательства."
+output = "Список по умениям"
+check = "Что подтверждено на сопоставимой работе?"
+
+[[practice.steps]]
+id = "load"
+action = "Наложите интервалы занятости. Исключите несовместимые назначения и проверьте последствия ухода."
+output = "Риски перехода"
+check = "Кто примет оставшуюся работу?"
+
+[[practice.steps]]
+id = "match"
+action = "Запустите staff match для связанных работ. Сверьте расхождения с графиком до применения предложения."
+output = "Рекомендация и пробелы"
+check = "Какие отдельные решения нужны до перехода?"
+
+[[practice.references]]
+url = "https://www.cipd.org/en/knowledge/factsheets/workforce-planning-factsheet/"
+focus = "CIPD · сопоставление будущей потребности и доступных навыков"
+
+[[practice.references]]
+url = "https://www.opm.gov/policy-data-oversight/human-capital-framework/reference-materials/strategic-alignment/workforceplanning.pdf"
+focus = "OPM · способы закрыть дефицит"
+
+[[practice.references]]
+url = "https://www.apsc.gov.au/sites/default/files/2023-04/APS%20Centre%20of%20Excellence%20-%20Workforce%20Planning%20Guide%20-%20Accessibility.pdf"
+focus = "APSC · спрос, предложение и сценарии нагрузки"

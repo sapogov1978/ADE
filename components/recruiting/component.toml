@@ -10,6 +10,19 @@ methods = [
     "methods/staffing/performance_review.methodology",
     "methods/staffing/learning_transfer.methodology",
     "methods/staffing/succession.methodology",
+    "methods/staffing/skills_first.methodology",
+    "methods/staffing/internal_mobility.methodology",
+    "methods/staffing/temporary_assignment.methodology",
+    "methods/staffing/blind_selection.methodology",
+    "methods/staffing/assessment_center.methodology",
+    "methods/staffing/model_comparison.methodology",
+    "methods/staffing/team_trial.methodology",
+    "methods/staffing/common_dependency.methodology",
+    "methods/staffing/targeted_practice.methodology",
+    "methods/staffing/incident_review.methodology",
+    "methods/staffing/handover_drill.methodology",
+    "methods/staffing/predictive_review.methodology",
+    "methods/staffing/selection_cost.methodology",
 ]
 
 instructions = '''
@@ -28,4 +41,6 @@ instructions = '''
 До допуска передавайте отдельным кандидатам только их контрольные задания. Служба проверяет ответы и регистрирует наблюдения. Ведущий сверяет результаты и оформляет отдельный допуск на каждую работу. Работу можно выдать только через brief --work или run с действующим допуском.
 
 После сдачи результата верните службе протокол приёмки и сведения о доработках. Если качество снизилось, проверьте причины. При обучении проверьте новую задачу и прежние умения. Если критическая работа зависит от одного исполнителя, проверьте возможность замены.
+
+Перед испытанием зафиксируйте выбранные методы, условия и обоснование в плане для staff issue --plan. Укажите сопоставимую группу работ через --cohort. После допуска получите независимый протокол первой приёмки. Запишите его через staff outcome. До следующего подбора проверьте staff effectiveness --project. При расхождении прогноза с результатом проверьте альтернативные причины и передайте методологу новый контрольный случай. Не меняйте методику или допуск по одной доле успеха.
 '''

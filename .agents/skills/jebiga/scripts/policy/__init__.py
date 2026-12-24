@@ -11,7 +11,7 @@ import teams
 from teams import field, ROLE
 from . import audit, budget, compose, employees, governance, plan, practice, qualification, staffing, verification
 from .staffing import MODES, PERMISSIONS
-from . import knowledge, editions, selection
+from . import knowledge, editions, selection, effectiveness
 
 
 TEAM_FIELDS = {*governance.FLAGS, "audit", "staffing", "qualification_required", "handoff"}
@@ -23,7 +23,7 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 21, 0):
-        raise ValueError("Для management 0.18.0 установите JEBIGA Core 0.21.0 или новее.")
+        raise ValueError("Для management 0.19.0 установите JEBIGA Core 0.21.0 или новее.")
     api = core
 
 
@@ -554,8 +554,13 @@ def manage_staff(repo, task, rev, args):
     team = teams.snapshot(task)
     if not team or "staffing" not in team.config:
         raise ValueError("В этой задаче нет кадровой службы.")
-    if args.action in ("issue", "trial", "check", "match", "assess") and args.issuer != team.config["staffing"]["service"]:
+    if (args.action in ("issue", "trial", "check", "match", "assess", "outcome", "effectiveness")
+            and args.issuer != team.config["staffing"]["service"]):
         raise ValueError("Это действие может выполнить только кадровая служба команды.")
+    if args.action == "effectiveness":
+        result = effectiveness.report(api, repo, registry, task, args)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.action in ("methods", "assess"):
         methods = governance.catalog(team.files, domain="staffing")
         if args.action == "methods":
@@ -568,6 +573,8 @@ def manage_staff(repo, task, rev, args):
                 verification.facts(task, data)
                 verification.equations(data)
                 result = governance.assess(methods, data)
+            if args.cohort is not None:
+                effectiveness.feedback(api, repo, registry, task, rev, args, methods, result)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
     if args.action in ("service", "status"):
@@ -591,13 +598,17 @@ def manage_staff(repo, task, rev, args):
             result = selection.match(api, repo, rev, registry(repo, task, rev), team, args)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return
-        if args.action == "issue":
+        if args.action in ("issue", "outcome"):
             require_handoff(task, team, args.work)
             state = registry(repo, task, rev)
             state.select(args.work)
-            issued = state.issue(args.agent, args.case)
+            if args.action == "issue":
+                evaluation = effectiveness.plan(state, team, args)
+                event = state.issue(args.agent, args.case, evaluation=evaluation)
+            else:
+                event = effectiveness.record(state, team, args)
             api.write_atomic(task / "qualifications.json", json.dumps(state.log, ensure_ascii=False, indent=2) + "\n")
-            print(json.dumps(issued, ensure_ascii=False, indent=2))
+            print(json.dumps(event, ensure_ascii=False, indent=2))
             return
         roster = staffing.Roster(task, team)
         directory = employees.Directory(api.STATE)

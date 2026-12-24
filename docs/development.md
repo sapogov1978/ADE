@@ -123,7 +123,7 @@ git config --local user.email "dev@example.org"
 Для подготовки официального выпуска или сборки прежней версии укажите отдельный каталог через `--output`. Например, выполните `python3 tools/build_release.py --core --output ~/JEBIGA-releases`. В этом каталоге сохраняются разные версии. Сборка не публикует файлы на GitHub.
 
 ```sh
-python3 tools/build_release.py --core --module management --roles 0.16.0 --expertise 0.2.0 --components 0.11.0 --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
+python3 tools/build_release.py --core --module management --roles 0.17.0 --expertise 0.2.0 --components 0.12.0 --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
 python3 tools/build_release.py --agent jebiga_project_manager --agent jebiga_business_analyst --agent jebiga_staffing
 ```
 
@@ -139,7 +139,7 @@ PYTHONPATH=.agents/skills/jebiga/scripts python3 -c 'from pathlib import Path; i
 
 После проверки исходных файлов обновите значение `sha256` соответствующей записи. При изменении общего файла проверьте все зависимые адаптеры. Изменение контрольной суммы требует обновления каталога Core. Прежний профиль с другой контрольной суммой не получит ключ. Установите новую версию адаптера и повторите проверку допуска. Для независимого адаптера с собственным способом входа запись в каталоге не требуется.
 
-Архив Core содержит общие механизмы. Модуль управления и каталог компонентов поставляются отдельно. Распакуйте `jebiga-components-0.11.0.zip` в `.jebiga/` проекта. Установите каталог ролей или добавьте отдельные файлы `.agent` в `.jebiga/extensions/`. Используйте один источник для каждой роли. Сборку команды без Git проверяют [тесты](../tests/test_composition.py).
+Архив Core содержит общие механизмы. Модуль управления и каталог компонентов поставляются отдельно. Распакуйте `jebiga-components-0.12.0.zip` в `.jebiga/` проекта. Установите каталог ролей или добавьте отдельные файлы `.agent` в `.jebiga/extensions/`. Используйте один источник для каждой роли. Сборку команды без Git проверяют [тесты](../tests/test_composition.py).
 
 Чтобы добавить специалиста, внесите его TOML в `roles/` и выпустите только каталог. Формат `jebiga-roles/1` содержит версию и полные профили ролей. Установка отклоняет несовместимый формат, повторный выпуск с изменённым содержимым, понижение версии и потерю роли.
 

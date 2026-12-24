@@ -244,7 +244,8 @@ def read_log(task):
         raise ValueError("Проверьте журнал квалификации.")
     for i, row in enumerate(data, 1):
         if (not isinstance(row, dict) or row.get("id") != i or row.get("task") != task.name
-                or row.get("action") not in ("define", "candidate", "issue", "record", "admit", "finish", "audit_decision")
+                or row.get("action") not in ("define", "candidate", "issue", "record", "admit", "finish",
+                                             "audit_decision", "outcome")
                 or not row.get("work") or not row.get("revision")
                 or row.get("digest") != digest({k: v for k, v in row.items() if k != "digest"})):
             raise ValueError(f"Проверьте запись {i} в журнале квалификации.")
@@ -367,7 +368,7 @@ class Registry:
                     candidate=actor["id"], role=actor["role"], role_version=identity["version"],
                     methods=identity["methods"])
 
-    def issue(self, agent, case):
+    def issue(self, agent, case, *, evaluation=None):
         self.trial(agent)
         if not self.service or agent.casefold() == self.service.casefold():
             raise ValueError("Нужна отдельная кадровая служба.")
@@ -376,7 +377,8 @@ class Registry:
         text((self.task / case).read_text(encoding="utf-8"), "case")
         return self.event("issue", self.work, revision=self.rev, issuer=self.service, agent=agent,
                           role=self.candidates[agent]["role"],
-                          case=case, checksum=checksum, binding=self.trial_profile(self.candidates[agent]))
+                          case=case, checksum=checksum, binding=self.trial_profile(self.candidates[agent]),
+                          **({"evaluation": evaluation} if evaluation else {}))
 
     def issued(self, actor):
         row = next((e for e in reversed(self.log) if e["action"] == "issue" and e["work"] == self.work

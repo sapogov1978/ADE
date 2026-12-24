@@ -19,7 +19,7 @@ class PackageTests(unittest.TestCase):
 
     def test_published_guide_and_templates(self):
         self.assertEqual(check_methods.GUIDE.read_text(encoding="utf-8"), check_methods.render(self.library))
-        self.assertGreaterEqual(len(self.library), 37)
+        self.assertGreaterEqual(len(self.library), 50)
         for name, row in self.library.items():
             with self.subTest(method=name):
                 data = row["practice"]

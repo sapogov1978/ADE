@@ -1,0 +1,58 @@
+name = "assessment_center"
+title = "Комплексное испытание кандидатов"
+version = "2.0.0"
+domain = "staffing"
+family = "selection"
+source = "https://www.opm.gov/policy-data-oversight/assessment-and-selection/other-assessment-methods/assessment-centers/"
+checked = "2026-12-24"
+when = ["profile_ready","candidate_available","multiple_behaviours"]
+exclude = ["case_exposed","single_observer"]
+steps = "Проверьте разные умения в нескольких упражнениях. Разделите наблюдения независимых оценщиков."
+output = "Матрица упражнений, наблюдений и критических отказов"
+revisit = "Ключевое умение проверено только в одном контексте или оценки расходятся."
+trial = "Составьте испытание ведущего при дефиците времени, конфликте требований и передаче задачи."
+
+[required]
+apply_assessment_center = 2
+
+[practice]
+skill = "apply_assessment_center"
+terms = "Центр оценки объединяет несколько упражнений и независимых наблюдателей. Единица оценки — действие в определённых условиях."
+principle = "Собирайте несколько наблюдений о критичном умении. Не компенсируйте нарушение запрета сильным результатом в другой области."
+inputs = "Профиль составной работы, разные случаи, единая шкала и раздельные оценщики."
+limits = "Не применяйте при единственном оценщике. Следите за общей стоимостью и утечкой условий."
+fallback = "При недостатке наблюдений назначьте отдельную рабочую пробу для непроверенного умения."
+technique = "Постройте матрицу умений и упражнений. Меняйте контекст и сохраняйте критерии. До обсуждения каждый оценщик фиксирует действия отдельно."
+example = "Руководитель распределяет работы, затем меняет план после потери одного исполнителя."
+counterexample = "Красивое представление результата скрыло выдачу задания без допуска."
+pass = "Различите недостаток наблюдений и провал. Найдите критическое нарушение независимо от общей оценки."
+
+[[practice.steps]]
+id = "matrix"
+action = "Свяжите каждое критичное умение с несколькими упражнениями. Укажите наблюдаемые признаки и условия отказа."
+output = "Матрица покрытия"
+check = "Какое умение останется без второй проверки?"
+
+[[practice.steps]]
+id = "simulate"
+action = "Выдайте равноценные варианты. Соберите независимые записи действий до общего разбора."
+output = "Протокол по каждому упражнению"
+check = "Наблюдатели описали действие или впечатление?"
+
+[[practice.steps]]
+id = "reconcile"
+action = "Сопоставьте оценки по умениям. Для расхождения найдите подтверждение или проведите новую пробу."
+output = "Заключение по отдельным критериям"
+check = "Какой отказ исключает допуск при остальных успехах?"
+
+[[practice.references]]
+url = "https://www.cipd.org/en/knowledge/factsheets/selection-factsheet"
+focus = "CIPD · подбор упражнений и оценщиков"
+
+[[practice.references]]
+url = "https://www.gov.uk/government/publications/exercising-best-practice-guidance/exercising-best-practice-guidance-html"
+focus = "GOV.UK · цели и проверка учебного сценария"
+
+[[practice.references]]
+url = "https://www.opm.gov/policy-data-oversight/assessment-and-selection/assessment-strategy/"
+focus = "OPM · надёжность и применимость оценок"

@@ -1,0 +1,58 @@
+name = "temporary_assignment"
+title = "Временное привлечение специалиста"
+version = "2.0.0"
+domain = "staffing"
+family = "sourcing"
+source = "https://www.apsc.gov.au/sites/default/files/2023-04/APS%20Centre%20of%20Excellence%20-%20Workforce%20Planning%20Guide%20-%20Accessibility.pdf"
+checked = "2026-12-24"
+when = ["profile_ready","roster_checked","temporary_need"]
+exclude = ["profile_outdated","sharing_forbidden"]
+steps = "Сравните временное привлечение с наймом и обучением. Укажите срок, доступ и порядок выхода."
+output = "Предложение ограниченного назначения с планом возврата"
+revisit = "Потребность стала постоянной или перенос результата оказался невозможен."
+trial = "Подготовьте временную замену на период пика. Проверьте сценарий затянувшегося назначения."
+
+[required]
+apply_temporary_assignment = 2
+
+[practice]
+skill = "apply_temporary_assignment"
+terms = "Временное назначение ограничено определённым результатом и сроком. Окончание срока требует проверки передачи."
+principle = "Учитывайте время ввода, проверку и завершение назначения в каждом варианте."
+inputs = "Объём временной потребности, полномочия, срок, допустимый доступ и стоимость вариантов."
+limits = "Не выдавайте доступ автоматически. Не обещайте автоматическое снятие прав в назначенную дату."
+fallback = "Если нельзя передать данные или подтвердить выход, предложите ограничить объём либо подготовить внутреннего сотрудника."
+technique = "Сравните подготовку своего исполнителя, постоянный найм и временную помощь на одном горизонте. Отдельно проверьте второй пик."
+example = "На выпуск каталога нужен второй корректор с доступом только к тексту."
+counterexample = "Временный сотрудник остался единственным владельцем порядка выпуска после окончания задания."
+pass = "Покажите затраты входа и выхода, срок, минимальные права и ответственного за возврат."
+
+[[practice.steps]]
+id = "window"
+action = "Опишите временный результат и условие завершения. Проверьте срок допуска."
+output = "Граница назначения"
+check = "Успеет ли специалист выполнить работу после испытания?"
+
+[[practice.steps]]
+id = "compare"
+action = "Сопоставьте три варианта с учётом передачи, повторного пика и проверки. Передайте расчёты на независимую сверку."
+output = "Сопоставимые варианты"
+check = "Когда временный вариант теряет преимущество?"
+
+[[practice.steps]]
+id = "exit"
+action = "Назначьте получателя материалов. Предусмотрите проверку приёмки и снятия доступа. Сверьте разрешение на изменение состава."
+output = "План передачи и завершения"
+check = "Кто продолжит работу после ухода?"
+
+[[practice.references]]
+url = "https://www.cipd.org/en/knowledge/factsheets/workforce-planning-factsheet/"
+focus = "CIPD · планирование сроков и доступных возможностей"
+
+[[practice.references]]
+url = "https://www2.gov.bc.ca/assets/gov/careers/managers-supervisors/knowledge-transfer/knowledge_transfer_manager_guide.pdf"
+focus = "Британская Колумбия · передача знаний"
+
+[[practice.references]]
+url = "https://www.opm.gov/policy-data-oversight/human-capital-framework/reference-materials/strategic-alignment/workforceplanning.pdf"
+focus = "OPM · выбор мер при дефиците"
