@@ -10,7 +10,7 @@ import tomllib
 
 import runtime
 import workspace
-from teams import NAME, ROLE, checked, relative, strings
+from teams import NAME, ROLE, checked, read_file, relative, strings
 
 
 IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
@@ -52,6 +52,7 @@ def commands(parser):
         if action == "finish":
             from .verification import options
             options(sub)
+            sub.add_argument("--review-of", metavar="ЗАДАНИЕ", help="Закрыть проверку по уже принятому протоколу")
 
 
 def text(value, field, pattern=None):
@@ -92,7 +93,7 @@ def read_definition(path, catalog_path, methods=()):
             raise ValueError("Проверьте условия и основания профиля.")
         bind(profile, methods)
     allowed = {"task", "decision", "result", "role", "required", "preferred", "conditions",
-               "reasons", "access", "independent_of", "runtime", "basis_refs"}
+               "reasons", "access", "independent_of", "runtime", "basis_refs", "review_work"}
     if profile.keys() - allowed:
         raise ValueError("Неизвестные поля профиля — " + ", ".join(sorted(profile.keys() - allowed)))
     text(profile.get("task"), "task", IDENT)
@@ -103,6 +104,9 @@ def read_definition(path, catalog_path, methods=()):
         text(profile["role"], "role", ROLE)
     strings(profile, "access", NAME)
     strings(profile, "independent_of", IDENT)
+    if "review_work" in profile:
+        if text(profile["review_work"], "review_work", IDENT) == profile["task"]:
+            raise ValueError("Для независимой проверки укажите другое задание.")
     if "runtime" in profile:
         rule = profile["runtime"]
         if (not isinstance(rule, dict) or rule.keys() - {"tools", "local_only", "max_trial_ms"}
@@ -485,6 +489,55 @@ class Registry:
             return str(error)
         return None
 
+    def counterparts(self):
+        """Связь действует в обе стороны, в том числе при ручном назначении."""
+        partner = self.req.profile.get("review_work")
+        peers = {key for key, row in self.profiles.items() if row["profile"].get("review_work") == self.work}
+        if partner:
+            peers.add(partner)
+        return peers
+
+    def current_grant(self, work):
+        if work not in self.profiles:
+            return None
+        return next((e for e in reversed(self.log) if e["work"] == work and e["action"] == "admit"
+                     and e["revision"] == self.profiles[work]["revision"]), None)
+
+    def verified_peer(self, finished, peer):
+        grant = self.current_grant(peer)
+        review = finished.get("verification") or {}
+        if (not grant or grant["id"] >= finished["id"] or review.get("reviewer") != grant["agent"]
+                or review.get("decision") != "confirm"):
+            raise ValueError(f"Изменилось основание проверки {peer}. Пересмотрите результат {finished['work']}.")
+        return grant
+
+    def accepted_protocol(self, args, grant):
+        source = args.review_of
+        definition = self.profiles.get(source)
+        if (not definition or definition["profile"].get("review_work") != self.work
+                or self.req.profile.get("review_work") or args.review or args.for_review or args.prepared_by):
+            raise ValueError("Укажите только связанную работу и принятый протокол.")
+        if "basis_refs" in definition["profile"]:
+            workspace.basis(self.task).check(definition["profile"]["basis_refs"])
+        closed = next((e for e in reversed(self.log) if e["work"] == source and e["action"] == "finish"
+                       and e["revision"] == definition["revision"]), None)
+        if not closed or proof(self.task, closed["proof"]) != closed["checksum"]:
+            raise ValueError("Сначала примите действующую редакцию результата " + source)
+        if self.verified_peer(closed, self.work)["digest"] != grant["digest"]:
+            raise ValueError("Изменился допуск проверяющего.")
+        check = closed["verification"]
+        expected = {k: v for k, v in check.items() if k not in ("author_profile", "reviewer_profile")}
+        proof(self.task, args.proof)
+        def unique(items):
+            if len(dict(items)) != len(items):
+                raise ValueError("Повтор поля в протоколе проверки.")
+            return dict(items)
+
+        received = json.loads(read_file(self.task, args.proof), object_pairs_hook=unique)
+        if digest(received) != digest(expected):
+            raise ValueError("Протокол отличается от принятой редакции.")
+        return check, closed["digest"]
+
     def assess(self, actor):
         agent, role = actor["agent"], actor["role"]
         identity = self.identity(role, actor["agent"])
@@ -502,6 +555,13 @@ class Registry:
             gaps["role"] = "нужна роль " + profile["role"]
         if agent.casefold() in {a.casefold() for a in profile.get("independent_of", [])}:
             gaps["independent_of"] = "нужен независимый исполнитель"
+        for peer in sorted(self.counterparts()):
+            if peer not in self.profiles:
+                gaps["review_work"] = "Нет профиля задания проверки " + peer
+                continue
+            grant = self.current_grant(peer)
+            if grant and grant["agent"].casefold() == agent.casefold():
+                gaps["review_work"] = "Назначьте другого сотрудника для " + peer
         missing = set(profile.get("access", [])) - set(actor["access"])
         if missing:
             gaps["access"] = "нет подтверждения доступа — " + ", ".join(sorted(missing))
@@ -582,6 +642,18 @@ class Registry:
                 if self.finished:
                     if proof(self.task, self.finished["proof"]) != self.finished["checksum"]:
                         raise ValueError(f"Изменился результат {name}. Нужна новая версия задания.")
+                    peer = self.req.profile.get("review_work")
+                    if peer:
+                        self.verified_peer(self.finished, peer)
+                    if "review_of" in self.finished:
+                        source = self.finished["review_of"]
+                        previous = self.profiles[source]
+                        if "basis_refs" in previous["profile"]:
+                            workspace.basis(self.task).check(previous["profile"]["basis_refs"])
+                        original = next((r for r in self.log if r["digest"] == self.finished["accepted"]), None)
+                        if (not original or original["revision"] != previous["revision"]
+                                or proof(self.task, original["proof"]) != original["checksum"]):
+                            raise ValueError("Пересмотрите проверку изменённого задания " + source)
                     row.update(status="finished", proof=self.finished["proof"])
                 else:
                     grant = self.authorized()
@@ -616,10 +688,27 @@ class Registry:
             from .verification import document
             grant = self.authorized()
             self.ledger.require_funding(self.task.name, self.work, grant)
-            check = accepted_review or document(self.task.parents[1], self.task, args, grant["agent"], grant["digest"])
+            binding = grant["digest"]
+            peer = self.req.profile.get("review_work")
+            details = {}
+            if peer:
+                reviewer = Registry(self.task, self.identity, self.ledger, self.directory, self.employee_required, self.service)
+                reviewer.select(peer)
+                verifier = reviewer.authorized()
+                reviewer.ledger.require_funding(self.task.name, peer, verifier)
+                binding = digest([binding, verifier["digest"]])
+            if getattr(args, "review_of", None):
+                if accepted_review:
+                    raise ValueError("Для работы по графику используйте принятую проверку этапа.")
+                check, accepted = self.accepted_protocol(args, grant)
+                details.update(review_of=args.review_of, accepted=accepted)
+            else:
+                check = accepted_review or document(self.task.parents[1], self.task, args, grant["agent"], binding)
+            if peer and (not check or check.get("reviewer") != verifier["agent"]):
+                raise ValueError("Нужен протокол сотрудника с допуском к проверке " + peer)
             return self.event("finish", self.work, revision=self.rev, admission=grant["id"],
                               reason=text(args.reason, "reason"), proof=args.proof,
-                              checksum=proof(self.task, args.proof), verification=check)
+                              checksum=proof(self.task, args.proof), verification=check, **details)
         if args.agent not in self.candidates:
             raise ValueError("Укажите кандидата для текущей версии задания.")
         if args.action == "record":

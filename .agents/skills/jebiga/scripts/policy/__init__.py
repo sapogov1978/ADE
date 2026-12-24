@@ -11,7 +11,7 @@ import teams
 from teams import field, ROLE
 from . import audit, budget, compose, employees, governance, plan, practice, qualification, staffing, verification
 from .staffing import MODES, PERMISSIONS
-from . import knowledge, editions
+from . import knowledge, editions, selection
 
 
 TEAM_FIELDS = {*governance.FLAGS, "audit", "staffing", "qualification_required", "handoff"}
@@ -23,7 +23,7 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 21, 0):
-        raise ValueError("Для management 0.15.0 установите JEBIGA Core 0.21.0 или новее.")
+        raise ValueError("Для management 0.16.0 установите JEBIGA Core 0.21.0 или новее.")
     api = core
 
 
@@ -554,7 +554,7 @@ def manage_staff(repo, task, rev, args):
     team = teams.snapshot(task)
     if not team or "staffing" not in team.config:
         raise ValueError("В этой задаче нет кадровой службы.")
-    if args.action in ("issue", "trial", "check") and args.issuer != team.config["staffing"]["service"]:
+    if args.action in ("issue", "trial", "check", "match") and args.issuer != team.config["staffing"]["service"]:
         raise ValueError("Выдавать и проверять контрольные задания может только кадровая служба команды.")
     if args.action in ("service", "status"):
         if args.action == "service":
@@ -566,6 +566,12 @@ def manage_staff(repo, task, rev, args):
     with api.assignment_lock(task):
         if api.check_path(task / "result.md").exists():
             raise ValueError("Задача уже завершена.")
+        if args.action == "match":
+            for work in args.works:
+                require_handoff(task, team, work)
+            result = selection.match(api, repo, rev, registry(repo, task, rev), team, args)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return
         if args.action == "issue":
             require_handoff(task, team, args.work)
             state = registry(repo, task, rev)
