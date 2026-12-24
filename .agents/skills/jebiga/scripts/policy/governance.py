@@ -87,12 +87,16 @@ def method(raw, filename):
             "trial",
             "required",
         ],
-        ["conflicts", "practice"],
+        ["conflicts", "practice", "domain"],
     )
     if teams.field(item, "name", teams.NAME) + ".methodology" != filename:
         raise ValueError("Имя методологии расходится с именем файла.")
     teams.field(item, "version", teams.VERSION)
     teams.field(item, "family", teams.NAME)
+    if item.get("domain", "management") not in ("management", "staffing"):
+        raise ValueError("Проверьте область применения методики.")
+    if item.get("domain") == "staffing" and "practice" not in item:
+        raise ValueError("Для кадровой методики нужна процедура practice.")
     if date.fromisoformat(teams.field(item, "checked")) > date.today():
         raise ValueError("Дата проверки источника в будущем.")
     source = urlsplit(teams.field(item, "source"))
@@ -112,15 +116,24 @@ def method(raw, filename):
     return item
 
 
-def catalog(files):
+def catalog(files, *, domain="management"):
     result = {}
     for path, raw in files.items():
         if path.endswith(".methodology"):
             item = method(raw, Path(path).name)
+            if item.get("domain", "management") != domain:
+                continue
             if item["name"] in result:
                 raise ValueError("Повтор методологии " + item["name"])
             result[item["name"]] = item
     return result
+
+
+def descriptions(methods):
+    return {
+        k: {**practice.summary(item), **{key: item[key] for key in ("family", "when", "exclude")}}
+        for k, item in methods.items()
+    }
 
 
 def assess(methods, tracks, final=False):
@@ -142,7 +155,10 @@ def assess(methods, tracks, final=False):
         options, gaps = {}, {}
         for key, item in methods.items():
             missing = set(item["when"]) - confirmed
-            conflict = set(item["exclude"]) & (facts.keys() - absent)
+            # Для кадровой методики нужно подтверждение отсутствия каждого препятствия.
+            conflict = set(item["exclude"]) - absent
+            if item.get("domain") != "staffing":
+                conflict.intersection_update(facts)
             if not missing and not conflict:
                 options[key] = {k: item[k] for k in ("family", "steps", "output", "revisit", "required")}
             elif set(item["when"]) & facts.keys():
@@ -357,10 +373,7 @@ def run(api, state, team, args, require_handoff):
         current(state.task, team, require_handoff(state.task, team), log, False)
         return preview(row, row["methods"], phase(log))
     if action == "methods":
-        return {
-            k: {**practice.summary(item), **{key: item[key] for key in ("family", "when", "exclude")}}
-            for k, item in methods.items()
-        }
+        return descriptions(methods)
     if action in ("assess", "question", "propose", "improve"):
         data = json.loads(teams.checked(args.file).read_text(encoding="utf-8"))
     if action == "question":

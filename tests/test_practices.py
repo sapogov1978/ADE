@@ -19,7 +19,7 @@ class PackageTests(unittest.TestCase):
 
     def test_published_guide_and_templates(self):
         self.assertEqual(check_methods.GUIDE.read_text(encoding="utf-8"), check_methods.render(self.library))
-        self.assertGreaterEqual(len(self.library), 30)
+        self.assertGreaterEqual(len(self.library), 37)
         for name, row in self.library.items():
             with self.subTest(method=name):
                 data = row["practice"]
@@ -50,6 +50,10 @@ class PackageTests(unittest.TestCase):
 
             with self.subTest(method=name):
                 good = {key: fact("confirmed") for key in row["when"]}
+                if row.get("domain") == "staffing":
+                    good.update({key: fact("absent") for key in row["exclude"]})
+                    for key in row["exclude"]:
+                        self.assertNotIn(name, options({k: v for k, v in good.items() if k != key}))
                 self.assertIn(name, options(good))
                 for key in row["when"]:
                     for state in ["absent", "unknown", "conflict"]:

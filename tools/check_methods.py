@@ -15,14 +15,24 @@ from policy.monitor import watch
 
 GUIDE = ROOT / "docs/method-sources.md"
 CACHE = ROOT / ".jebiga/method-watch"
+SECTIONS = {
+    "management": ("Управление", "management_methods/methods/management", ".methodology"),
+    "interview": ("Интервью", "interview/methods/interview/analysis", ".expertise"),
+    "staffing": ("Кадровая служба", "recruiting/methods/staffing", ".methodology"),
+}
 
 
 def packages():
-    folder = ROOT / "components/management_methods/methods/management"
-    files = {p.name: p.read_text(encoding="utf-8") for p in folder.glob("*.methodology")}
-    files.update({p.name: p.read_text(encoding="utf-8") for p in techniques.ROOT.glob("*.expertise")})
+    files = {}
+    for domain, (_, path, ext) in SECTIONS.items():
+        folder = ROOT / "components" / path
+        for p in folder.glob("*" + ext):
+            raw = p.read_text(encoding="utf-8")
+            if ext == ".methodology" and governance.method(raw, p.name).get("domain", "management") != domain:
+                raise ValueError("Проверьте область применения " + p.name)
+            files[str(p)] = raw
     library = practice.catalog(files)
-    if len(library) != len(governance.catalog(files)) + len(techniques.catalog()):
+    if len(library) != sum(p.endswith(".methodology") for p in files) + len(techniques.catalog()):
         raise ValueError("У каждого метода в поставке должна быть своя процедура.")
     path = ROOT / "components/qualification/methods/qualification/competencies.toml"
     criteria = tomllib.loads(path.read_text(encoding="utf-8"))["competencies"]
@@ -37,18 +47,17 @@ def packages():
 
 def render(library):
     lines = ["# Источники методик JEBIGA", "",
-             "Менеджер и аналитик сами выбирают методику. Здесь можно проверить, на какие материалы опирается команда. В каждом пакете приведены порядок действий, примеры и условия повторной проверки.", "",
+             "Менеджер, аналитик и кадровая служба сами выбирают методики. Здесь можно проверить, на какие материалы опирается команда. В каждом пакете приведены порядок действий, примеры и условия повторной проверки.", "",
              "Процедуры, ограничения и контрольные задания подготовлены для JEBIGA. Часть ссылок ведёт на карточку публикации или описание издателя. Для доступа к полному тексту может потребоваться подписка. Дата в таблице относится к редакции пакета.", "",
              "Если сайт издателя недоступен, найдите нужный вопрос в последнем столбце. Например, для PMBOK Guide там отдельно указаны материалы по седьмому и восьмому изданиям. Монитор проверяет каждый адрес отдельно. Доступность обзора не подтверждает актуальность оригинала.", "",
              "См. [как применять методику](../.agents/skills/jebiga/references/practices.md) и [как проверить изменения источников](development.md#проверка-источников-методик)."]
-    for management, title in ((True, "Управление"), (False, "Интервью")):
+    for domain, (title, folder, ext) in SECTIONS.items():
         lines += ["", "## " + title, "", "| Пакет и дата проверки | Основной источник | Дополнительные материалы и их применение |",
                   "| --- | --- | --- |"]
         for name, row in sorted(library.items()):
-            if ("family" in row) != management:
+            if row.get("domain", "management" if "family" in row else "interview") != domain:
                 continue
-            link = (f"management_methods/methods/management/{name}.methodology" if management
-                    else f"interview/methods/interview/analysis/{name}.expertise")
+            link = f"{folder}/{name}{ext}"
             refs = "<br>".join(f'[{r["focus"]}]({r["url"]})' for r in row["practice"]["references"])
             label = row.get("title", row.get("description"))
             lines.append(f'| [{label}](../components/{link}) · {row["checked"]} | '

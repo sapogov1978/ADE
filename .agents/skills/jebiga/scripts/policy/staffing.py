@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 import json
+from pathlib import Path
 
 from teams import checked, ROLE
 
@@ -22,6 +23,10 @@ def commands(parser):
     actions = staff.add_subparsers(dest="action", required=True)
     actions.add_parser("status", help="Показать состав, назначения и решения")
     actions.add_parser("service", help="Получить инструкции кадровой службы")
+    actions.add_parser("methods", help="Показать кадровые методики команды")
+    assess = actions.add_parser("assess", help="Подобрать кадровые методики по наблюдениям")
+    assess.add_argument("file", type=Path, help="Файл JSON с наблюдениями по работам")
+    assess.add_argument("--issuer", required=True, help="Кадровая служба команды")
     match = actions.add_parser("match", help="Подобрать сотрудников сразу для нескольких заданий")
     match.add_argument("works", nargs="+", metavar="ЗАДАНИЕ")
     match.add_argument("--issuer", required=True, help="Кадровая служба команды")

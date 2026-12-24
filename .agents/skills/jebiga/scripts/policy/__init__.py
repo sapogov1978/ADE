@@ -23,7 +23,7 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 21, 0):
-        raise ValueError("Для management 0.16.0 установите JEBIGA Core 0.21.0 или новее.")
+        raise ValueError("Для management 0.17.0 установите JEBIGA Core 0.21.0 или новее.")
     api = core
 
 
@@ -554,13 +554,32 @@ def manage_staff(repo, task, rev, args):
     team = teams.snapshot(task)
     if not team or "staffing" not in team.config:
         raise ValueError("В этой задаче нет кадровой службы.")
-    if args.action in ("issue", "trial", "check", "match") and args.issuer != team.config["staffing"]["service"]:
-        raise ValueError("Выдавать и проверять контрольные задания может только кадровая служба команды.")
+    if args.action in ("issue", "trial", "check", "match", "assess") and args.issuer != team.config["staffing"]["service"]:
+        raise ValueError("Это действие может выполнить только кадровая служба команды.")
+    if args.action in ("methods", "assess"):
+        methods = governance.catalog(team.files, domain="staffing")
+        if args.action == "methods":
+            result = governance.descriptions(methods)
+        else:
+            if not methods:
+                raise ValueError("Нет кадровых методик. Подключите компонент recruiting или собственный пакет.")
+            with api.assignment_lock(task):
+                data = json.loads(teams.checked(args.file).read_text(encoding="utf-8"))
+                verification.facts(task, data)
+                verification.equations(data)
+                result = governance.assess(methods, data)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.action in ("service", "status"):
         if args.action == "service":
             name = team.config["staffing"]["service"]
             raw = api.profiles(repo, task, rev, [name])[name]
             print(tomllib.loads(raw)["developer_instructions"].strip())
+            methods = governance.catalog(team.files, domain="staffing")
+            if methods:
+                print("Сверьте условия через staff methods. Перед выбором выполните staff assess.")
+                for key, item in methods.items():
+                    print(f"{key} · {item['title']}")
         return show_staff(repo, task, rev, team, history=True)
 
     with api.assignment_lock(task):
