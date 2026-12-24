@@ -13,7 +13,7 @@ TITLES = {"gallery": "Выставка", "returns": "Пункт выдачи", "
 
 # Короткие подписи к документам R1–R12. Исходные описания входят в протокол опыта.
 LABELS = {
-    "gallery": ("Билет", "Указатель", "Сценарий тренинга", "Баннер сайта", "Афиша",
+    "gallery": ("Билет", "Указатель", "Сценарий обучения", "Баннер сайта", "Афиша",
                 "Карточка экскурсии", "Лимит регистрации", "Листовка", "Объявление в фойе",
                 "Табличка с названием", "Таблица дежурств", "Анонс в рассылке"),
     "returns": ("Плакат для покупателя", "Шпаргалка новичка", "Сценарий отказа", "График водителя",
@@ -185,72 +185,160 @@ def view(data, folder):
         "DATA_HERE", trial.compact(cases).replace("<", "\\u003c"))
 
 
-def demo_table(labels, revisions, a, b):
-    """Сгруппировать материалы по эталону и двум решениям о выпуске."""
-    expected = set(a["expected"])
-    columns = [expected]
-    for diff in (a["applied"], b["applied"]):
-        columns.append((expected - set(diff["missing"])) | set(diff["extra"]))
-    groups = defaultdict(list)
-    tags = set(revisions.values()).union(*columns)
+# Стенд меняет версию условия. Новое значение не участвует в расчёте.
+EVENTS = {
+    "gallery": {"A": "Изменили вместимость зала", "B": "Перенесли вход", "C": "Изменили время закрытия",
+                "D": "Переименовали выставку", "E": "Изменили размер плаката"},
+    "returns": {"A": "Изменили срок хранения", "B": "Изменили способ выдачи заказа",
+                "C": "Перенесли приезд курьера", "D": "Изменили способ связи с поддержкой",
+                "E": "Изменили вместимость полки"},
+    "simulator": {"A": "Изменили длительность показа", "B": "Изменили способ управления",
+                  "C": "Изменили сценарий", "D": "Изменили число проекторов", "E": "Сменили язык титров"},
+}
+
+
+def material_names(labels, tags, *, versions=False):
+    """Добавить номера редакций при расхождении с эталоном."""
+    names = []
     for tag in sorted(tags, key=lambda t: tuple(map(int, t[1:].split("@")))):
         key, version = tag.split("@")
-        name = labels[int(key[1:]) - 1]
-        if len(tags) > len(revisions):
-            name += f" (ред. {version})"
-        groups[tuple(tag in col for col in columns)].append(name)
-    lines = ["| Можно выпускать? | Материалы |", "|---|---|"]
-    for decisions, names in groups.items():
-        if len(set(decisions)) == 1:
-            verdict = "Оба — да" if decisions[0] else "Оба — нет"
-        else:
-            cells = []
-            for label, allowed in zip(("Эталон", "Codex", "JEBIGA"), decisions, strict=True):
-                answer = "да" if allowed else "нет"
-                if allowed != decisions[0]:
-                    answer = f"**{answer}**"
-                cells.append(f"{label} — {answer}")
-            verdict = "<br>".join(cells)
-        materials = ", ".join(names).capitalize()
-        lines.append(f"| {verdict} | {materials} |")
-    return "\n".join(lines)
+        names.append(labels[int(key[1:]) - 1] + (f" (ред. {version})" if versions else ""))
+    return ", ".join(names)
+
+
+def demo_week(name, wave, revisions, first, second):
+    """Показать пять независимых изменений относительно одного исходного списка."""
+    labels = LABELS[name]
+    before = set(first["control"]["expected"])
+
+    lines = [
+        f'<details>\n<summary><strong>{wave["дата"]}</strong> · До изменения можно выпустить {len(before)} из {len(labels)}</summary>',
+        "**Исходный список** · " + (material_names(labels, before).capitalize() or "ничего") + ".",
+        "**Вне исходного списка** · " + (material_names(labels, set(revisions.values()) - before).capitalize() or "ничего") + ".",
+    ]
+    rows = ["| Что изменилось | Можно выпустить | Что нужно проверить повторно |", "|---|---:|---|"]
+    differences = []
+    matches_example = True
+    for key in ["control", *EVENTS[name]]:
+        target = set(first[key]["expected"])
+        event = EVENTS[name].get(key, "До изменения")
+        if key != "control":
+            removed = material_names(labels, before - target).capitalize() or "Ничего. Список по-прежнему верен"
+            rows.append(f"| {event} | {len(target)} из {len(before)} | {removed} |")
+        for arm, stage in (("Codex", first), ("JEBIGA", second)):
+            errors = stage[key]["applied"]
+            if errors != diff(before if arm == "Codex" else target, target):
+                matches_example = False
+            for kind, reason in (("extra", "лишние разрешения"), ("missing", "пропущены в списке")):
+                if errors[kind]:
+                    differences.append(f"- {event} · {arm} · {reason} — {material_names(labels, errors[kind], versions=True)}.")
+    lines.append("\n".join(rows))
+    if matches_example:
+        lines.append("В ответе Codex остался исходный список. После сверки JEBIGA исключила только материалы из последнего столбца.")
+    elif differences:
+        lines.extend(["**Расхождения с правилами выпуска**", "\n".join(differences)])
+    lines.append("</details>")
+    return "\n\n".join(lines)
 
 
 def demo(data):
-    """Собрать раскрывающиеся разделы GitHub из тех же результатов, что и в HTML."""
+    """Дать вывод до раскрытия примеров. Показать действие для каждого изменения."""
     cases = json.loads((DOC / "projects.json").read_text(encoding="utf-8"))
-    blocks = [
-        "# Что можно выпускать?",
+    codex, jebiga = (data[arm]["late"]["applied"] for arm in ("codex", "jebiga"))
+    original = data["codex"]["regular"]["applied"]
+    checked = data["jebiga"]["regular"]["applied"]
+    gallery = data["codex"]["projects"]["gallery"]["stages"][0]
+    before = set(gallery["control"]["expected"])
+    after = set(gallery["B"]["expected"])
+    example = [gallery["B"], data["jebiga"]["projects"]["gallery"]["stages"][0]["B"]]
+    changed = sum(stage["control"]["expected"] != result["expected"]
+                  for project in data["codex"]["projects"].values() for stage in project["stages"]
+                  for key, result in stage.items() if key != "control")
+    saved, verified = [len(e["expected"]) + len(e["applied"]["extra"]) - len(e["applied"]["missing"])
+                       for e in example]
+    verdict = (f"Можно выпустить {verified} материалов. Ещё {len(before - after)} требуют проверки."
+               if not any(example[1]["applied"].values())
+               else f"JEBIGA разрешила выпуск {verified} из {len(before)}. В списке есть расхождения с эталоном.")
+    blocks = [f"""# Вход на выставку перенесли. Можно печатать билеты?
+
+**Да. Билеты можно печатать. Указатель нужно заменить, а сценарий обучения контролёров придётся пересмотреть.**
+
+Вы готовите выставку. Организатор согласовал 11 из 12 материалов. За час до открытия он перенёс вход со двора в парк.
+
+В прежнем ответе Codex к выпуску готовы **{saved} из 11**. Вы вносите изменение в проект. JEBIGA сверяет версии документов без нового запроса к модели. **{verdict}**
+
+| Материал | Что делать | Почему |
+|---|---|---|
+| Билет | **Печатать** | Билет зависит от плана сеансов и шаблона печати. Они остались прежними. |
+| Указатель | **Заменить** | Указатель ведёт к прежнему входу. |
+| Сценарий обучения | **Пересмотреть** | Инструкция контролёра ссылается на старую схему прохода. |
+
+Как найти сценарий обучения, если в нём даже нет слова «вход»? JEBIGA проверяет связи, которые команда записала при подготовке документов.
+
+**Вход → схема прохода → инструкция контролёра → сценарий обучения**
+
+Мы проверили три учебных проекта. В **{changed} из {codex['total']} сценариев** список пришлось сократить. В остальных {codex['total'] - changed} прежний список остался верным.
+
+[Сравнить результаты](#что-показали-три-учебных-проекта) · [Выбрать сценарий](#все-{codex['total']}-сценариев)
+
+<details>
+<summary>Что случилось со всеми 12 материалами?</summary>
+
+| Действие | Материалы |
+|---|---|
+| Выпустить · {len(after)} | {material_names(LABELS["gallery"], after).capitalize()} |
+| Пересмотреть · {len(before - after)} | {material_names(LABELS["gallery"], before - after).capitalize()} |
+| Дождаться согласования · 1 | Табличку с названием выставки ещё не согласовали. Она не входила в исходный список. |
+
+</details>""",
+        """## Что будет в других проектах
+
+<details>
+<summary><strong>Пункт выдачи.</strong> Поддержка переходит с телефона в чат. Нужно ли менять план стажировки?</summary>
+
+**Да.** Новичок должен знать, куда направить покупателя в спорном случае. Способ связи влияет на порядок исключений, затем на регламент стойки, учебный материал и план стажировки.
+
+На первой неделе проверка затронула 5 из 11 готовых материалов. График водителя можно оставить. Он зависит только от того, когда приедет курьер.
+
+</details>
+
+<details>
+<summary><strong>Планетарий.</strong> Изменили управление симулятором. Нужно ли отложить выпуск афиши и перевода заставки?</summary>
+
+**Нет.** На четвёртой неделе к выпуску готовы только эти два материала. Афиша сообщает длительность показа. Перевод заставки зависит от схемы экрана и языка титров. Способ управления на них не влияет.
+
+Здесь прежний список остался верным. Если на той же неделе сменить язык титров, проверить придётся только перевод заставки.
+
+</details>""",
+        "## Что показали три учебных проекта",
+        f"В каждом проекте мы проверили пять дат. Получилось {original['total']} списков. Для каждого списка мы по очереди меняли одно из пяти условий. "
+        "Каждый раз мы начинали с исходного списка. Список считали верным, если все материалы и номера редакций совпали с эталоном.",
+        "| Результат | Сохранённый ответ Codex | JEBIGA со сверкой |\n"
+        "|---|---:|---:|\n"
+        f"| Верные списки до изменений | {original['exact']} из {original['total']} | {checked['exact']} из {checked['total']} |\n"
+        f"| Верные списки после изменения | {codex['exact']} из {codex['total']} | **{jebiga['exact']} из {jebiga['total']}** |\n"
+        f"| Устаревшие разрешения во всех сценариях | {codex['extra']} | **{jebiga['extra']}** |\n"
+        f"| Сохранили разрешения на выпуск | {codex['eligible'] - codex['missing']} из {codex['eligible']} | {jebiga['eligible'] - jebiga['missing']} из {jebiga['eligible']} |",
+        "Разрешение относится к одной редакции материала в одном сценарии. Один и тот же билет мог попасть в подсчёт несколько раз.",
+        "Мы записывали изменение в проект JEBIGA. Список из чата Codex брали как есть. "
+        f"Без сверки прежние ответы самой JEBIGA тоже подошли бы в {data['jebiga']['late']['review']['exact']} случаях из {jebiga['total']}.",
+        "**Если условия изменились после согласования, перед выпуском проверьте связи документов.** "
+        "Тогда можно продолжить работу с теми материалами, которые изменение не затронуло.",
+        "Если команда не указала связь со схемой прохода, JEBIGA может пропустить ошибку в сценарии обучения. "
+        "Мы не проверяли, как ответит Codex, если сообщить ему об изменении и попросить обновить список.",
+        "[Как проходил опыт](README.md) · [Затраты и время](results.md#время-и-расход-токенов) · [Как повторить расчёт](replay.md)",
+        f"## Все {codex['total']} сценариев",
         "[Выставка](#выставка) · [Пункт выдачи](#пункт-выдачи) · [Планетарий](#планетарий)",
-        "Раскройте неделю. Вы увидите исходное решение. Затем выберите условие, которое изменилось перед выпуском. "
-        "Изменения не суммируются.",
-        "Например, откройте первую неделю выставки. Выберите «Вход через двор». Посмотрите, что произойдёт с билетом и сценарием тренинга.",
-        "**Codex** — готовый список из чата. **JEBIGA** — список после сверки версий в Core. "
-        "Изменение внесли в проект после ответа. Новых запросов к модели не было.",
-        "«Оба» означает, что оба решения совпали с эталоном. Жирный шрифт показывает расхождение с эталоном.",
-        "[Итоги и ограничения](README.md) · [Время и токены](results.md) · [Как собрать отчёт в HTML](replay.md)",
+        "Откройте неделю. Каждая строка показывает, как одно изменение влияет на исходный список этой недели. "
+        "Остальные условия остаются прежними. [Как мы проверяли списки](protocol.md).",
     ]
     for name, case in cases.items():
-        blocks.extend(["## " + TITLES[name], case["goal"]])
-        conditions, revisions = {}, {}
+        blocks.append("### " + TITLES[name])
+        revisions = {}
         a, b = (data[arm]["projects"][name]["stages"] for arm in ("codex", "jebiga"))
         for wave, first, second in zip(trial.timeline(case), a, b, strict=True):
-            conditions.update({k.split("@")[0]: v for k, v in wave["условия"].items()})
             revisions.update({v.split("@")[0]: v for v in wave["новые редакции"] if v.startswith("R")})
-            before = len(first["control"]["expected"])
-            blocks.append(f'<details>\n<summary><strong>{wave["дата"]}</strong> · Можно выпустить {before} из {len(revisions)}</summary>')
-            blocks.append(demo_table(LABELS[name], revisions, first["control"], second["control"]))
-            blocks.append("**Какое условие изменить?**")
-            for key, condition in conditions.items():
-                after = len(first[key]["expected"])
-                impact = f"На пересмотр — **{before - after}**." if before != after else "Список не изменился."
-                blocks.extend([
-                    f"<details>\n<summary>{condition}</summary>",
-                    f"Можно выпустить **{after} из {len(revisions)}**. {impact}",
-                    demo_table(LABELS[name], revisions, first[key], second[key]),
-                    "</details>",
-                ])
-            blocks.append("</details>")
+            blocks.append(demo_week(name, wave, revisions, first, second))
     return "\n\n".join(blocks)
 
 

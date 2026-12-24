@@ -69,17 +69,47 @@ class ProjectTrialTests(unittest.TestCase):
                 trial.session("gallery", case, "codex", folder)
             observer.assert_not_called()
 
-    def test_demo_keeps_the_reference_and_each_verdict_separate(self):
-        truth = {"R1@1", "R2@1"}
-        codex = {"expected": sorted(truth), "applied": score.diff({"R1@1", "R3@1"}, truth),
-                 "python": score.diff({"R1@1"}, truth)}
-        jebiga = {"applied": score.diff(truth, truth)}
-        table = score.demo_table(score.LABELS["gallery"], {f"R{i}": f"R{i}@1" for i in range(1, 4)},
-                                 codex, jebiga)
-        self.assertIn("| Оба — да | Билет |", table)
-        self.assertIn("| Эталон — да<br>Codex — **нет**<br>JEBIGA — да | Указатель |", table)
-        self.assertIn("| Эталон — нет<br>Codex — **да**<br>JEBIGA — нет | Сценарий тренинга |", table)
-        self.assertNotIn("Python", table)
+    def test_demo_distinguishes_new_impact_from_prior_holds(self):
+        case = self.cases["gallery"]
+        wave = next(trial.timeline(case))
+        references = next(score.expected(case, self.keys["gallery"]))
+        before = references["control"]
+        first = {k: {"expected": sorted(v), "applied": score.diff(before, v)}
+                 for k, v in references.items()}
+        second = {k: {"applied": score.diff(v, v)} for k, v in references.items()}
+        revisions = {f"R{i}": f"R{i}@1" for i in range(1, 13)}
+        week = score.demo_week("gallery", wave, revisions, first, second)
+        self.assertIn("**Вне исходного списка** · Табличка с названием.", week)
+        row = next(line for line in week.splitlines() if line.startswith("| Перенесли вход"))
+        self.assertEqual(row, "| Перенесли вход | 5 из 11 | Указатель, сценарий обучения, карточка экскурсии, "
+                              "листовка, таблица дежурств, анонс в рассылке |")
+        self.assertIn("| Изменили вместимость зала | 5 из 11 | Билет,", week)
+        self.assertEqual(week.count("<details>"), 1)
+
+        # Одинаковое число разрешений не гарантирует верный состав или редакцию.
+        second["B"]["applied"] = {"missing": ["R1@1"], "extra": ["R1@2"]}
+        week = score.demo_week("gallery", wave, revisions, first, second)
+        self.assertIn("Перенесли вход · JEBIGA · пропущены в списке — Билет (ред. 1)", week)
+        self.assertIn("Перенесли вход · JEBIGA · лишние разрешения — Билет (ред. 2)", week)
+        self.assertIn("Перенесли вход · Codex · лишние разрешения — Указатель", week)
+        self.assertNotIn("исключила только", week)
+
+    def test_published_demo_matches_the_trial(self):
+        with patch.object(trial, "observe") as observer:
+            data = score.report(trial.DOC / "observations")
+            page = score.demo(data)
+            observer.assert_not_called()
+        self.assertEqual(page + "\n", (trial.DOC / "demo.md").read_text(encoding="utf-8"))
+        self.assertIn("**65 из 75 сценариев**", page.split("<details>")[0])
+        self.assertIn("| Верные списки после изменения | 10 из 75 | **75 из 75** |", page)
+        self.assertIn("| Изменили способ управления | 2 из 2 | Ничего.", page)
+        self.assertEqual(page.count("Список по-прежнему верен"), 10)
+        self.assertEqual(page.count("| Что изменилось |"), 15)
+        self.assertEqual(page.count("<details>"), page.count("</details>"))
+        for project, case in self.cases.items():
+            self.assertEqual(set(score.EVENTS[project]), set(case["roots"]))
+            for event in score.EVENTS[project].values():
+                self.assertEqual(page.count(f"| {event} |"), len(case["waves"]))
 
     def test_control_only_appears_in_technical_results(self):
         before, control = (trial.DOC / "results.md").read_text(encoding="utf-8").split("## Технический контроль")
