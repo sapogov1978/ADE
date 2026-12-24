@@ -1,0 +1,14 @@
+{
+  "orders.json": "e6df5234bb3bf07fd0a3b012ab5dc01d8f072072b0de617c02febd7a2d4d7730",
+  "rules.txt": "5275ac8e0c7beace2836adb1b8566c0532d46d99b6013cb544f688aa42d1389d",
+  "protocol.md": "fc369fbebe7ba40c2fd7a4913a0203558889efb2b577eab143f360fcee99eb91",
+  "reference.json": "689b147aa796f2fb896f9965bc6bd8efa894051eb15b8715c951b008f8e5b5c1",
+  "admission.txt": "d2b88bdb81a0d1c7a9ec0b5640e511e5417af1b3fd45918aa64c746867923fdf",
+  "pricing_analyst-trial.txt": "f1fddb92985955e2a9634f15bd1fdb7900c6f582e477a8ef04058296ab3956ee",
+  "financial_controller-trial.txt": "e112f00b4a9c9ac317a6edb93cc751d2719681c44abf2e4ffb55489b2c364bc6",
+  "pricing_analyst.txt": "fa387b6d0df1d81bb334c995116ffe83d69ca3502fdddbbd5e5eea43ceaca655",
+  "financial_controller.txt": "363ddadc80ec1b7f900cde968cad1d7d882179bc1ceaf513e51a13139fe54c98",
+  "calls.json": "bdc6830564ffb70e5ee10877b460f32b1783f21c2542ab48248daf5905928e03",
+  "team.json": "5fa23a8985fece46f938dd7a3cf63c8706948bb971dda8f53ed950c0db9c42e4",
+  "timeouts.json": "b664a4e2511bfa7b931868c8b2dcebe5bd503bba1c07b8cc0a95fddf83c04e44"
+}

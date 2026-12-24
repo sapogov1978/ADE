@@ -1,0 +1,16 @@
+[
+  {
+    "id": "financial_controller-trial",
+    "limit_seconds": 240,
+    "usage": null,
+    "outcome": "timeout",
+    "retry": "same_prompt"
+  },
+  {
+    "id": "reword-05-codex",
+    "limit_seconds": 150,
+    "usage": null,
+    "outcome": "timeout",
+    "retry": "same_prompt"
+  }
+]

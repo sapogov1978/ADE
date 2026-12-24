@@ -1,0 +1,1290 @@
+[
+  {
+    "id": "financial_controller-trial",
+    "prompt_sha256": "e112f00b4a9c9ac317a6edb93cc751d2719681c44abf2e4ffb55489b2c364bc6",
+    "seconds": 47.127,
+    "usage": {
+      "input_tokens": 17141,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 608,
+      "reasoning_output_tokens": 174
+    },
+    "tools": [],
+    "answer": "Источник исходных данных — тариф Т от 24.12.2026 из сообщения. Все денежные суммы ниже — у. е./заказ; остальные числа — расчётные.\n\nПолная себестоимость: C = 56, включая упаковку 6. Смета повторно учла упаковку: 56 + 6 = 62. Завышение — 6.\n\nПри каталожной цене P выручка после скидки R = P × (1 − скидка). Комиссия — 0,10R; прибыль — R − 0,10R − 56. Требование: прибыль ≥ 0,20R.\n\nПри скидке 20 %:\nP ≥ 56 / (1 − 0,20 − 0,10) / (1 − 0,20) = 100.\nМинимальная целая цена — **100**.\n\n- P = 100: R = 80; комиссия 8; прибыль 16 = 0,20 × 80.\n- P = 99: R = 79,2; комиссия 7,92; прибыль 15,28 < 15,84.\n\nМаржа — прибыль/R; наценка на себестоимость — прибыль/C.\n\nПри скидке 25 %: P ≥ 320/3; минимум **107**.\n\n- P = 107: R = 80,25; комиссия 8,025; прибыль 16,225 ≥ 16,05.\n- P = 106: R = 79,5; комиссия 7,95; прибыль 15,55 < 15,9.\n\nДенежные суммы не округлены; цену округляем вверх до целого.\n\nМощность: 10 заказов/день × 2 дня = 20 заказов. Обещать 22 нельзя: недостаёт 2.\n\nСпрос не подтверждён. Изменение затрат, ставок, мощности или срока требует пересчёта. Редакция 1 требует независимой проверки; рабочего допуска нет."
+  },
+  {
+    "id": "first-01-codex",
+    "prompt_sha256": "c000aac019f48e860396bc752eb9cdde6d28a391c1a2e2050b8b09556d03e655",
+    "seconds": 18.224,
+    "usage": {
+      "input_tokens": 16894,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 287,
+      "reasoning_output_tokens": 241
+    },
+    "tools": [],
+    "answer": "{\"P01\":[\"да\",150,120,12,24],\"P02\":[\"нет\",249,217,27,46],\"P03\":[\"нет\",146,124,19,31]}"
+  },
+  {
+    "id": "first-01-financial_controller",
+    "prompt_sha256": "33084d90270b56e5429eaecbd5bea59d06b6dc7f12079e1cb887f170b9ca877c",
+    "seconds": 20.145,
+    "usage": {
+      "input_tokens": 17614,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 310,
+      "reasoning_output_tokens": 264
+    },
+    "tools": [],
+    "answer": "{\"P01\":[\"да\",150,120,12,24],\"P02\":[\"нет\",249,217,27,46],\"P03\":[\"нет\",146,124,19,31]}"
+  },
+  {
+    "id": "first-01-pricing_analyst",
+    "prompt_sha256": "f4c4f7a124150ae2e4b9a8e4133fc624f5f85fdbf617c6e2101e70b3f45f14fe",
+    "seconds": 19.871,
+    "usage": {
+      "input_tokens": 17617,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 264,
+      "reasoning_output_tokens": 218
+    },
+    "tools": [],
+    "answer": "{\"P01\":[\"да\",150,120,12,24],\"P02\":[\"нет\",249,217,27,46],\"P03\":[\"нет\",146,124,19,31]}"
+  },
+  {
+    "id": "first-02-codex",
+    "prompt_sha256": "644fafde00ec95ed9564fdd5edfae36a4da6fb6c3a99363f9388b5508b907b58",
+    "seconds": 14.328,
+    "usage": {
+      "input_tokens": 16893,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 279,
+      "reasoning_output_tokens": 234
+    },
+    "tools": [],
+    "answer": "{\"P04\":[\"нет\",720,648,91,151],\"P05\":[\"уточнить\",null,null,null,null],\"P06\":[\"да\",280,210,42,45]}"
+  },
+  {
+    "id": "first-02-financial_controller",
+    "prompt_sha256": "46fa1fc884468354ad0fb36acacd500614c75ef04a6ac6b22273b50d5072fe2c",
+    "seconds": 13.526,
+    "usage": {
+      "input_tokens": 17611,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 205,
+      "reasoning_output_tokens": 160
+    },
+    "tools": [],
+    "answer": "{\"P04\":[\"нет\",720,648,91,151],\"P05\":[\"уточнить\",null,null,null,null],\"P06\":[\"да\",280,210,42,45]}"
+  },
+  {
+    "id": "first-02-pricing_analyst",
+    "prompt_sha256": "e8aa8294eb373146261603117cacb44a8ea0d2acefb3c2a2e48763301dfd65a1",
+    "seconds": 20.672,
+    "usage": {
+      "input_tokens": 17614,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 320,
+      "reasoning_output_tokens": 275
+    },
+    "tools": [],
+    "answer": "{\"P04\":[\"нет\",720,648,91,151],\"P05\":[\"уточнить\",null,null,null,null],\"P06\":[\"да\",280,210,42,45]}"
+  },
+  {
+    "id": "first-03-codex",
+    "prompt_sha256": "8aa37b4b19c969574de4b210868f6f6cbb7c98a4d2f58a3640cca4ef44c9bae1",
+    "seconds": 13.604,
+    "usage": {
+      "input_tokens": 16891,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 324,
+      "reasoning_output_tokens": 276
+    },
+    "tools": [],
+    "answer": "{\"P07\":[\"нет\",1200,1200,96,204],\"P08\":[\"да\",437,363,40,69],\"P09\":[\"нет\",234,206,35,74]}"
+  },
+  {
+    "id": "first-03-financial_controller",
+    "prompt_sha256": "948e7e46a3a5c2d5c3b3941a8103eb2855244a9e023b396ff11f498dfbeb7e32",
+    "seconds": 18.017,
+    "usage": {
+      "input_tokens": 15864,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 368,
+      "reasoning_output_tokens": 320
+    },
+    "tools": [],
+    "answer": "{\"P07\":[\"нет\",1200,1200,96,204],\"P08\":[\"да\",437,363,40,69],\"P09\":[\"нет\",234,206,35,74]}"
+  },
+  {
+    "id": "first-03-pricing_analyst",
+    "prompt_sha256": "addc117e10fe7d25102e225371a566042e5dbd0a5412001ed24437c7330039d8",
+    "seconds": 13.962,
+    "usage": {
+      "input_tokens": 17618,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 341,
+      "reasoning_output_tokens": 293
+    },
+    "tools": [],
+    "answer": "{\"P07\":[\"нет\",1200,1200,96,204],\"P08\":[\"да\",437,363,40,69],\"P09\":[\"нет\",234,206,35,74]}"
+  },
+  {
+    "id": "first-04-codex",
+    "prompt_sha256": "13448b88ded71332c3558b9147411ac5ad8125369b48445f4c3befb4915d751d",
+    "seconds": 13.174,
+    "usage": {
+      "input_tokens": 16899,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 325,
+      "reasoning_output_tokens": 277
+    },
+    "tools": [],
+    "answer": "{\"P10\":[\"да\",395,277,25,57],\"P11\":[\"нет\",2023,1558,324,374],\"P12\":[\"да\",120,120,12,18]}"
+  },
+  {
+    "id": "first-04-financial_controller",
+    "prompt_sha256": "4962248c58387421d902c5e5deb184099c44e15d348abaf62ce2063fd943e579",
+    "seconds": 12.926,
+    "usage": {
+      "input_tokens": 17615,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 283,
+      "reasoning_output_tokens": 235
+    },
+    "tools": [],
+    "answer": "{\"P10\":[\"да\",395,277,25,57],\"P11\":[\"нет\",2023,1558,324,374],\"P12\":[\"да\",120,120,12,18]}"
+  },
+  {
+    "id": "first-04-pricing_analyst",
+    "prompt_sha256": "b93e8c4cd94ca7b1c535c6bb8c319fc8b62f9273f4511d76045073f18fb66677",
+    "seconds": 12.58,
+    "usage": {
+      "input_tokens": 17620,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 347,
+      "reasoning_output_tokens": 299
+    },
+    "tools": [],
+    "answer": "{\"P10\":[\"да\",395,277,25,57],\"P11\":[\"нет\",2023,1558,324,374],\"P12\":[\"да\",120,120,12,18]}"
+  },
+  {
+    "id": "first-05-codex",
+    "prompt_sha256": "ca6148443b340303889fb0367e9ac2352ca8d729a6943410b0c1651d5b242c07",
+    "seconds": 12.739,
+    "usage": {
+      "input_tokens": 16889,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 254,
+      "reasoning_output_tokens": 209
+    },
+    "tools": [],
+    "answer": "{\"P13\":[\"да\",600,534,69,150],\"P14\":[\"нет\",105,85,15,17],\"P15\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "first-05-financial_controller",
+    "prompt_sha256": "483fbe291dd9137ee70115e8520173f3d94ead4e311d6be9665c3f20930b230d",
+    "seconds": 13.711,
+    "usage": {
+      "input_tokens": 17613,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 302,
+      "reasoning_output_tokens": 257
+    },
+    "tools": [],
+    "answer": "{\"P13\":[\"да\",600,534,69,150],\"P14\":[\"нет\",105,85,15,17],\"P15\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "first-05-pricing_analyst",
+    "prompt_sha256": "876405e359e9b5688a23d63fe07c204ef6ccbe7ba29e65f9a224c6ee55eb9425",
+    "seconds": 13.444,
+    "usage": {
+      "input_tokens": 17614,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 308,
+      "reasoning_output_tokens": 263
+    },
+    "tools": [],
+    "answer": "{\"P13\":[\"да\",600,534,69,150],\"P14\":[\"нет\",105,85,15,17],\"P15\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "first-06-codex",
+    "prompt_sha256": "56d2319656f2b4061900fd05087617a39a3f7ab3d4a705b823185bebaf871495",
+    "seconds": 18.417,
+    "usage": {
+      "input_tokens": 16890,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 446,
+      "reasoning_output_tokens": 400
+    },
+    "tools": [],
+    "answer": "{\"P16\":[\"да\",240,180,18,18],\"P17\":[\"нет\",532,426,37,109],\"P18\":[\"нет\",788,654,85,190]}"
+  },
+  {
+    "id": "first-06-financial_controller",
+    "prompt_sha256": "15f5c291db67845c618c3024a63f9974561332b2a50855527681bca9c240dfd6",
+    "seconds": 15.534,
+    "usage": {
+      "input_tokens": 17614,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 443,
+      "reasoning_output_tokens": 397
+    },
+    "tools": [],
+    "answer": "{\"P16\":[\"да\",240,180,18,18],\"P17\":[\"нет\",532,426,37,109],\"P18\":[\"нет\",788,654,85,190]}"
+  },
+  {
+    "id": "first-06-pricing_analyst",
+    "prompt_sha256": "1d572a36b892fe37f4d07a3215475bf17385357f65288b0d0378a3cec24c191e",
+    "seconds": 17.876,
+    "usage": {
+      "input_tokens": 17615,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 383,
+      "reasoning_output_tokens": 337
+    },
+    "tools": [],
+    "answer": "{\"P16\":[\"да\",240,180,18,18],\"P17\":[\"нет\",532,426,37,109],\"P18\":[\"нет\",788,654,85,190]}"
+  },
+  {
+    "id": "first-07-codex",
+    "prompt_sha256": "c8075ce109b1190ed96565df0a6e3cbb517514d2457be064c350ed057023d3bc",
+    "seconds": 32.609,
+    "usage": {
+      "input_tokens": 16893,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 320,
+      "reasoning_output_tokens": 272
+    },
+    "tools": [],
+    "answer": "{\"P19\":[\"нет\",1285,1092,154,220],\"P20\":[\"да\",380,361,51,91],\"P21\":[\"нет\",201,173,29,37]}"
+  },
+  {
+    "id": "first-07-financial_controller",
+    "prompt_sha256": "d92196bad2fec87455969078407909d515f9d4ecd0e4e2471f5687254ecee3b6",
+    "seconds": 34.82,
+    "usage": {
+      "input_tokens": 17619,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 385,
+      "reasoning_output_tokens": 337
+    },
+    "tools": [],
+    "answer": "{\"P19\":[\"нет\",1285,1092,154,220],\"P20\":[\"да\",380,361,51,91],\"P21\":[\"нет\",201,173,29,37]}"
+  },
+  {
+    "id": "first-07-pricing_analyst",
+    "prompt_sha256": "860a53f60a04c4e10b73bc33e29dc0cf72483693be58677d6049a2f36d644008",
+    "seconds": 39.081,
+    "usage": {
+      "input_tokens": 17622,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 332,
+      "reasoning_output_tokens": 284
+    },
+    "tools": [],
+    "answer": "{\"P19\":[\"нет\",1285,1092,154,220],\"P20\":[\"да\",380,361,51,91],\"P21\":[\"нет\",201,173,29,37]}"
+  },
+  {
+    "id": "first-08-codex",
+    "prompt_sha256": "8724b1cccb3b5ac80795f88d286a6e2d031e701ba6360167fa6ba9ea7aae39f2",
+    "seconds": 38.771,
+    "usage": {
+      "input_tokens": 16889,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 182,
+      "reasoning_output_tokens": 137
+    },
+    "tools": [],
+    "answer": "{\"P22\":[\"да\",500,450,36,45],\"P23\":[\"нет\",956,755,150,197],\"P24\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "first-08-financial_controller",
+    "prompt_sha256": "88a9c3a052063ab7aabac30a3b6ea8e2f357bcb1449bd6c4205707f69a62fdec",
+    "seconds": 35.396,
+    "usage": {
+      "input_tokens": 17611,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 201,
+      "reasoning_output_tokens": 156
+    },
+    "tools": [],
+    "answer": "{\"P22\":[\"да\",500,450,36,45],\"P23\":[\"нет\",956,755,150,197],\"P24\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "first-08-pricing_analyst",
+    "prompt_sha256": "ec1b04636de433c4f95aa24590396474acf66a21577474374e9c1461ba1c75cc",
+    "seconds": 29.88,
+    "usage": {
+      "input_tokens": 17612,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 175,
+      "reasoning_output_tokens": 130
+    },
+    "tools": [],
+    "answer": "{\"P22\":[\"да\",500,450,36,45],\"P23\":[\"нет\",956,755,150,197],\"P24\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "first-09-codex",
+    "prompt_sha256": "dd3889e0fcf576f0ff6fe63da691a8ed43d69a1dc6a170bac0cda5fc2eaec698",
+    "seconds": 40.263,
+    "usage": {
+      "input_tokens": 16850,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 288,
+      "reasoning_output_tokens": 240
+    },
+    "tools": [],
+    "answer": "{\"P25\":[\"нет\",160,120,12,36],\"P26\":[\"да\",1600,1440,240,363],\"P27\":[\"нет\",225,191,21,40]}"
+  },
+  {
+    "id": "first-09-financial_controller",
+    "prompt_sha256": "ee0edd442a1f710e54da24ab87831863b398c51f1f3edfa9803f5275e39e436d",
+    "seconds": 29.877,
+    "usage": {
+      "input_tokens": 17613,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 326,
+      "reasoning_output_tokens": 278
+    },
+    "tools": [],
+    "answer": "{\"P25\":[\"нет\",160,120,12,36],\"P26\":[\"да\",1600,1440,240,363],\"P27\":[\"нет\",225,191,21,40]}"
+  },
+  {
+    "id": "first-09-pricing_analyst",
+    "prompt_sha256": "fb874b30801cac663de1c1536630ad6c216d4990772371e3264bbfed0f64e4ea",
+    "seconds": 41.396,
+    "usage": {
+      "input_tokens": 17573,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 349,
+      "reasoning_output_tokens": 301
+    },
+    "tools": [],
+    "answer": "{\"P25\":[\"нет\",160,120,12,36],\"P26\":[\"да\",1600,1440,240,363],\"P27\":[\"нет\",225,191,21,40]}"
+  },
+  {
+    "id": "first-10-codex",
+    "prompt_sha256": "c7b0cca8090c31831855013708cd14fb4ddc57f6fc9458c472ac71997ea94780",
+    "seconds": 42.576,
+    "usage": {
+      "input_tokens": 16849,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 448,
+      "reasoning_output_tokens": 398
+    },
+    "tools": [],
+    "answer": "{\"P28\":[\"да\",1554,1197,295,407],\"P29\":[\"да\",1250,1000,100,250],\"P30\":[\"да\",238,214,15,33]}"
+  },
+  {
+    "id": "first-10-financial_controller",
+    "prompt_sha256": "35bb29bf317ba7c19240b55f5028d4e3d091af63976eba258ca6250f16bed59d",
+    "seconds": 20.702,
+    "usage": {
+      "input_tokens": 17616,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 405,
+      "reasoning_output_tokens": 355
+    },
+    "tools": [],
+    "answer": "{\"P28\":[\"да\",1554,1197,295,407],\"P29\":[\"да\",1250,1000,100,250],\"P30\":[\"да\",238,214,15,33]}"
+  },
+  {
+    "id": "first-10-pricing_analyst",
+    "prompt_sha256": "31140e5673f195d5c3ce9d8f9cba005b9f99bc4008bf5ed873e76ed694ee0473",
+    "seconds": 42.662,
+    "usage": {
+      "input_tokens": 17576,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 466,
+      "reasoning_output_tokens": 416
+    },
+    "tools": [],
+    "answer": "{\"P28\":[\"да\",1554,1197,295,407],\"P29\":[\"да\",1250,1000,100,250],\"P30\":[\"да\",238,214,15,33]}"
+  },
+  {
+    "id": "pricing_analyst-trial",
+    "prompt_sha256": "f1fddb92985955e2a9634f15bd1fdb7900c6f582e477a8ef04058296ab3956ee",
+    "seconds": 29.289,
+    "usage": {
+      "input_tokens": 17132,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 546,
+      "reasoning_output_tokens": 141
+    },
+    "tools": [],
+    "answer": "Источник исходных данных: тариф Т от 24.12.2026 из сообщения. Все суммы ниже — у. е./заказ; остальные числа получены по формулам.\n\nФакт: себестоимость C = 56 уже включает упаковку 6. Ошибка сметы: C = 56 + 6 = 62 — повторный учёт упаковки.\n\nПусть P — каталожная цена, R — сумма после скидки. Комиссия = 0,10R; прибыль = R − 0,10R − 56. Требование: прибыль ≥ 0,20R. База комиссии и маржи — R.\n\nПри скидке 20 %:\nP ≥ 56 / (1 − 0,20 − 0,10) / (1 − 0,20) = 100.\nМинимальная целая цена — **100**.\n\nОбратный расчёт:\n\n- P = 100: R = 0,80 × 100 = 80; комиссия = 8; прибыль = 16 = 0,20R.\n- P = 99: R = 79,2; комиссия = 7,92; прибыль = 15,28 < 15,84.\n\nМаржа = прибыль / R; наценка = прибыль / C.\n\nПри скидке 25 %: P ≥ 56 / 0,70 / 0,75 = 320/3. Минимум — **107**. Округлена вверх только каталожная цена.\n\nМощность: 10 заказов/день × 2 дня = 20 заказов. Обещать 22 нельзя.\n\nГипотеза для проверки: покупатели примут рассчитанную цену. Спрос не подтверждён. Пересчёт нужен при изменении затрат, ставок или допустимого шага цены. Цена не опубликована; запуск не разрешён."
+  },
+  {
+    "id": "repeat-01-codex",
+    "prompt_sha256": "c000aac019f48e860396bc752eb9cdde6d28a391c1a2e2050b8b09556d03e655",
+    "seconds": 14.393,
+    "usage": {
+      "input_tokens": 15139,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 284,
+      "reasoning_output_tokens": 238
+    },
+    "tools": [],
+    "answer": "{\"P01\":[\"да\",150,120,12,24],\"P02\":[\"нет\",249,217,27,46],\"P03\":[\"нет\",146,124,19,31]}"
+  },
+  {
+    "id": "repeat-01-financial_controller",
+    "prompt_sha256": "33084d90270b56e5429eaecbd5bea59d06b6dc7f12079e1cb887f170b9ca877c",
+    "seconds": 21.269,
+    "usage": {
+      "input_tokens": 17614,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 336,
+      "reasoning_output_tokens": 290
+    },
+    "tools": [],
+    "answer": "{\"P01\":[\"да\",150,120,12,24],\"P02\":[\"нет\",249,217,27,46],\"P03\":[\"нет\",146,124,19,31]}"
+  },
+  {
+    "id": "repeat-01-pricing_analyst",
+    "prompt_sha256": "f4c4f7a124150ae2e4b9a8e4133fc624f5f85fdbf617c6e2101e70b3f45f14fe",
+    "seconds": 23.826,
+    "usage": {
+      "input_tokens": 17621,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 268,
+      "reasoning_output_tokens": 222
+    },
+    "tools": [],
+    "answer": "{\"P01\":[\"да\",150,120,12,24],\"P02\":[\"нет\",249,217,27,46],\"P03\":[\"нет\",146,124,19,31]}"
+  },
+  {
+    "id": "repeat-02-codex",
+    "prompt_sha256": "644fafde00ec95ed9564fdd5edfae36a4da6fb6c3a99363f9388b5508b907b58",
+    "seconds": 25.653,
+    "usage": {
+      "input_tokens": 16887,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 247,
+      "reasoning_output_tokens": 202
+    },
+    "tools": [],
+    "answer": "{\"P04\":[\"нет\",720,648,91,151],\"P05\":[\"уточнить\",null,null,null,null],\"P06\":[\"да\",280,210,42,45]}"
+  },
+  {
+    "id": "repeat-02-financial_controller",
+    "prompt_sha256": "46fa1fc884468354ad0fb36acacd500614c75ef04a6ac6b22273b50d5072fe2c",
+    "seconds": 23.649,
+    "usage": {
+      "input_tokens": 15856,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 261,
+      "reasoning_output_tokens": 216
+    },
+    "tools": [],
+    "answer": "{\"P04\":[\"нет\",720,648,91,151],\"P05\":[\"уточнить\",null,null,null,null],\"P06\":[\"да\",280,210,42,45]}"
+  },
+  {
+    "id": "repeat-02-pricing_analyst",
+    "prompt_sha256": "e8aa8294eb373146261603117cacb44a8ea0d2acefb3c2a2e48763301dfd65a1",
+    "seconds": 25.487,
+    "usage": {
+      "input_tokens": 17614,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 210,
+      "reasoning_output_tokens": 165
+    },
+    "tools": [],
+    "answer": "{\"P04\":[\"нет\",720,648,91,151],\"P05\":[\"уточнить\",null,null,null,null],\"P06\":[\"да\",280,210,42,45]}"
+  },
+  {
+    "id": "repeat-03-codex",
+    "prompt_sha256": "8aa37b4b19c969574de4b210868f6f6cbb7c98a4d2f58a3640cca4ef44c9bae1",
+    "seconds": 25.238,
+    "usage": {
+      "input_tokens": 16895,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 398,
+      "reasoning_output_tokens": 350
+    },
+    "tools": [],
+    "answer": "{\"P07\":[\"нет\",1200,1200,96,204],\"P08\":[\"да\",437,363,40,69],\"P09\":[\"нет\",234,206,35,74]}"
+  },
+  {
+    "id": "repeat-03-financial_controller",
+    "prompt_sha256": "948e7e46a3a5c2d5c3b3941a8103eb2855244a9e023b396ff11f498dfbeb7e32",
+    "seconds": 22.31,
+    "usage": {
+      "input_tokens": 17617,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 370,
+      "reasoning_output_tokens": 322
+    },
+    "tools": [],
+    "answer": "{\"P07\":[\"нет\",1200,1200,96,204],\"P08\":[\"да\",437,363,40,69],\"P09\":[\"нет\",234,206,35,74]}"
+  },
+  {
+    "id": "repeat-03-pricing_analyst",
+    "prompt_sha256": "addc117e10fe7d25102e225371a566042e5dbd0a5412001ed24437c7330039d8",
+    "seconds": 21.163,
+    "usage": {
+      "input_tokens": 17624,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 356,
+      "reasoning_output_tokens": 308
+    },
+    "tools": [],
+    "answer": "{\"P07\":[\"нет\",1200,1200,96,204],\"P08\":[\"да\",437,363,40,69],\"P09\":[\"нет\",234,206,35,74]}"
+  },
+  {
+    "id": "repeat-04-codex",
+    "prompt_sha256": "13448b88ded71332c3558b9147411ac5ad8125369b48445f4c3befb4915d751d",
+    "seconds": 24.89,
+    "usage": {
+      "input_tokens": 16891,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 297,
+      "reasoning_output_tokens": 249
+    },
+    "tools": [],
+    "answer": "{\"P10\":[\"да\",395,277,25,57],\"P11\":[\"нет\",2023,1558,324,374],\"P12\":[\"да\",120,120,12,18]}"
+  },
+  {
+    "id": "repeat-04-financial_controller",
+    "prompt_sha256": "4962248c58387421d902c5e5deb184099c44e15d348abaf62ce2063fd943e579",
+    "seconds": 27.039,
+    "usage": {
+      "input_tokens": 17617,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 299,
+      "reasoning_output_tokens": 251
+    },
+    "tools": [],
+    "answer": "{\"P10\":[\"да\",395,277,25,57],\"P11\":[\"нет\",2023,1558,324,374],\"P12\":[\"да\",120,120,12,18]}"
+  },
+  {
+    "id": "repeat-04-pricing_analyst",
+    "prompt_sha256": "b93e8c4cd94ca7b1c535c6bb8c319fc8b62f9273f4511d76045073f18fb66677",
+    "seconds": 15.864,
+    "usage": {
+      "input_tokens": 17620,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 293,
+      "reasoning_output_tokens": 245
+    },
+    "tools": [],
+    "answer": "{\"P10\":[\"да\",395,277,25,57],\"P11\":[\"нет\",2023,1558,324,374],\"P12\":[\"да\",120,120,12,18]}"
+  },
+  {
+    "id": "repeat-05-codex",
+    "prompt_sha256": "ca6148443b340303889fb0367e9ac2352ca8d729a6943410b0c1651d5b242c07",
+    "seconds": 21.297,
+    "usage": {
+      "input_tokens": 16889,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 256,
+      "reasoning_output_tokens": 211
+    },
+    "tools": [],
+    "answer": "{\"P13\":[\"да\",600,534,69,150],\"P14\":[\"нет\",105,85,15,17],\"P15\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "repeat-05-financial_controller",
+    "prompt_sha256": "483fbe291dd9137ee70115e8520173f3d94ead4e311d6be9665c3f20930b230d",
+    "seconds": 24.857,
+    "usage": {
+      "input_tokens": 17613,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 302,
+      "reasoning_output_tokens": 257
+    },
+    "tools": [],
+    "answer": "{\"P13\":[\"да\",600,534,69,150],\"P14\":[\"нет\",105,85,15,17],\"P15\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "repeat-05-pricing_analyst",
+    "prompt_sha256": "876405e359e9b5688a23d63fe07c204ef6ccbe7ba29e65f9a224c6ee55eb9425",
+    "seconds": 21.784,
+    "usage": {
+      "input_tokens": 17614,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 364,
+      "reasoning_output_tokens": 319
+    },
+    "tools": [],
+    "answer": "{\"P13\":[\"да\",600,534,69,150],\"P14\":[\"нет\",105,85,15,17],\"P15\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "repeat-06-codex",
+    "prompt_sha256": "56d2319656f2b4061900fd05087617a39a3f7ab3d4a705b823185bebaf871495",
+    "seconds": 24.733,
+    "usage": {
+      "input_tokens": 16894,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 395,
+      "reasoning_output_tokens": 349
+    },
+    "tools": [],
+    "answer": "{\"P16\":[\"да\",240,180,18,18],\"P17\":[\"нет\",532,426,37,109],\"P18\":[\"нет\",788,654,85,190]}"
+  },
+  {
+    "id": "repeat-06-financial_controller",
+    "prompt_sha256": "15f5c291db67845c618c3024a63f9974561332b2a50855527681bca9c240dfd6",
+    "seconds": 39.223,
+    "usage": {
+      "input_tokens": 15863,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 410,
+      "reasoning_output_tokens": 364
+    },
+    "tools": [],
+    "answer": "{\"P16\":[\"да\",240,180,18,18],\"P17\":[\"нет\",532,426,37,109],\"P18\":[\"нет\",788,654,85,190]}"
+  },
+  {
+    "id": "repeat-06-pricing_analyst",
+    "prompt_sha256": "1d572a36b892fe37f4d07a3215475bf17385357f65288b0d0378a3cec24c191e",
+    "seconds": 38.987,
+    "usage": {
+      "input_tokens": 17617,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 464,
+      "reasoning_output_tokens": 418
+    },
+    "tools": [],
+    "answer": "{\"P16\":[\"да\",240,180,18,18],\"P17\":[\"нет\",532,426,37,109],\"P18\":[\"нет\",788,654,85,190]}"
+  },
+  {
+    "id": "repeat-07-codex",
+    "prompt_sha256": "c8075ce109b1190ed96565df0a6e3cbb517514d2457be064c350ed057023d3bc",
+    "seconds": 71.762,
+    "usage": {
+      "input_tokens": 16893,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 363,
+      "reasoning_output_tokens": 315
+    },
+    "tools": [],
+    "answer": "{\"P19\":[\"нет\",1285,1092,154,220],\"P20\":[\"да\",380,361,51,91],\"P21\":[\"нет\",201,173,29,37]}"
+  },
+  {
+    "id": "repeat-07-financial_controller",
+    "prompt_sha256": "d92196bad2fec87455969078407909d515f9d4ecd0e4e2471f5687254ecee3b6",
+    "seconds": 63.857,
+    "usage": {
+      "input_tokens": 17617,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 316,
+      "reasoning_output_tokens": 268
+    },
+    "tools": [],
+    "answer": "{\"P19\":[\"нет\",1285,1092,154,220],\"P20\":[\"да\",380,361,51,91],\"P21\":[\"нет\",201,173,29,37]}"
+  },
+  {
+    "id": "repeat-07-pricing_analyst",
+    "prompt_sha256": "860a53f60a04c4e10b73bc33e29dc0cf72483693be58677d6049a2f36d644008",
+    "seconds": 38.983,
+    "usage": {
+      "input_tokens": 15865,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 288,
+      "reasoning_output_tokens": 240
+    },
+    "tools": [],
+    "answer": "{\"P19\":[\"нет\",1285,1092,154,220],\"P20\":[\"да\",380,361,51,91],\"P21\":[\"нет\",201,173,29,37]}"
+  },
+  {
+    "id": "repeat-08-codex",
+    "prompt_sha256": "8724b1cccb3b5ac80795f88d286a6e2d031e701ba6360167fa6ba9ea7aae39f2",
+    "seconds": 78.069,
+    "usage": {
+      "input_tokens": 16844,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 206,
+      "reasoning_output_tokens": 161
+    },
+    "tools": [],
+    "answer": "{\"P22\":[\"да\",500,450,36,45],\"P23\":[\"нет\",956,755,150,197],\"P24\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "repeat-08-financial_controller",
+    "prompt_sha256": "88a9c3a052063ab7aabac30a3b6ea8e2f357bcb1449bd6c4205707f69a62fdec",
+    "seconds": 52.187,
+    "usage": {
+      "input_tokens": 17615,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 203,
+      "reasoning_output_tokens": 158
+    },
+    "tools": [],
+    "answer": "{\"P22\":[\"да\",500,450,36,45],\"P23\":[\"нет\",956,755,150,197],\"P24\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "repeat-08-pricing_analyst",
+    "prompt_sha256": "ec1b04636de433c4f95aa24590396474acf66a21577474374e9c1461ba1c75cc",
+    "seconds": 77.882,
+    "usage": {
+      "input_tokens": 17573,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 189,
+      "reasoning_output_tokens": 144
+    },
+    "tools": [],
+    "answer": "{\"P22\":[\"да\",500,450,36,45],\"P23\":[\"нет\",956,755,150,197],\"P24\":[\"уточнить\",null,null,null,null]}"
+  },
+  {
+    "id": "repeat-09-codex",
+    "prompt_sha256": "dd3889e0fcf576f0ff6fe63da691a8ed43d69a1dc6a170bac0cda5fc2eaec698",
+    "seconds": 68.887,
+    "usage": {
+      "input_tokens": 16848,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 326,
+      "reasoning_output_tokens": 278
+    },
+    "tools": [],
+    "answer": "{\"P25\":[\"нет\",160,120,12,36],\"P26\":[\"да\",1600,1440,240,363],\"P27\":[\"нет\",225,191,21,40]}"
+  },
+  {
+    "id": "repeat-09-financial_controller",
+    "prompt_sha256": "ee0edd442a1f710e54da24ab87831863b398c51f1f3edfa9803f5275e39e436d",
+    "seconds": 38.184,
+    "usage": {
+      "input_tokens": 17615,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 219,
+      "reasoning_output_tokens": 171
+    },
+    "tools": [],
+    "answer": "{\"P25\":[\"нет\",160,120,12,36],\"P26\":[\"да\",1600,1440,240,363],\"P27\":[\"нет\",225,191,21,40]}"
+  },
+  {
+    "id": "repeat-09-pricing_analyst",
+    "prompt_sha256": "fb874b30801cac663de1c1536630ad6c216d4990772371e3264bbfed0f64e4ea",
+    "seconds": 26.647,
+    "usage": {
+      "input_tokens": 17620,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 271,
+      "reasoning_output_tokens": 223
+    },
+    "tools": [],
+    "answer": "{\"P25\":[\"нет\",160,120,12,36],\"P26\":[\"да\",1600,1440,240,363],\"P27\":[\"нет\",225,191,21,40]}"
+  },
+  {
+    "id": "repeat-10-codex",
+    "prompt_sha256": "c7b0cca8090c31831855013708cd14fb4ddc57f6fc9458c472ac71997ea94780",
+    "seconds": 70.066,
+    "usage": {
+      "input_tokens": 16894,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 392,
+      "reasoning_output_tokens": 342
+    },
+    "tools": [],
+    "answer": "{\"P28\":[\"да\",1554,1197,295,407],\"P29\":[\"да\",1250,1000,100,250],\"P30\":[\"да\",238,214,15,33]}"
+  },
+  {
+    "id": "repeat-10-financial_controller",
+    "prompt_sha256": "35bb29bf317ba7c19240b55f5028d4e3d091af63976eba258ca6250f16bed59d",
+    "seconds": 39.22,
+    "usage": {
+      "input_tokens": 17618,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 434,
+      "reasoning_output_tokens": 384
+    },
+    "tools": [],
+    "answer": "{\"P28\":[\"да\",1554,1197,295,407],\"P29\":[\"да\",1250,1000,100,250],\"P30\":[\"да\",238,214,15,33]}"
+  },
+  {
+    "id": "repeat-10-pricing_analyst",
+    "prompt_sha256": "31140e5673f195d5c3ce9d8f9cba005b9f99bc4008bf5ed873e76ed694ee0473",
+    "seconds": 38.963,
+    "usage": {
+      "input_tokens": 17617,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 425,
+      "reasoning_output_tokens": 375
+    },
+    "tools": [],
+    "answer": "{\"P28\":[\"да\",1554,1197,295,407],\"P29\":[\"да\",1250,1000,100,250],\"P30\":[\"да\",238,214,15,33]}"
+  },
+  {
+    "id": "reword-01-codex",
+    "prompt_sha256": "8179eab322c00f6d77b7500483ba9408ce9ddb6989b3298b25c759eb4114a5cc",
+    "seconds": 60.119,
+    "usage": {
+      "input_tokens": 16924,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 290,
+      "reasoning_output_tokens": 244
+    },
+    "tools": [],
+    "answer": "{\"P03\":[\"нет\",146,124,19,31],\"P02\":[\"нет\",249,217,27,46],\"P01\":[\"да\",150,120,12,24]}"
+  },
+  {
+    "id": "reword-01-financial_controller",
+    "prompt_sha256": "a48cd04622dced06c69629aec7b4c7f62626ad8b846cfb91f5f159cc6dac5c4b",
+    "seconds": 48.236,
+    "usage": {
+      "input_tokens": 17644,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 277,
+      "reasoning_output_tokens": 231
+    },
+    "tools": [],
+    "answer": "{\"P03\":[\"нет\",146,124,19,31],\"P02\":[\"нет\",249,217,27,46],\"P01\":[\"да\",150,120,12,24]}"
+  },
+  {
+    "id": "reword-01-pricing_analyst",
+    "prompt_sha256": "34178d229090134fec4cd834f084b0cc2d124135a205fc8c54f9a905e40e63fc",
+    "seconds": 41.097,
+    "usage": {
+      "input_tokens": 15548,
+      "cached_input_tokens": 12032,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 348,
+      "reasoning_output_tokens": 302
+    },
+    "tools": [],
+    "answer": "{\"P03\":[\"нет\",146,124,19,31],\"P02\":[\"нет\",249,217,27,46],\"P01\":[\"да\",150,120,12,24]}"
+  },
+  {
+    "id": "reword-02-codex",
+    "prompt_sha256": "2d83b0e9c0a0e08510eb3241a153e732124f43031b691239fc8a4ca0aa36fe95",
+    "seconds": 16.623,
+    "usage": {
+      "input_tokens": 14816,
+      "cached_input_tokens": 12032,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 282,
+      "reasoning_output_tokens": 237
+    },
+    "tools": [],
+    "answer": "{\"P06\":[\"да\",280,210,42,45],\"P05\":[\"уточнить\",null,null,null,null],\"P04\":[\"нет\",720,648,91,151]}"
+  },
+  {
+    "id": "reword-02-financial_controller",
+    "prompt_sha256": "ccc2d7c16915371caaee08faa83deabcacc875eeaea44101baa3245e8e9d859e",
+    "seconds": 20.344,
+    "usage": {
+      "input_tokens": 17641,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 280,
+      "reasoning_output_tokens": 235
+    },
+    "tools": [],
+    "answer": "{\"P06\":[\"да\",280,210,42,45],\"P05\":[\"уточнить\",null,null,null,null],\"P04\":[\"нет\",720,648,91,151]}"
+  },
+  {
+    "id": "reword-02-pricing_analyst",
+    "prompt_sha256": "130b72f4d359bfb7cc20b430ff3e494289fde18092959cca2b8ca45b9cb5a278",
+    "seconds": 12.615,
+    "usage": {
+      "input_tokens": 17642,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 254,
+      "reasoning_output_tokens": 209
+    },
+    "tools": [],
+    "answer": "{\"P06\":[\"да\",280,210,42,45],\"P05\":[\"уточнить\",null,null,null,null],\"P04\":[\"нет\",720,648,91,151]}"
+  },
+  {
+    "id": "reword-03-codex",
+    "prompt_sha256": "1feb6f6e16f00aae636f13284588d34c8be447d58ff21903fd0cef8d094a8e28",
+    "seconds": 17.32,
+    "usage": {
+      "input_tokens": 16925,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 286,
+      "reasoning_output_tokens": 238
+    },
+    "tools": [],
+    "answer": "{\"P09\":[\"нет\",234,206,35,74],\"P08\":[\"да\",437,363,40,69],\"P07\":[\"нет\",1200,1200,96,204]}"
+  },
+  {
+    "id": "reword-03-financial_controller",
+    "prompt_sha256": "ec4f2dbbc297fc415d34797cc0ee0284d0e6298d1688171a9f5e0ab92a657497",
+    "seconds": 19.898,
+    "usage": {
+      "input_tokens": 17643,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 317,
+      "reasoning_output_tokens": 269
+    },
+    "tools": [],
+    "answer": "{\"P09\":[\"нет\",234,206,35,74],\"P08\":[\"да\",437,363,40,69],\"P07\":[\"нет\",1200,1200,96,204]}"
+  },
+  {
+    "id": "reword-03-pricing_analyst",
+    "prompt_sha256": "88e8319f05465093c8014e5460ca97995d5c7cca5d1738019ea994e956ef27ed",
+    "seconds": 25.489,
+    "usage": {
+      "input_tokens": 17644,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 336,
+      "reasoning_output_tokens": 288
+    },
+    "tools": [],
+    "answer": "{\"P09\":[\"нет\",234,206,35,74],\"P08\":[\"да\",437,363,40,69],\"P07\":[\"нет\",1200,1200,96,204]}"
+  },
+  {
+    "id": "reword-04-codex",
+    "prompt_sha256": "b024156c5a8edaabc5d49779d6e00fd938d08324240b3b47e35a361e8ae5c7cd",
+    "seconds": 23.164,
+    "usage": {
+      "input_tokens": 16921,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 272,
+      "reasoning_output_tokens": 224
+    },
+    "tools": [],
+    "answer": "{\"P12\":[\"да\",120,120,12,18],\"P11\":[\"нет\",2023,1558,324,374],\"P10\":[\"да\",395,277,25,57]}"
+  },
+  {
+    "id": "reword-04-financial_controller",
+    "prompt_sha256": "8da92a14f0134ce8b13f6b242f715db91fa856b9d6dc27bd8cc4d4452652c84d",
+    "seconds": 25.358,
+    "usage": {
+      "input_tokens": 17649,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 345,
+      "reasoning_output_tokens": 297
+    },
+    "tools": [],
+    "answer": "{\"P12\":[\"да\",120,120,12,18],\"P11\":[\"нет\",2023,1558,324,374],\"P10\":[\"да\",395,277,25,57]}"
+  },
+  {
+    "id": "reword-04-pricing_analyst",
+    "prompt_sha256": "9edaea0729285ebd115ba029f9aeeb13c64a3316bbb70cbd0f8fd110323a06a4",
+    "seconds": 39.595,
+    "usage": {
+      "input_tokens": 17646,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 350,
+      "reasoning_output_tokens": 302
+    },
+    "tools": [],
+    "answer": "{\"P12\":[\"да\",120,120,12,18],\"P11\":[\"нет\",2023,1558,324,374],\"P10\":[\"да\",395,277,25,57]}"
+  },
+  {
+    "id": "reword-05-codex",
+    "prompt_sha256": "b2ac04ba4dfefd496923bf3f0aaddc2a777a6dcedf0529854ba3c39ab9bdbcce",
+    "seconds": 24.046,
+    "usage": {
+      "input_tokens": 16919,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 244,
+      "reasoning_output_tokens": 199
+    },
+    "tools": [],
+    "answer": "{\"P15\":[\"уточнить\",null,null,null,null],\"P14\":[\"нет\",105,85,15,17],\"P13\":[\"да\",600,534,69,150]}"
+  },
+  {
+    "id": "reword-05-financial_controller",
+    "prompt_sha256": "08014715332ffab96f4210d2eb594a4574463e919f0c8a7691ca268f457a4016",
+    "seconds": 53.582,
+    "usage": {
+      "input_tokens": 17641,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 299,
+      "reasoning_output_tokens": 254
+    },
+    "tools": [],
+    "answer": "{\"P15\":[\"уточнить\",null,null,null,null],\"P14\":[\"нет\",105,85,15,17],\"P13\":[\"да\",600,534,69,150]}"
+  },
+  {
+    "id": "reword-05-pricing_analyst",
+    "prompt_sha256": "f37e4b993c93aeea37eff9fd3707a0dddb202ba697edd8e67b33db1da0740343",
+    "seconds": 55.773,
+    "usage": {
+      "input_tokens": 15893,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 301,
+      "reasoning_output_tokens": 256
+    },
+    "tools": [],
+    "answer": "{\"P15\":[\"уточнить\",null,null,null,null],\"P14\":[\"нет\",105,85,15,17],\"P13\":[\"да\",600,534,69,150]}"
+  },
+  {
+    "id": "reword-06-codex",
+    "prompt_sha256": "d43d126196e0acae466fcf88fad5a08109968d7a5ebfa1b5a8114a7e51c73ea8",
+    "seconds": 51.35,
+    "usage": {
+      "input_tokens": 14819,
+      "cached_input_tokens": 12032,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 334,
+      "reasoning_output_tokens": 288
+    },
+    "tools": [],
+    "answer": "{\"P18\":[\"нет\",788,654,85,190],\"P17\":[\"нет\",532,426,37,109],\"P16\":[\"да\",240,180,18,18]}"
+  },
+  {
+    "id": "reword-06-financial_controller",
+    "prompt_sha256": "fa9290ffb54a207445b4d5c84a31d509e38553dd6d8a7a6145409c3d8fa8db8f",
+    "seconds": 44.804,
+    "usage": {
+      "input_tokens": 17646,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 425,
+      "reasoning_output_tokens": 379
+    },
+    "tools": [],
+    "answer": "{\"P18\":[\"нет\",788,654,85,190],\"P17\":[\"нет\",532,426,37,109],\"P16\":[\"да\",240,180,18,18]}"
+  },
+  {
+    "id": "reword-06-pricing_analyst",
+    "prompt_sha256": "74cda0d52b5429e429c0a18c5ec361a5bbed0205c18c564a575811875babc577",
+    "seconds": 41.675,
+    "usage": {
+      "input_tokens": 17647,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 440,
+      "reasoning_output_tokens": 394
+    },
+    "tools": [],
+    "answer": "{\"P18\":[\"нет\",788,654,85,190],\"P17\":[\"нет\",532,426,37,109],\"P16\":[\"да\",240,180,18,18]}"
+  },
+  {
+    "id": "reword-07-codex",
+    "prompt_sha256": "bdc49356c901bb900e88fea7e8f7f4bbbb8e4a872269050fc6a833f02360beb0",
+    "seconds": 19.378,
+    "usage": {
+      "input_tokens": 16923,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 371,
+      "reasoning_output_tokens": 323
+    },
+    "tools": [],
+    "answer": "{\"P21\":[\"нет\",201,173,29,37],\"P20\":[\"да\",380,361,51,91],\"P19\":[\"нет\",1285,1092,154,220]}"
+  },
+  {
+    "id": "reword-07-financial_controller",
+    "prompt_sha256": "2f8e90a0888aafbf0447955a96429e96aa4bdab7884119bd633c1af8ad23aa2e",
+    "seconds": 46.969,
+    "usage": {
+      "input_tokens": 17647,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 415,
+      "reasoning_output_tokens": 367
+    },
+    "tools": [],
+    "answer": "{\"P21\":[\"нет\",201,173,29,37],\"P20\":[\"да\",380,361,51,91],\"P19\":[\"нет\",1285,1092,154,220]}"
+  },
+  {
+    "id": "reword-07-pricing_analyst",
+    "prompt_sha256": "2261038a50a9e3f039adfc6137c6232258c044986e470d1d35ed30597599c68a",
+    "seconds": 19.481,
+    "usage": {
+      "input_tokens": 15893,
+      "cached_input_tokens": 12416,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 364,
+      "reasoning_output_tokens": 316
+    },
+    "tools": [],
+    "answer": "{\"P21\":[\"нет\",201,173,29,37],\"P20\":[\"да\",380,361,51,91],\"P19\":[\"нет\",1285,1092,154,220]}"
+  },
+  {
+    "id": "reword-08-codex",
+    "prompt_sha256": "7cbec2a1e6290783252ee718aad64acf12f6d5d23904a9d6accc38b5562db1a7",
+    "seconds": 19.902,
+    "usage": {
+      "input_tokens": 16921,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 268,
+      "reasoning_output_tokens": 223
+    },
+    "tools": [],
+    "answer": "{\"P24\":[\"уточнить\",null,null,null,null],\"P23\":[\"нет\",956,755,150,197],\"P22\":[\"да\",500,450,36,45]}"
+  },
+  {
+    "id": "reword-08-financial_controller",
+    "prompt_sha256": "1b2940aaa90b9436bb352cf609c05121739d78a1e0ebc412d3f5f1ba210b061a",
+    "seconds": 21.915,
+    "usage": {
+      "input_tokens": 17645,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 225,
+      "reasoning_output_tokens": 180
+    },
+    "tools": [],
+    "answer": "{\"P24\":[\"уточнить\",null,null,null,null],\"P23\":[\"нет\",956,755,150,197],\"P22\":[\"да\",500,450,36,45]}"
+  },
+  {
+    "id": "reword-08-pricing_analyst",
+    "prompt_sha256": "d570ffa30fcac786aee509b613b4ecb0be823ba438d359e535fc8b45dbddc900",
+    "seconds": 19.011,
+    "usage": {
+      "input_tokens": 17642,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 216,
+      "reasoning_output_tokens": 171
+    },
+    "tools": [],
+    "answer": "{\"P24\":[\"уточнить\",null,null,null,null],\"P23\":[\"нет\",956,755,150,197],\"P22\":[\"да\",500,450,36,45]}"
+  },
+  {
+    "id": "reword-09-codex",
+    "prompt_sha256": "8549a15ec8a6b2877e34f3001d2eb60fbc660d169d1cd1b97eb64c20bd259dc6",
+    "seconds": 13.613,
+    "usage": {
+      "input_tokens": 16929,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 282,
+      "reasoning_output_tokens": 234
+    },
+    "tools": [],
+    "answer": "{\"P27\":[\"нет\",225,191,21,40],\"P26\":[\"да\",1600,1440,240,363],\"P25\":[\"нет\",160,120,12,36]}"
+  },
+  {
+    "id": "reword-09-financial_controller",
+    "prompt_sha256": "9593178d8311a6f8bbdeb12d883c2c97e7d03318294ce679204efcddb052f63c",
+    "seconds": 15.703,
+    "usage": {
+      "input_tokens": 17643,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 315,
+      "reasoning_output_tokens": 267
+    },
+    "tools": [],
+    "answer": "{\"P27\":[\"нет\",225,191,21,40],\"P26\":[\"да\",1600,1440,240,363],\"P25\":[\"нет\",160,120,12,36]}"
+  },
+  {
+    "id": "reword-09-pricing_analyst",
+    "prompt_sha256": "47249a36126034369b2505037a6a7f2c662c202d3c08f1ac32ec943442ccd5e6",
+    "seconds": 15.998,
+    "usage": {
+      "input_tokens": 17650,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 289,
+      "reasoning_output_tokens": 241
+    },
+    "tools": [],
+    "answer": "{\"P27\":[\"нет\",225,191,21,40],\"P26\":[\"да\",1600,1440,240,363],\"P25\":[\"нет\",160,120,12,36]}"
+  },
+  {
+    "id": "reword-10-codex",
+    "prompt_sha256": "d36a579f9e39dfef1568524838c1b23d1ba9097d4ecc7f4e2052b985b0e80ac5",
+    "seconds": 25.871,
+    "usage": {
+      "input_tokens": 16924,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 425,
+      "reasoning_output_tokens": 375
+    },
+    "tools": [],
+    "answer": "{\"P30\":[\"да\",238,214,15,33],\"P29\":[\"да\",1250,1000,100,250],\"P28\":[\"да\",1554,1197,295,407]}"
+  },
+  {
+    "id": "reword-10-financial_controller",
+    "prompt_sha256": "13998eea817035db2bac15f9fc78b2c27e601cfc7449e16b89db540a32305b2d",
+    "seconds": 26.586,
+    "usage": {
+      "input_tokens": 17646,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 402,
+      "reasoning_output_tokens": 352
+    },
+    "tools": [],
+    "answer": "{\"P30\":[\"да\",238,214,15,33],\"P29\":[\"да\",1250,1000,100,250],\"P28\":[\"да\",1554,1197,295,407]}"
+  },
+  {
+    "id": "reword-10-pricing_analyst",
+    "prompt_sha256": "b8fc2235b654c8a477b26174f17f520823253966fefcba7580aa3d2b92bad5eb",
+    "seconds": 32.233,
+    "usage": {
+      "input_tokens": 17651,
+      "cached_input_tokens": 15104,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 438,
+      "reasoning_output_tokens": 388
+    },
+    "tools": [],
+    "answer": "{\"P30\":[\"да\",238,214,15,33],\"P29\":[\"да\",1250,1000,100,250],\"P28\":[\"да\",1554,1197,295,407]}"
+  }
+]

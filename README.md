@@ -208,6 +208,7 @@ python3 .agents/skills/jebiga/scripts/jebiga.py new --team guide
 
 В этих отчётах можно проверить ответы, время и расход токенов. В задачах с полными вводными команда иногда обходилась дороже при том же результате.
 
+- [Расчёт цен для 30 заказов. Как меняются ответы при повторе и переформулировке](docs/finance-trial/README.md)
 - [Изменение условий в трёх проектах](docs/continuity/README.md) · [Повторить проверку без модели](docs/continuity/replay.md)
 - [Codex и отдельные специалисты на 20 заданиях](docs/comparison/README.md) · [Исходные ответы](docs/comparison/observations.jsonl)
 - [Бизнес-план мастерской с подбором команды](docs/workshop/README.md)

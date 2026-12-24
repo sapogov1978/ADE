@@ -1,0 +1,35 @@
+{
+  "component": "finance",
+  "core": "0.23.0",
+  "management": "0.25.0",
+  "roles": "0.22.0",
+  "components": "0.17.0",
+  "source": "a67203dd64091b7f6db927ad23b3e68b701ed526",
+  "candidates": [
+    "pricing_analyst",
+    "financial_director",
+    "financial_modeler",
+    "financial_risk_analyst",
+    "budget_analyst",
+    "investment_analyst",
+    "financial_analyst",
+    "financial_controller"
+  ],
+  "issuer": "jebiga_staffing",
+  "status": "admitted",
+  "pair": {
+    "MARGIN_PRICING": "pricing_analyst",
+    "VERIFY_MARGIN_PRICING": "financial_controller"
+  },
+  "skills": {
+    "MARGIN_PRICING": {
+      "pricing_analysis": 2,
+      "estimate_review": 1,
+      "apply_margin_pricing": 2
+    },
+    "VERIFY_MARGIN_PRICING": {
+      "estimate_review": 3,
+      "apply_margin_pricing": 3
+    }
+  }
+}
