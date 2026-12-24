@@ -7,7 +7,7 @@ from math import isfinite
 
 import teams
 
-from . import budget, plan
+from . import budget, plan, proportional, verification
 from .qualification import IDENT, proof, read_log, text
 
 TRANSITIONS = {
@@ -55,12 +55,21 @@ def prepare(doc, data, team, methods, state, previous):
     jobs = {}
     for job in doc["tasks"]:
         work = job["id"]
-        row = plan.fields(timings[work], ["track", "minutes", "priority"])
+        row = plan.fields(timings[work], ["track", "minutes", "priority"], ["control"])
         if text(row["track"], "track", IDENT) not in data["tracks"]:
             raise ValueError("Укажите направление задания.")
         positive(row["minutes"])
         positive(row["priority"])
         jobs[work] = dict(job, **row)
+        if "control" in row:
+            mode = proportional.route(row["control"])["mode"]
+            if mode == "hold":
+                raise ValueError("Сначала устраните неопределённость задания " + work)
+            # Для свободного текста в согласованном графике сохраняется обычная приёмка.
+            description = " ".join(job[key] for key in ("result", "inputs", "acceptance", "stop"))
+            if mode == "single" or verification.quantitative(description):
+                mode = "independent"
+            jobs[work]["mode"] = mode
     for name, track in data["tracks"].items():
         group = [job for job in jobs.values() if job["track"] == name]
         if not group:
@@ -82,6 +91,7 @@ def prepare(doc, data, team, methods, state, previous):
                     work not in prior
                     or previous["data"].get("basis_refs", []) != data["basis_refs"]
                     or proof(state.task, state.finished["proof"]) != state.finished["checksum"]
+                    or doc_task_keys(prior[work]) != doc_task_keys(jobs[work])
                     or any(prior[work][k] != jobs[work][k] for k in doc_task_keys(jobs[work]))
                     or any("carry" not in jobs[d] for d in jobs[work]["depends"])
                 ):
@@ -180,6 +190,7 @@ def schedule(state, row, log):
         for unit, cost in job["cost"].items():
             planned[unit] = planned.get(unit, 0) + budget.amount(cost)
         nodes[key]["planned_minutes"] = job["minutes"]
+        nodes[key]["mode"] = job.get("mode", "independent")
         if nodes[key].get("started") and nodes[key]["state"] != "closed":
             elapsed = datetime.fromisoformat(plan.now()) - datetime.fromisoformat(nodes[key]["started"])
             nodes[key]["age_minutes"] = int(elapsed.total_seconds() // 60)
@@ -233,6 +244,9 @@ def transition(root, state, row, log, args):
         position["started"] = plan.now()
     if event == "submit":
         position.update(proof=text(args.proof, "proof"), checksum=proof(state.task, args.proof))
+        check = row["jobs"][work].get("control", {}).get("check")
+        if check:
+            position["check"] = proportional.match(state.task, args.proof, check, position["checksum"])
     if event in ("revise", "accept"):
         reviewer = text(args.reviewer, "reviewer", IDENT)
         if reviewer.casefold() == node["agent"].casefold() or reviewer not in {

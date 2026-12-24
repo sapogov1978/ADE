@@ -10,7 +10,7 @@ import workspace
 
 import teams
 
-from . import audit, execution, plan, practice, verification
+from . import audit, execution, plan, practice, proportional, verification
 from .qualification import IDENT, digest, levels, proof, text
 
 JOURNAL = "management-history.json"
@@ -21,6 +21,7 @@ def commands(parser):
     cmd = parser.add_parser("manage", help="Обосновать подходы и вести согласованный график")
     cmd.add_argument("task")
     actions = cmd.add_subparsers(dest="action", required=True)
+    proportional.commands(actions)
     for action in (
         "methods",
         "status",
@@ -357,6 +358,8 @@ def status(state, team, log, handoff):
 
 
 def run(api, state, team, args, require_handoff):
+    if args.action in proportional.ACTIONS:
+        return proportional.run(api, state, args)
     if not team or not team.config.get("governance"):
         raise ValueError("Подключите компонент management_methods.")
     action, task = args.action, state.task
@@ -446,6 +449,11 @@ def run(api, state, team, args, require_handoff):
                     node = execution.positions(row, log)[args.work]
                     event["position"]["verification"] = verification.document(
                         api.STATE, task, args, node["agent"], [event, node["grant"]])
+                    position = event["position"]
+                    if (position.get("check") and position["verification"] is None
+                            and row["jobs"][args.work]["mode"] == "automatic"
+                            and not state.req.profile.get("review_work")):
+                        position["state"] = "accepted"
                 elif args.for_review or args.review or args.prepared_by:
                     raise ValueError("Для step пересчёт нужен при forecast или submit.")
     event["at"] = plan.now()
@@ -583,4 +591,9 @@ def preview(row, methods, status):
         lines.extend(["```", ""])
         for key, job in row["jobs"].items():
             lines.append(f"- **{key}** {job['result']} Приоритет {job['priority']}.")
+            if "control" in job:
+                policy = job["control"]
+                lines.append(f"Проверка — {job['mode']}. {policy['reason']}")
+                if "check" in policy:
+                    lines.append("Эталон — " + json.dumps(policy["check"], ensure_ascii=False))
     return "\n".join(lines)

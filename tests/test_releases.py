@@ -37,10 +37,10 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.20.0", "--components", "0.14.0",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.20.0", "--components", "0.15.0",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.22.0.zip"
-        with ZipFile(self.out / "jebiga-components-0.14.0.zip") as pack:
+        self.module = self.out / "jebiga-management-0.23.0.zip"
+        with ZipFile(self.out / "jebiga-components-0.15.0.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
         self.package = self.out / "jebiga-roles-0.20.0.json"

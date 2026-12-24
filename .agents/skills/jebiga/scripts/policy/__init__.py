@@ -23,7 +23,7 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 22, 0):
-        raise ValueError("Для management 0.22.0 установите JEBIGA Core 0.22.0 или новее.")
+        raise ValueError("Для management 0.23.0 установите JEBIGA Core 0.22.0 или новее.")
     core.workspace.GUARDS["fact"] = facts.guard
     api = core
 
@@ -102,6 +102,10 @@ def dispatch(repo, args):
         return
     if args.command == "budget":
         return manage_budget(repo, args)
+    if args.command == "manage" and args.task == "project" and args.action == "route":
+        from . import proportional
+        print(json.dumps(proportional.run(api, None, args), ensure_ascii=False, indent=2))
+        return
     task, rev = api.open_task(args.task)
     if args.command == "fact":
         with api.assignment_lock(api.STATE, "project.lock"), api.assignment_lock(task):

@@ -408,6 +408,15 @@ class ManagementTests(unittest.TestCase):
             },
             "jobs": {k: {"track": "line", "minutes": 10, "priority": 1} for k in "ABC"},
         }
+        proposal["jobs"]["B"]["control"] = {
+            "risk": "low", "complexity": "simple", "reversible": True, "uncertainty": "clear",
+            "obligations": [], "reason": "Сверить метку с утверждённым образцом",
+            "check": {"kind": "text", "expected": json.dumps({"result": "B"})},
+        }
+        proposal["jobs"]["C"]["control"] = dict(
+            proposal["jobs"]["B"]["control"], risk="high", reason="Обязательная приёмка",
+            check={"kind": "text", "expected": json.dumps({"result": "C"})},
+        )
         return self.file("proposal.json", proposal)
 
     def approve_audit(self):
@@ -485,6 +494,9 @@ class ManagementTests(unittest.TestCase):
             facts={"repeatable": "Журнал", "variation": "Разброс", "measurements": "Пробы"}, choice=["six_sigma"]
         )
         self.manage("propose", self.file("missing.json", bad), fail=True)
+        conflict = json.loads(path.read_text())
+        conflict["jobs"]["B"]["control"]["uncertainty"] = "conflict"
+        self.manage("propose", self.file("conflict.json", conflict), fail=True)
         self.manage("propose", path)
         self.cli("manage", self.n, "decide", "approve", "--statement", "Да", "--base", "0", fail=True)
         preview = self.cli("manage", self.n, "preview")
@@ -498,6 +510,8 @@ class ManagementTests(unittest.TestCase):
         self.assertIn("schedule", json.loads(self.cli("plan", self.n, "handoff")))
         status = self.manage("status")
         self.assertEqual(status["critical_path"], ["A", "B"])
+        self.assertEqual([status["jobs"][job]["mode"] for job in "ABC"],
+                         ["independent", "automatic", "independent"])
         self.assertEqual(status["critical_minutes"], 20)
         self.assertEqual(status["dependency_ready"], ["A", "C"])
         self.step("B", "assign", fail=True)
@@ -565,8 +579,13 @@ class ManagementTests(unittest.TestCase):
             self.step(work, "assign")
             self.step(work, "start")
             evidence = self.file(work + ".json", {"result": work})
+            if work == "B":
+                self.step(work, "submit", "--proof", "cost.md", fail=True)
             self.step(work, "submit", "--proof", evidence.name)
-            self.step(work, "accept", "--reviewer", "executive")
+            if work == "B":
+                self.assertEqual(self.manage("status")["jobs"]["B"]["state"], "accepted")
+            else:
+                self.step(work, "accept", "--reviewer", "executive")
             self.cli("qualify", self.n, "finish", work, "--proof", evidence.name, "--reason", "Принято")
         self.assertEqual(self.manage("status")["critical_minutes"], 0)
         self.cli("result", self.n, stdin="Нет протокола", fail=True)
