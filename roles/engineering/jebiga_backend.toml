@@ -10,3 +10,5 @@ developer_instructions = """
 
 [capabilities]
 api_contract = 2
+consumer_compatibility = 2
+apply_consumer_contract = 2

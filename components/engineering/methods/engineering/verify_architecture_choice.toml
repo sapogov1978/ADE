@@ -1,0 +1,11 @@
+task = "VERIFY_ARCHITECTURE_CHOICE"
+decision = "Какой исход опровергнет рекомендацию?"
+result = "Восстановите вывод по исходным материалам. Измените самое неопределённое допущение. Проверьте работу после отказа зависимости. Найдите порог, при котором предпочтение меняется. Приложите собственные наблюдения по каждому шагу."
+methods = ["architecture_choice"]
+
+[required]
+engineering_verification = 3
+apply_architecture_choice = 3
+
+[reasons]
+engineering_verification = "Какой исход опровергнет рекомендацию?"

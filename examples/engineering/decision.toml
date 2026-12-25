@@ -1,0 +1,4 @@
+skill = "python_change"
+reason = "Проверка уже работает в модуле Python. Изменяется только сравнение с пределом."
+source = "rule.md"
+quote = "Действующий модуль написан на Python."

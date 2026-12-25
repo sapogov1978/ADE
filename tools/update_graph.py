@@ -78,6 +78,8 @@ def add_catalog(root):
         part = tomllib.loads(file.read_text(encoding="utf-8"))
         for name in part.get("needs", []):
             connect(node, parts[name][0], "uses", file)
+        for name in part.get("optional_needs", []):
+            connect(node, parts[name][0], "conditionally_uses", file)
         for name in part.get("requires", []):
             connect(node, roles[name], "requires", file)
         if "audit" in part:

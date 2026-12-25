@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 import teams
 
-from . import verification
+from . import evidence, verification
 from .qualification import IDENT, digest, levels, proof, text
 
 
@@ -43,6 +43,8 @@ def link(url):
 
 
 def validate(item):
+    if "evidence" in item:
+        evidence.validate(item["evidence"])
     data = item.get("practice")
     fields = ("skill", "principle", "terms", "inputs", "limits", "fallback", "technique", "example",
               "counterexample", "pass")
@@ -117,17 +119,20 @@ def summary(item):
     result = dict(name=item["name"], version=item["version"], required=item["required"],
                   title=item.get("title", item.get("description")), source=item["source"],
                   checked=item["checked"], age_days=(date.today() - date.fromisoformat(item["checked"])).days)
-    if item.get("domain") in ("staffing", "facts", "finance", "marketing", "publishing"):
+    if item.get("domain") in ("staffing", "facts", "finance", "marketing", "publishing", "engineering"):
         result["sources"] = sources(item)
     return result
 
 
 def template(item):
-    return {
+    result = {
         "work": "", "review_work": "", "inputs": "", "limits": "", "conclusion": "", "calculations": [],
         "steps": [{"id": step["id"], "result": "", "file": "", "quote": ""}
                   for step in item["practice"]["steps"]],
     }
+    if "evidence" in item:
+        result.update(target="", runs={row["id"]: "" for row in item["evidence"]["runs"]})
+    return result
 
 
 def bind(profile, methods):
@@ -188,6 +193,10 @@ def check(state, item, scope, context, *, preview=False, author=None):
         files[source] = proof(state.task, source)
         if text(row["quote"], "quote") not in teams.read_file(state.task, source):
             raise ValueError("Нет цитаты в доказательстве шага " + step["id"])
+    if "evidence" in item:
+        evidence.validate_runs(state.task, item["evidence"], report, files)
+        evidence.unique(report["steps"], "result")
+        evidence.unique(report["steps"], "quote", files)
     verification.equations(report)
     values = verification.calculations(report["calculations"])
     if item.get("calculation_required") and not values:
@@ -196,8 +205,12 @@ def check(state, item, scope, context, *, preview=False, author=None):
         raise ValueError("Для финансовой методики нужен расчёт по исходным данным.")
     revision = digest([state.task.name, scope, context, item, writer, reviewer, report, files])
     if preview:
-        return {"revision": revision, "author": writer, "reviewer": reviewer, "recalculate": list(values),
-                "checks": {step["id"]: step["check"] for step in expected}}
+        result = {"revision": revision, "author": writer, "reviewer": reviewer, "recalculate": list(values),
+                  "checks": {step["id"]: step["check"] for step in expected}}
+        if "evidence" in item:
+            result["target_sha256"] = files[report["target"]]
+            result["check_template"] = {s["id"]: dict(finding="", file="", quote="", sha256="") for s in expected}
+        return result
     path = base + ".review.json"
     files[path] = proof(state.task, path)
     review = json.loads(teams.read_file(state.task, path))
@@ -208,10 +221,13 @@ def check(state, item, scope, context, *, preview=False, author=None):
             or review["decision"] != "approve"):
         raise ValueError("Сверьте решение, проверяющего и редакцию отчёта методики.")
     exact(review["checks"], [step["id"] for step in expected])
-    for step in expected:
-        note = text(review["checks"][step["id"]], step["id"])
-        if note == step["check"]:
-            raise ValueError("Запишите результат проверки вместо контрольного вопроса.")
+    if "evidence" in item:
+        evidence.validate_review(state.task, expected, review["checks"], files)
+    else:
+        for step in expected:
+            note = text(review["checks"][step["id"]], step["id"])
+            if note == step["check"]:
+                raise ValueError("Запишите результат проверки вместо контрольного вопроса.")
     verification.equations(review)
     return {"revision": revision, "author": writer, "reviewer": reviewer, "files": files}
 

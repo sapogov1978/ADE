@@ -24,6 +24,7 @@ def commands(parser):
     define.add_argument("profile", type=Path)
     define.add_argument("--catalog", type=Path, required=True)
     define.add_argument("--method", action="append", default=[], help="Добавить требования пакета из снимка команды")
+    define.add_argument("--specialization", help="Файл решения о специализации в каталоге задачи")
     actions.add_parser("status", help="Показать допуски по всем заданиям")
     withdraw = actions.add_parser("withdraw", help="Снять задание по решению заказчика")
     withdraw.add_argument("work")
@@ -88,7 +89,28 @@ def proof(task, file):
         return file_digest(stream, "sha256").hexdigest()
 
 
-def read_definition(path, catalog_path, methods=(), *, task=None, extra_methods=()):
+def bind_specialization(task, profile, catalog, methods, filename):
+    categories = {item["evidence"]["specialization"] for item in methods
+                  if "specialization" in item.get("evidence", {})}
+    if not categories and filename is None:
+        return
+    if len(categories) != 1 or not filename:
+        raise ValueError("Укажите одно решение через --specialization для методик одной специализации.")
+    decision = tomllib.loads(read_file(task, filename))
+    if decision.keys() != {"skill", "reason", "source", "quote"}:
+        raise ValueError("Укажите skill, reason, source и quote в решении о специализации.")
+    skill = text(decision["skill"], "skill", NAME)
+    if not isinstance(catalog.get(skill), dict) or catalog[skill].get("category") not in categories:
+        raise ValueError("Специализация не соответствует категории методики.")
+    source = text(decision["source"], "source")
+    if source == filename or text(decision["quote"], "quote") not in read_file(task, source):
+        raise ValueError("Подтвердите специализацию отдельным источником и точной цитатой.")
+    profile["required"][skill] = max(2, profile["required"].get(skill, 0))
+    profile["reasons"][skill] = text(decision["reason"], "reason")
+    profile["specialization"] = {path: proof(task, path) for path in (filename, source)}
+
+
+def read_definition(path, catalog_path, methods=(), *, task=None, extra_methods=(), specialization=None):
     from .verification import directive
     profile = tomllib.loads(checked(path).read_text(encoding="utf-8"))
     requested = strings(profile, "methods", NAME)
@@ -144,6 +166,7 @@ def read_definition(path, catalog_path, methods=(), *, task=None, extra_methods=
     if set(data) != {"competencies"} or not isinstance(data["competencies"], dict):
         raise ValueError("В каталоге нужен раздел competencies.")
     catalog = data["competencies"]
+    bind_specialization(task, profile, catalog, methods, specialization)
     used = {}
     pending = set(profile["required"]) | set(profile.get("preferred", {}))
     while pending:
@@ -293,8 +316,9 @@ class Registry:
         self.log.append(item)
         return item
 
-    def define(self, path, catalog_path, names=()):
-        profile, catalog = read_definition(path, catalog_path, task=self.task, extra_methods=names)
+    def define(self, path, catalog_path, names=(), specialization=None):
+        profile, catalog = read_definition(path, catalog_path, task=self.task, extra_methods=names,
+                                           specialization=specialization)
         if "basis_refs" in profile:
             workspace.basis(self.task).check(profile["basis_refs"])
         work = profile["task"]
@@ -759,6 +783,14 @@ class Registry:
             raise ValueError("Нужно решение withdrawal о снятии именно этого задания.")
 
     def check_basis(self):
+        binding = self.req.profile.get("specialization")
+        if binding:
+            for name, checksum in binding.items():
+                if proof(self.task, name) != checksum:
+                    raise ValueError("Основание специализации изменилось. Пересмотрите профиль задания.")
+            for peer in self.counterparts():
+                if peer in self.profiles and self.profiles[peer]["profile"].get("specialization") != binding:
+                    raise ValueError("Согласуйте специализацию автора и проверяющего.")
         if self.withdrawal:
             raise ValueError("Задание снято. Для возобновления нужна новая редакция профиля.")
         if "basis_refs" in self.req.profile:
@@ -828,7 +860,7 @@ class Registry:
 
     def run(self, args, accepted_review=None):
         if args.action == "define":
-            return self.define(args.profile, args.catalog, args.method)
+            return self.define(args.profile, args.catalog, args.method, args.specialization)
         if args.action == "status":
             return self.status()
         self.select(args.work)

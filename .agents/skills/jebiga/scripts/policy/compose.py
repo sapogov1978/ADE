@@ -20,6 +20,7 @@ FIELDS = {
     "card",
     "methods",
     "optional_methods",
+    "optional_needs",
     "tools",
     "qualification_required",
     "service_required",
@@ -88,7 +89,7 @@ def describe(read, name):
         teams.field(data, key)
     if "card" in data:
         teams.field(data, "card")
-    for field, pattern in (("needs", teams.NAME), ("requires", teams.ROLE)):
+    for field, pattern in (("needs", teams.NAME), ("optional_needs", teams.NAME), ("requires", teams.ROLE)):
         teams.strings(data, field, pattern)
     for key in ("service_required", "qualification_required", *governance.FLAGS):
         if key in data and data[key] is not True:
@@ -133,6 +134,8 @@ def method_options(part, read, state):
         options[item["name"]] = {
             key: item[key] for key in ("title", "version", "when", "exclude", "output", "required")
         } | {key: item["practice"][key] for key in ("inputs", "limits")}
+        if "evidence" in item:
+            options[item["name"]]["evidence"] = item["evidence"]
     return options
 
 
@@ -148,7 +151,7 @@ def listing(keys, read, *, selected=(), state=None):
             part = describe(read, file.parent.name)
             parts[part["name"]] = {
                 k: part[k]
-                for k in ("description", "requires", "needs", "service_required", "expertise", "audit")
+                for k in ("description", "requires", "needs", "optional_needs", "service_required", "expertise", "audit")
                 if k in part
             }
             if part.get("optional_methods"):
@@ -212,7 +215,10 @@ def build(args, read, extensions=None):
         if part in chain:
             raise ValueError("Цикл компонентов — " + " → ".join((*chain, part)))
         data = describe(read, part)
-        for dep in data.get("needs", []):
+        needs = list(data.get("needs", []))
+        if part in selections:
+            needs.extend(data.get("optional_needs", []))
+        for dep in needs:
             include(dep, (*chain, part))
         for role in data.get("requires", []):
             if role not in flow["requires"]:
