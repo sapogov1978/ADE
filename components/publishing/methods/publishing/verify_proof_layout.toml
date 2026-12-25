@@ -1,0 +1,11 @@
+task = "VERIFY_PROOF_LAYOUT"
+decision = "Можно ли принять вывод по работе «Проверка готового документа»?"
+result = "Восстановить вывод по первичным свидетельствам. Проверить каждый шаг, ограничения и решение по одной редакции документа."
+methods = ["proof_layout"]
+
+[required]
+publishing_review = 3
+apply_proof_layout = 3
+
+[reasons]
+publishing_review = "Есть ли в файле скрытая подпись или закрытый адрес?"

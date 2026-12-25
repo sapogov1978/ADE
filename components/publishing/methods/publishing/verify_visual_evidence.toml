@@ -1,0 +1,12 @@
+task = "VERIFY_VISUAL_EVIDENCE"
+decision = "Можно ли принять вывод по работе «Проверка чисел и шкал на диаграмме»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции документа."
+access = ["calculation_review"]
+methods = ["visual_evidence"]
+
+[required]
+publishing_review = 3
+apply_visual_evidence = 3
+
+[reasons]
+publishing_review = "Можно ли принять целевое значение за достигнутый результат?"

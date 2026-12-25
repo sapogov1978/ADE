@@ -96,9 +96,9 @@ def method(raw, filename):
     teams.field(item, "family", teams.NAME)
     if "calculation_required" in item and item["calculation_required"] is not True:
         raise ValueError("Требование расчёта должно иметь значение true.")
-    if item.get("domain", "management") not in ("management", "staffing", "facts", "finance", "marketing"):
+    if item.get("domain", "management") not in ("management", "staffing", "facts", "finance", "marketing", "publishing"):
         raise ValueError("Проверьте область применения методики.")
-    if item.get("domain") in ("staffing", "facts", "finance", "marketing") and "practice" not in item:
+    if item.get("domain") in ("staffing", "facts", "finance", "marketing", "publishing") and "practice" not in item:
         raise ValueError("Для методики нужна процедура practice.")
     if date.fromisoformat(teams.field(item, "checked")) > date.today():
         raise ValueError("Дата проверки источника в будущем.")

@@ -1,0 +1,19 @@
+name = "publishing"
+description = "Редактура, диаграммы, внешние презентации и проверка готовых файлов."
+needs = ["recruiting"]
+
+instructions = '''
+Менеджер определяет читателя, его задачу, формат и допустимое раскрытие. Команда выбирает методики по рискам и материалам. Для простой правки достаточно одного исполнителя. Не поручайте заказчику подбор методик.
+
+Для выбранной процедуры передайте кадровой службе профили methods/publishing/<имя>.toml и methods/publishing/verify_<имя>.toml. Сверьте допуски автора и независимого проверяющего. Для численных выводов нужен независимый пересчёт. При нехватке компетенции укажите, какую проверку выполнить пока нельзя.
+
+Редактор и дизайнер предлагают правки авторам глав. После изменения текста, рисунка или раскрытия согласуйте новую редакцию с заказчиком. Для внешнего показа используйте только разрешённые фрагменты. Дополнительные документы готовьте по запросу.
+
+Перед передачей выпуска из плана выполните plan inspect с номером из plan publish. Для проверки выпуска сохраните ответ в отдельном файле задачи. Свяжите отчёт с этим файлом и его контрольной суммой по инструкции в .agents/skills/jebiga/references/publications.md. После рецензии укажите задание автора через plan inspect с параметром --review. Проверка файла не разрешает публикацию, рассылку или начало работ.
+'''
+
+[optional_methods]
+reader_path = ["methods/publishing/reader_path.methodology", "methods/publishing/reader_path.toml", "methods/publishing/verify_reader_path.toml"]
+visual_evidence = ["methods/publishing/visual_evidence.methodology", "methods/publishing/visual_evidence.toml", "methods/publishing/verify_visual_evidence.toml"]
+public_copy = ["methods/publishing/public_copy.methodology", "methods/publishing/public_copy.toml", "methods/publishing/verify_public_copy.toml"]
+proof_layout = ["methods/publishing/proof_layout.methodology", "methods/publishing/proof_layout.toml", "methods/publishing/verify_proof_layout.toml"]

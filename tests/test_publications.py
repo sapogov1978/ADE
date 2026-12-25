@@ -16,10 +16,10 @@ class TestPublications(unittest.TestCase):
         case.setUp()
         self.task = case.first
 
-    def setup_documents(self, name, *formats):
+    def setup_documents(self, name, *formats, picks=()):
         case = self.case
         case.staffed_project(name, "Подготовить материалы выставки", test_releases.ANALYST,
-                             parts=("interview", "planning"), formats=formats)
+                             parts=("interview", "planning"), formats=formats, picks=picks)
         case.admit_analyst()
         case.prepare_problem()
         shutil.copy(EXAMPLE / "observations.md", self.task)
@@ -80,6 +80,124 @@ class TestPublications(unittest.TestCase):
 
     def publish(self, name, *args):
         return (self.task / self.plan("publish", name, *args)["path"]).read_text()
+
+    def test_editorial_methods_and_independent_review(self):
+        roles = {"reader_path": "editor", "visual_evidence": "designer",
+                 "public_copy": "editor", "proof_layout": "designer"}
+        c = self.case
+        c.staffed_project("editorial", "Подготовить материалы для читателей",
+                          picks=tuple("publishing." + name for name in roles))
+        options = json.loads(c.run_cli(c.cli, "compose", "--list", "--from", c.components,
+                                      "--part", "publishing"))["parts"]["publishing"]["method_options"]
+        self.assertEqual(set(options), set(roles))
+        c.employee("editor", "jebiga_publication_editor")
+        c.employee("designer", "jebiga_information_designer")
+        c.run_cli(c.cli, "employee", "register", "checker", "jebiga_publication_reviewer", "--manual",
+                  "--access", "calculation_review", "--basis", "Независимый пересчёт")
+        methods = self.task / "team/methods"
+        for name, author in roles.items():
+            with self.subTest(name=name):
+                for prefix in ("", "verify_"):
+                    c.run_cli(c.cli, "qualify", self.task.name, "define",
+                              methods / "publishing" / (prefix + name + ".toml"),
+                              "--catalog", methods / "qualification/competencies.toml")
+                work, peer = name.upper(), "VERIFY_" + name.upper()
+                result = json.loads(c.staff("match", work, peer, "--issuer", "jebiga_staffing"))
+                self.assertEqual(result["action"], "candidate")
+                self.assertEqual(result["selected"], {work: author, peer: "checker"})
+                self.assertEqual(result["works"][peer]["requirements"]["required"]["apply_" + name], 3)
+
+    def test_review_is_bound_to_one_publication_even_if_bytes_match(self):
+        self.setup_documents("proof", "presentation", picks=("publishing.proof_layout",))
+        self.prepare()
+        first = self.plan("publish", "presentation")
+        second = self.plan("publish", "presentation")
+        self.assertEqual(first["sha256"], second["sha256"])
+        c = self.case
+        name, work, peer = "proof_layout", "PROOF_LAYOUT", "VERIFY_PROOF_LAYOUT"
+        self.plan("inspect", "1", "--review", "VERIFY", fail=True)
+        methods = self.task / "team/methods"
+        q = (c.cli, "qualify", self.task.name)
+        for prefix in ("", "verify_"):
+            c.run_cli(*q, "define", methods / "publishing" / (prefix + name + ".toml"),
+                      "--catalog", methods / "qualification/competencies.toml")
+        for number, code, agent, role in (
+            ("3", work, "layout_author", "jebiga_information_designer"),
+            ("4", peer, "layout_checker", "jebiga_publication_reviewer"),
+        ):
+            c.employee(agent, role)
+            c.propose("recruitment", role, "--employee", agent)
+            c.staff("approve", number, "--decision", "Проверить материалы выставки")
+            c.run_cli(*q, "candidate", code, agent, "--basis", "Подготовка материалов выставки")
+            c.issue(code, agent, "Можно ли принять PDF после просмотра HTML?")
+            proof = code + ".md"
+            (self.task / proof).write_text("Нужно отдельно проверить PDF.")
+            skills = {"fact_checking": 2, "apply_proof_layout": 2 if code == work else 3}
+            skills.update({"publishing_design": 2} if code == work else {"publishing_review": 3})
+            for skill, level in skills.items():
+                c.run_cli(*q, "record", code, agent, skill, str(level), "pass", "--reviewer", "jebiga_staffing",
+                          "--proof", proof, "--observed", "Отделил проверку HTML от проверки PDF")
+            c.run_cli(*q, "admit", code, agent, "--reason", "Проверка пройдена")
+        method = (c.cli, "method", self.task.name)
+        report = json.loads(c.run_cli(*method, "template", name))
+        folder = self.task / "method-results" / work
+        folder.mkdir(parents=True)
+        report.update(work=work, review_work=peer, inputs="Презентация", limits="HTML", conclusion="Читается")
+        receipt = self.task / "issue.json"
+        receipt.write_text(json.dumps(first))
+        for step in report["steps"]:
+            step.update(result="Проверено по файлу", file=first["path"], quote="По нему группа")
+        report["steps"][0].update(file=receipt.name, quote=first["sha256"])
+        (folder / (name + ".json")).write_text(json.dumps(report))
+        preview = json.loads(c.run_cli(*method, "check", name, work, "--context", work, "--for-review"))
+        self.plan("inspect", "1", "--review", work, fail=True)
+        review = dict(revision=preview["revision"], reviewer="layout_checker", decision="approve",
+                      checks={key: "Показ проверен" for key in preview["checks"]}, calculations=[])
+        (folder / (name + ".review.json")).write_text(json.dumps(review))
+        self.assertEqual(self.plan("inspect", "1", "--review", work)["review"]["methods"], [name])
+        self.plan("inspect", "2", "--review", work, fail=True)
+        receipt.write_text(json.dumps(second))
+        self.plan("inspect", "2", "--review", work, fail=True)
+
+    def test_inspection_checks_file_template_and_current_edition(self):
+        self.setup_documents("check_output", "presentation")
+        self.assertFalse((self.task / "team/methods/publishing").exists())
+        self.prepare()
+        folder = self.case.project / ".jebiga/extensions"
+        folder.mkdir(exist_ok=True)
+        custom = folder / "briefing.publication"
+        shutil.copy(EXAMPLE / custom.name, custom)
+        issue = self.plan("publish", "briefing", "--request", "Подготовить памятку")
+        history = self.plan("history")
+        self.assertEqual(self.plan("inspect", "1"), issue)
+        for number in ("0", "-1", "2"):
+            self.plan("inspect", number, fail=True)
+        path = self.task / issue["path"]
+        saved = path.read_bytes()
+        path.write_bytes(saved + b"!")
+        self.plan("inspect", "1", fail=True)
+        path.unlink()
+        self.plan("inspect", "1", fail=True)
+        other = self.task / "copy.html"
+        other.write_bytes(saved)
+        path.symlink_to(other)
+        self.plan("inspect", "1", fail=True)
+        path.unlink()
+        path.write_bytes(saved)
+        custom.write_text(custom.read_text().replace("Памятка", "Записка"))
+        self.plan("inspect", "1", fail=True)
+        shutil.copy(EXAMPLE / custom.name, custom)
+        self.assertEqual(self.plan("inspect", "1"), issue)
+        self.assertEqual(self.plan("history"), history)
+        self.submit("verification", 1)
+        self.plan("inspect", "1", fail=True)
+        self.approve("verification", 2)
+        self.assertEqual(self.plan("build")["edition"], 2)
+        self.plan("inspect", "1", fail=True)
+        latest = self.plan("publish", "presentation")
+        self.assertEqual(self.plan("inspect", "2"), latest)
+        (self.task / "observations.md").write_text("Иные наблюдения")
+        self.plan("inspect", "2", fail=True)
 
     def test_memory_links_invalidate_only_dependent_chapters(self):
         self.setup_documents("memory_links", "business_plan")
@@ -158,8 +276,17 @@ class TestPublications(unittest.TestCase):
         internal = self.publish("business_plan")
         self.assertIn("Группа ждёт у входа.", internal)
         self.assertIn("observations.md", internal)
+        self.assertIn("A4 portrait", internal)
+        self.assertIn('<nav>', internal)
+        self.assertIn("160 EUR", internal.split("<nav>")[0])
+        self.assertEqual(internal.count("<footer"), internal.count("</footer>"))
         external = self.publish("presentation")
         self.assertIn("По нему группа", external)
+        self.assertIn("320mm 180mm", external)
+        self.assertIn('<ol class="flow">', external)
+        self.assertIn('width:85.00%', external)
+        self.assertEqual(external.count("<section "), 3)
+        self.assertNotIn("<nav>", external)
         for hidden in (
             "Сколько времени занимает вход",
             "Группа ждёт",

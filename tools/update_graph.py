@@ -85,6 +85,10 @@ def add_catalog(root):
         for method in part.get("methods", []):
             if method.endswith((".expertise", ".methodology")):
                 connect(node, topics[file.parent / method], "uses", file)
+        for group in part.get("optional_methods", {}).values():
+            for method in group:
+                if method.endswith(".methodology"):
+                    connect(node, topics[file.parent / method], "offers", file)
     for file in sorted((components / "publications").glob("*.publication")):
         link(file, file.name, SKILL / "scripts/policy/publications.py", "template()")
     tool = Path("components/interview/tools/interview.py")

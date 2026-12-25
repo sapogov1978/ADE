@@ -46,6 +46,9 @@ def commands(parser):
     publish.add_argument("name")
     publish.add_argument("--format", choices=("pdf", "html"), default="html")
     publish.add_argument("--request")
+    inspect = actions.add_parser("inspect", help="Сверить выпуск с журналом и текущим планом")
+    inspect.add_argument("number", type=int)
+    inspect.add_argument("--review", metavar="WORK", help="Проверить заключение по заданию автора")
 
 
 def encode(data):
@@ -302,6 +305,16 @@ def run(api, state, team, args, handoff, gate):
     log = read(task)
     if action == "history":
         return log
+    if action == "inspect":
+        if not 1 <= args.number <= len(log["publications"]):
+            raise ValueError("Выберите номер выпуска из plan history.")
+        record = log["publications"][args.number - 1]
+        doc = current(task, rule, handoff)
+        template = publications.catalog(api.STATE, team).get(record["name"])
+        issue = publications.inspect(task, doc, template, record, args.number)
+        if args.review is not None:
+            issue["review"] = publications.review(state, args.review, issue)
+        return issue
     if action == "status" and not log["outlines"]:
         return {"outline": 0}
     if action not in ("status", "preview", "publish") and teams.checked(task / "result.md").exists():

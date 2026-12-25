@@ -1,5 +1,6 @@
 """Декларативные представления плана. Шаблон не выполняет код."""
 
+import json
 import re
 import shutil
 import subprocess
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import teams
 
+from . import publication_style
 from .budget import amount, display
 from .qualification import IDENT, text
 
@@ -122,58 +124,6 @@ def project(doc, spec):
     return title, blocks
 
 
-STYLE = """
-@page { size: A4 SIZE; margin: 14mm }
-* { box-sizing:border-box; print-color-adjust:exact }
-body { margin:0 auto; background:#fff; font: 12pt/1.48 Arial,sans-serif; color:#132e43; overflow-wrap:anywhere }
-@media screen { body { max-width:960px; padding:32px } section { margin-bottom:48px } }
-section { break-before:page; border-top:5px solid var(--accent); padding:8mm 3mm }
-section:first-of-type { break-before:auto }
-header { display:flex; justify-content:space-between; gap:1em; font-weight:bold; font-size:10pt;
-         letter-spacing:.06em; color:#416074; margin-bottom:12mm }
-h1,h2,h3 { line-height:1.15; break-after:avoid }
-h1 { font-size:34pt; margin:6mm 0 }
-h2 { font-size:24pt; margin:4mm 0 }
-h3 { color:var(--accent); margin-bottom:1mm }
-p { white-space:pre-wrap; margin:4mm 0 }
-small,a { color:#365b6c }
-.cover { padding:12mm; color:white; background:#102d43; border-radius:5mm }
-.cover p { color:#c9e8e5 }
-.flow { display:flex; flex-wrap:wrap; gap:2mm; align-items:center; margin:7mm 0; color:var(--accent) }
-.flow span { background:#edf5f4; padding:3mm; border-radius:2mm; color:#133b47; max-width:100% }
-.bar { height:5mm; background:#e0eae9; border-radius:1mm; margin:1mm 0 4mm }
-.bar b { display:block; background:var(--accent); height:100%; border-radius:1mm }
-.cards { display:flex; gap:3mm; margin:7mm 0; break-inside:avoid }
-.cards div { flex:1; padding:5mm; background:#e5f2f0; border-radius:3mm; font-size:11pt }
-.cards strong { display:block; font-size:18pt; line-height:1.1; margin-top:2mm }
-.cards div:first-child { background:#102d43; color:white }
-.cash { display:grid; grid-template-columns: 28% 1fr 21%; align-items:center; gap:3mm; padding:2mm 0 }
-.cash strong { text-align:right }
-.axis { height:6mm; position:relative; background:#e3ebed; border-radius:1mm }
-.axis:before { content:""; position:absolute; left:50%; top:-1mm; height:8mm; border-left:1px solid #526b7b }
-.axis b { position:absolute; background:var(--accent); height:100% }
-.axis b.negative,.bar b.expense { background:#bb542e }
-.pair { display:flex; align-items:center; gap:3mm; font-size:11pt }
-.pair .bar { flex:1; height:3mm; margin:1mm 0 }
-.pair strong { text-align:right; width:25% }
-figure,article,.period { break-inside:avoid }
-.period { margin:4mm 0 }
-figure { margin:7mm 0 }
-.cover { position:relative; overflow:hidden; padding:16mm 12mm }
-.cover:before, .cover:after { content:""; position:absolute; z-index:0; width:72mm; height:72mm;
-    right:-15mm; bottom:-42mm; border:8mm solid #59d4b633; border-radius:50% }
-.cover:after { width:45mm; height:45mm; bottom:-28mm; right:-1mm }
-.cover h1,.cover p { position:relative; z-index:1 }
-nav { margin-top:14mm }
-nav a { display:block; font-size:13pt; padding:4mm 0; text-decoration:none; border-bottom:1px solid #cee1e0 }
-nav b { color:var(--accent); margin-right:6mm }
-figure { padding:6mm; background:#f3f7f8; border-radius:3mm }
-figure .bar:last-child { margin-bottom:0 }
-.sources { margin-top:10mm; border-top:1px solid #cee1e0; padding-top:2mm }
-article { border-left:3px solid var(--accent); padding-left:5mm; margin-top:7mm }
-"""
-
-
 def e(value):
     return escape(str(value))
 
@@ -181,9 +131,7 @@ def e(value):
 def visual(row):
     html = ""
     if "flow" in row:
-        html += (
-            '<div class="flow">' + " → ".join(f"<span>{e(step)}</span>" for step in row["flow"]) + "</div>"
-        )
+        html += '<ol class="flow">' + "".join(f"<li>{e(step)}</li>" for step in row["flow"]) + "</ol>"
     if "chart" in row:
         data = row["chart"]
         maximum = max(map(amount, data["values"].values())) or 1
@@ -193,7 +141,7 @@ def visual(row):
         for label, value in data["values"].items():
             width = 100 * amount(value) / maximum
             html += (
-                f"{e(label)} · <strong>{e(value)} {e(data['unit'])}</strong>"
+                f'<div class="measure"><span>{e(label)}</span><strong>{e(value)} {e(data["unit"])}</strong></div>'
                 f'<div class="bar"><b style="width:{width:.2f}%"></b></div>'
             )
         html += "</figure>"
@@ -209,15 +157,15 @@ def chapter_html(row):
 
 
 def sources_html(row):
-    body = ""
-    if row.get("sources"):
-        body += '<div class="sources"></div>'
-    for src in row.get("sources", []):
+    if not row.get("sources"):
+        return ""
+    body = '<footer class="sources">'
+    for src in row["sources"]:
         ref = e(src["ref"])
         label = e(src["title"])
         link = f'<a href="{ref}">{label}</a>' if ref.startswith("https://") else label + " · " + ref
         body += f"<p><small>{link} · {e(src['locator'])}</small></p>"
-    return body
+    return body + "</footer>"
 
 
 def problem_html(body):
@@ -252,20 +200,21 @@ def percentage(value):
     return f"{value:.1f}".removesuffix(".0").replace(".", ",")
 
 
+def budget_summary(unit, total, limit):
+    return cards([
+        ("Смета", f"{total} {unit}"),
+        ("Лимит", f"{display(limit)} {unit}"),
+        ("Остаётся", f"{display(limit - amount(total))} {unit}"),
+    ])
+
+
 def budget_html(row):
     result = "<h2>Смета</h2>"
     for unit, total in row["totals"].items():
         limit = amount(row["limits"][unit])
         planned = amount(total)
-        free = limit - planned
         percent = (100 * planned / limit) if limit else 0
-        result += cards(
-            [
-                ("Смета", f"{total} {unit}"),
-                ("Лимит", f"{display(limit)} {unit}"),
-                ("Остаётся", f"{display(free)} {unit}"),
-            ]
-        )
+        result += budget_summary(unit, total, limit)
         result += f'<figure>Доля сметы в лимите · <b>{percentage(percent)} %</b><div class="bar"><b style="width:{percent:.3f}%"></b></div></figure>'
         result += "<h3>На что пойдут средства</h3>"
         for job in row["tasks"]:
@@ -362,24 +311,20 @@ def block_html(key, row):
 
 def render(title, blocks, spec, version, language):
     slides = spec["layout"] == "slides"
-    style = STYLE.replace("SIZE", "landscape" if slides else "portrait")
-    if slides:
-        style += """
-        body { font-size:18pt }
-        h2 { font-size:30pt; letter-spacing:-.02em; margin-bottom:8mm }
-        h1 { font-size:43pt; max-width:85% }
-        .cover { padding:22mm 15mm; background:linear-gradient(127deg,#102d43 18%,var(--accent)) }
-        .flow { margin:13mm 0; font-size:15pt }
-        .flow span { padding:5mm }
-        figure { padding:7mm; font-size:15pt }
-        """
+    layout = publication_style.SLIDES if slides else publication_style.REPORT
+    style = publication_style.COMMON + layout + publication_style.NARROW
     result = (
         f'<!doctype html><html lang="{e(language or "ru")}"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none';style-src 'unsafe-inline'\">"
         f'<title>{e(title)}</title><style>{style}</style><body style="--accent:{spec["accent"]}">'
     )
+    rings = "".join(f'<circle r="{radius}"/>' for radius in range(5, 101, 5))
     cover = (
-        f'<div class="cover"><p>{e(spec["title"])}</p><h1>{e(title)}</h1><p>{e(spec["audience"])}</p></div>'
+        '<div class="cover"><div class="art" aria-hidden="true">'
+        '<svg viewBox="-101 -101 202 202"><circle cx="20" cy="-20" r="100" fill="#25515b"/>'
+        f'<g fill="none" stroke="#85e9d5" stroke-width="0.55">{rings}</g></svg></div>'
+        f'<p>{e(spec["title"])}</p><h1>{e(title)}</h1><p>{e(spec["audience"])}</p></div>'
     )
     if not slides:
         labels = {
@@ -389,6 +334,11 @@ def render(title, blocks, spec, version, language):
             "cashflow": "Денежный поток",
             "periods": "Исходные данные",
         }
+        for key, value in blocks:
+            if key == "budget":
+                for unit, total in value["totals"].items():
+                    cover += budget_summary(unit, total, amount(value["limits"][unit]))
+                break
         cover += "<nav>"
         for i, (key, value) in enumerate(blocks, 1):
             label = value["title"] if key == "chapter" else labels[key]
@@ -396,9 +346,10 @@ def render(title, blocks, spec, version, language):
         cover += "</nav>"
     pages = [cover] + [block_html(key, value) for key, value in blocks]
     for index, page in enumerate(pages):
+        marker = f"{index:02} / {len(blocks):02}" if index else ""
         result += (
             f'<section id="part-{index}"><header><span>JEBIGA &nbsp; / &nbsp; {e(version)}</span>'
-            f"<span>{e(spec['title']) if not index else f'{index:02} / {len(blocks):02}'}</span></header>{page}</section>"
+            f"<span>{marker}</span></header>{page}</section>"
         )
     return result + "</body></html>"
 
@@ -507,4 +458,38 @@ def publish(task, doc, spec, args, number):
         version,
         doc["outline"]["language"],
     )
-    return dict(result, edition=doc["edition"], name=spec["name"], access=spec["access"])
+    return dict(result, number=number, edition=doc["edition"], name=spec["name"], access=spec["access"])
+
+
+def inspect(task, doc, spec, record, number):
+    """Сверить выпуск с действующей редакцией. Оставить журнал без изменений."""
+    if not doc or record["edition"] != doc["edition"]:
+        raise ValueError("Выпуск относится к другой редакции плана.")
+    if not spec or spec != record["template"] or spec["access"] != record["access"]:
+        raise ValueError("Шаблон изменился или недоступен. Соберите документ повторно.")
+    project(doc, spec)
+    suffix = Path(record["path"]).suffix
+    filename = f"{number:03}-{spec['name']}-v{doc['edition']}{suffix}"
+    if suffix not in (".pdf", ".html") or record["path"] != "publications/" + filename:
+        raise ValueError("Путь к файлу не соответствует номеру выпуска.")
+    target = teams.checked(teams.checked(task / "publications") / filename)
+    if not target.is_file() or sha256(target.read_bytes()).hexdigest() != record["sha256"]:
+        raise ValueError("Файл выпуска отсутствует или изменён.")
+    return dict(number=number, **{key: record[key] for key in ("edition", "name", "access", "path", "sha256")})
+
+
+def review(state, work, issue):
+    """Проверить, что рецензент сверял именно этот выпуск по всем методикам задания."""
+    state.select(text(work, "work", IDENT))
+    peer = state.req.profile.get("review_work")
+    if not peer or not state.req.profile.get("methods"):
+        raise ValueError("Укажите задание автора с методиками и независимой проверкой.")
+    evidence = state.method_evidence(work, peer)
+    for name in evidence:
+        report = json.loads(teams.read_file(state.task, f"method-results/{work}/{name}.json"))
+        for step in report["steps"]:
+            if step["quote"] == issue["sha256"] and json.loads(teams.read_file(state.task, step["file"])) == issue:
+                break
+        else:
+            raise ValueError(f"В отчёте {name} нет подтверждения проверки этого выпуска.")
+    return dict(work=work, review_work=peer, methods=sorted(evidence))

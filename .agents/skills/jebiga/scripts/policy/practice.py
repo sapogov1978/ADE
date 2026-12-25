@@ -117,7 +117,7 @@ def summary(item):
     result = dict(name=item["name"], version=item["version"], required=item["required"],
                   title=item.get("title", item.get("description")), source=item["source"],
                   checked=item["checked"], age_days=(date.today() - date.fromisoformat(item["checked"])).days)
-    if item.get("domain") in ("staffing", "facts", "finance", "marketing"):
+    if item.get("domain") in ("staffing", "facts", "finance", "marketing", "publishing"):
         result["sources"] = sources(item)
     return result
 

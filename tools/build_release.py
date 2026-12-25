@@ -50,10 +50,10 @@ def build_chat(output):
             install.install(project, core=True, module="management", chat=True)
         contents = {p.relative_to(project).as_posix(): p.read_bytes()
                     for p in project.rglob("*") if p.is_file()}
-        for kind, version in (("roles", "0.25.0"), ("expertise", "0.2.0")):
+        for kind, version in (("roles", "0.26.0"), ("expertise", "0.2.0")):
             _, data, _ = build_catalog(project, version, kind)
             contents[f".jebiga/{jebiga.PACKS[kind][1]}/{version}.json"] = data
-        _, components, _ = build_components(project, "0.21.1")
+        _, components, _ = build_components(project, "0.22.0")
         with ZipFile(BytesIO(components)) as bundle:
             for entry in bundle.namelist():
                 contents[".jebiga/" + teams.relative(entry)] = bundle.read(entry)

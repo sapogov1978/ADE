@@ -21,6 +21,7 @@ SECTIONS = {
     "staffing": ("Кадровая служба", "recruiting/methods/staffing", ".methodology"),
     "finance": ("Финансы", "finance/methods/finance", ".methodology"),
     "marketing": ("Маркетинг и управление продажами", "marketing/methods/marketing", ".methodology"),
+    "publishing": ("Подготовка документов", "publishing/methods/publishing", ".methodology"),
     "facts": ("Проверка фактов", "fact_checking/methods/facts", ".methodology"),
 }
 
