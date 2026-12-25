@@ -31,6 +31,7 @@ def commands(parser):
     assess.add_argument("--cohort", help="Показать опыт проекта по сопоставимым работам")
     assess.add_argument("--issuer", required=True, help="Кадровая служба команды")
     match = actions.add_parser("match", help="Подобрать сотрудников сразу для нескольких заданий")
+    match.add_argument("--full", action="store_true", help="Показать все конфигурации и причины исключения")
     match.add_argument("works", nargs="+", metavar="ЗАДАНИЕ")
     match.add_argument("--issuer", required=True, help="Кадровая служба команды")
     develop = actions.add_parser("develop", help="Подготовить новую экспертизу для пробела из staff match")

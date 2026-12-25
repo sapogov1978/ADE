@@ -45,6 +45,11 @@ def matches(source, entry):
     return sha256(source.encode()).hexdigest() == entry["sha256"]
 
 
+def builtin(repo, name):
+    bundled = checked(CATALOG.parents[1] / "assets" / "adapters")
+    return (bundled if bundled.is_dir() else checked(repo / "adapters")) / (name + ".py")
+
+
 def resolve(repo, adapter, credential, region, root):
     catalog = providers()
     options = {}
@@ -54,7 +59,7 @@ def resolve(repo, adapter, credential, region, root):
         options["project_adapter"] = adapter
     else:
         if adapter in catalog:
-            path = checked(repo / "adapters") / (adapter + ".py")
+            path = builtin(repo, adapter)
             if not path.is_file():
                 raise ValueError("Укажите путь к отдельному выпуску адаптера в --adapter.")
         else:
@@ -94,6 +99,8 @@ def validate_options(entry, options):
                     reserved.update(provider.get("alternative_env", []))
             if ref[4:] not in reserved:
                 return
+        if re.fullmatch(r"vault:[a-z][a-z0-9_]{0,47}", ref):
+            return
         if re.fullmatch(r"keychain:[a-z][a-z0-9_]{0,47}", ref):
             if sys.platform != "darwin":
                 raise ValueError("Связка ключей доступна на macOS. Укажите ссылку env:ИМЯ_API_KEY.")
@@ -127,7 +134,7 @@ def credential_state(config):
     ref = config.get("credential")
     if not ref:
         return "not_required"
-    if ref.startswith("keychain:"):
+    if ref.startswith(("keychain:", "vault:")):
         return "unchecked"
     return "present" if os.environ.get(ref[4:], "").strip() else "missing"
 
@@ -142,6 +149,9 @@ def get_key(config):
     kind, name = config["credential"].split(":", 1)
     if kind == "env":
         key = os.environ[name]
+    elif kind == "vault":
+        import vault
+        key = vault.read(config["adapter"], name)
     else:
         try:
             result = subprocess.run(["/usr/bin/security", "find-generic-password", "-s",
@@ -195,7 +205,7 @@ def discover(repo, provider, probe_local, root=None):
             state = "ready"
         else:
             try:
-                path = checked(repo / "adapters") / (name + ".py")
+                path = builtin(repo, name)
                 state = ("ready" if matches(source_file(path), entry) else "changed") if path.is_file() else "separate"
             except (ValueError, OSError):
                 state = "unreadable"

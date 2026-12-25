@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Joint Environment for Building, Integrating and Governing Agents</strong></p>
 
-<p align="center"><strong>46&nbsp;ролей в каталоге</strong> &nbsp;·&nbsp; <strong>7&nbsp;адаптеров</strong> &nbsp;·&nbsp; <strong>Python&nbsp;3.11+</strong> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0-only</a></p>
+<p align="center"><strong>46&nbsp;ролей в каталоге</strong> &nbsp;·&nbsp; <strong>8&nbsp;адаптеров</strong> &nbsp;·&nbsp; <strong>Python&nbsp;3.11+</strong> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0-only</a></p>
 
 **JEBIGA — расширяемая платформа для команд ИИ-агентов.** Опишите цель. Менеджер поможет собрать команду и распределить задания. JEBIGA сохранит связи между решениями и документами. Если условия изменятся, вы увидите, что можно выпускать сразу и что придётся пересмотреть.
 
@@ -152,9 +152,11 @@ flowchart TB
 
 ## Модели и адаптеры
 
-**Начните в своём чате.** Если сотруднику нужен отдельный вызов модели, менеджер предложит подключить её при найме. Например, ведите проект в Claude Code. Поручите проверку тестировщику на DeepSeek, а инструкцию для кассира — техническому писателю на Grok. Менеджер сохранит подключение в [профиле сотрудника](.agents/skills/jebiga/references/employees.md).
+**Один ключ OpenRouter даёт доступ к разным моделям.** Можно подключить поставщиков напрямую или использовать локальные модели. JEBIGA собирает характеристики, тарифы и открытые результаты испытаний. Кадровая служба получает доступные варианты для каждой работы. Вы видите причины выбора и расходы.
 
-[Когда нужна модель и как её подключить](.agents/skills/jebiga/references/runtime.md) · [Codex CLI, Ollama, Qwen, Grok, DeepSeek, Claude и Gemini](.agents/skills/jebiga/references/runtime-reference.md#когда-нужен-ключ-api) · [Свой адаптер](.agents/skills/jebiga/references/adapters.md)
+[Настроить реестр моделей](.agents/skills/jebiga/references/resources.md) · [Что происходит при обновлении](docs/adr/0031-compute-resources.md)
+
+[Когда нужна модель и как её подключить](.agents/skills/jebiga/references/runtime.md) · [Codex CLI, Ollama, Qwen, Grok, DeepSeek, Claude, Gemini и OpenRouter](.agents/skills/jebiga/references/runtime-reference.md#когда-нужен-ключ-api) · [Свой адаптер](.agents/skills/jebiga/references/adapters.md)
 
 ## Как скачать
 
@@ -171,6 +173,8 @@ git clone https://github.com/sapogov1978/JEBIGA.git ~/JEBIGA
 ```sh
 python3 ~/JEBIGA/install.py .
 ```
+
+Для настройки доступа при установке добавьте `--setup` к команде установщика. В готовом проекте выполните `python3 .agents/skills/jebiga/scripts/jebiga.py runtime setup`. Ключ вводите только в локальном терминале.
 
 Откройте проект в своём чате. В **Codex** введите `$jebiga`, в **Claude Code** — `/jebiga`. Добавьте задачу после команды. Для текущего сеанса JEBIGA не запрашивает отдельный ключ.
 

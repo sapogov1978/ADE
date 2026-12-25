@@ -2,7 +2,7 @@
 
 [Как выбрать способ работы](runtime.md) · [Подключение сотрудника по шагам](model-setup.md) · [Разработка адаптера](adapters.md)
 
-Выполняйте команды из корня проекта. В примерах `jebiga=.agents/skills/jebiga/scripts/jebiga.py`. При установке из Git укажите имя штатного адаптера. Для автономного Core укажите путь к файлу, например `--adapter /path/to/jebiga-adapter-grok-0.2.0.py`.
+Выполняйте команды из корня проекта. В примерах `jebiga=.agents/skills/jebiga/scripts/jebiga.py`. Штатные адаптеры входят во все комплекты. Для автоматической настройки используйте [реестр моделей](resources.md).
 
 ## Как узнать, что доступно
 
@@ -36,6 +36,7 @@ python3 "$jebiga" runtime discover --provider grok
 | --- | --- | --- |
 | `codex` | Вход через Codex CLI | Установите Codex CLI и войдите в него. Адаптер использует авторизацию клиента. |
 | `ollama` | Локальный сервер | Для локальной модели ключ облачного API не нужен. |
+| [`openrouter`](https://openrouter.ai/docs/api_reference/models) | `OPENROUTER_API_KEY` | Единый шлюз. Имя модели содержит префикс разработчика и косую черту. |
 | [`grok`](https://docs.x.ai/developers/rest-api-reference/inference/responses) | `XAI_API_KEY` | Grok, Responses API. Адаптер передаёт `store=false`. |
 | [`qwen`](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope) | `DASHSCOPE_API_KEY` | Alibaba Cloud Model Studio. Укажите регион ключа через `--region singapore`, `--region beijing` или `--region hong_kong`. |
 | [`deepseek`](https://api-docs.deepseek.com/) | `DEEPSEEK_API_KEY` | DeepSeek Chat Completions. |
@@ -101,6 +102,7 @@ Core передаёт рабочие инструкции роли с назна
 | --- | --- | --- |
 | [Codex](https://developers.openai.com/codex/config-reference) | `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra` | `model_reasoning_effort` |
 | [Ollama](https://docs.ollama.com/capabilities/thinking) | `on`, `off`, `low`, `medium`, `high` | `think` |
+| [OpenRouter](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens) | Уровни, объявленные для модели в реестре | `reasoning.effort` |
 | [Grok](https://docs.x.ai/developers/model-capabilities/text/reasoning) | `none`, `low`, `medium`, `high`, `xhigh` | `reasoning.effort` |
 | [DeepSeek](https://api-docs.deepseek.com/guides/thinking_mode/) | `off`, `low`, `high`, `max` | `thinking.type` и при включении `reasoning_effort` |
 | [Claude](https://platform.claude.com/docs/en/build-with-claude/effort) | `low`, `medium`, `high`, `xhigh`, `max` | `output_config.effort` |

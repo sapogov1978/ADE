@@ -76,6 +76,10 @@ def normalize(usage):
 
 def charge(parts, tariff):
     # Ставка за миллион имеет до шести знаков. Внутренняя единица равна 10^-12 валюты.
+    size = parts["input"] + parts["cached"] + parts["write"]
+    active = [int(k) for k in tariff.get("tiers", {}) if size >= int(k)]
+    if active:
+        tariff = tariff["tiers"][str(max(active))]
     rates = tariff["per_million"]
     total = sum(parts[k] * amount(rates[k], 6) for k in UNITS) + amount(tariff["per_call"])
     check = Fraction(tariff["per_call"]) + sum(Fraction(rates[k]) * parts[k] / 10**6 for k in UNITS)
@@ -101,11 +105,14 @@ def price(task, args):
                   adapter=config["adapter"], tariff=data)
 
 
-def rate(events, config, day=None):
+def rate(events, config, day=None, *, task=None):
     when = day or runtime.now()[:10]
     key = digest(config)
-    return next((e for e in reversed(events) if e["kind"] == "price" and e["config"] == key
+    manual = next((e for e in reversed(events) if e["kind"] == "price" and e["config"] == key
                  and e["tariff"]["from"] <= when <= e["tariff"]["until"]), None)
+    if manual or day or not task:
+        return manual
+    return runtime.resources.tariff(task.parents[1], config)
 
 
 def settle(task, args):
@@ -136,7 +143,10 @@ def economy(task, events):
                     provider=cfg["adapter"], reasoning=cfg.get("reasoning"), elapsed_ms=row.get("elapsed_ms"),
                     estimate=None, billed=None)
         items.append(item)
-        pricing = rate(events, cfg, row["started"][:10])
+        pricing = rate(events, cfg, row["started"][:10]) or row.get("catalog_rate")
+        reported = (row.get("usage") or {}).get("provider_usd_pico")
+        if cfg["adapter"] == "openrouter" and type(reported) is int and reported >= 0:
+            item.update(reported=display(reported), reported_currency="USD")
         try:
             parts = normalize(row.get("usage"))
         except ValueError as err:
@@ -179,8 +189,8 @@ def aggregate(items):
     totals, counters = {}, Counter()
     for item in items:
         counters.update(item.get("tokens", {}))
-        for key, unit in (("estimate", "currency"), ("billed", "billed_currency")):
-            if item[key] is not None:
+        for key, unit in (("estimate", "currency"), ("billed", "billed_currency"), ("reported", "reported_currency")):
+            if item.get(key) is not None:
                 totals.setdefault(item[unit], Counter())[key] += amount(item[key])
     return dict(count=len(items), tokens=dict(counters), known_tokens=sum(counters.values()),
                 missing_usage=sum("tokens" not in i for i in items),

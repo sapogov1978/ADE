@@ -13,6 +13,7 @@ FILES = (
     "scripts/jebiga.py", "scripts/teams.py", "scripts/runtime.py", "scripts/connections.py",
     "references/runtime.md", "references/model-setup.md",
     "references/runtime-reference.md", "references/providers.json",
+    "scripts/resources.py", "scripts/model_catalog.py", "scripts/vault.py", "references/resources.md",
     "scripts/adapter_catalog.py", "assets/adapter.py.tmpl", "references/adapters.md",
     "scripts/workspace.py", "scripts/language_prompt.py", "assets/task.md", "references/extensions.md", "references/workspace.md",
 )
@@ -61,6 +62,12 @@ def module_payload(module):
 
 def payload(chat=False):
     files = {name: SOURCE / SKILL / name for name in FILES + (CHAT_FILES if chat else ())}
+    folder = SOURCE / SKILL / "assets/adapters" if (SOURCE / "CORE").is_file() else SOURCE / "adapters"
+    names = json.loads(files["references/providers.json"].read_text(encoding="utf-8"))
+    for name in [*names, "_api"]:
+        if not re.fullmatch("[a-z_][a-z0-9_]*", name):
+            raise ValueError("Проверьте имя адаптера.")
+        files["assets/adapters/" + name + ".py"] = folder / (name + ".py")
     for path in files.values():
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"Проверьте исходный файл JEBIGA — {path}")
@@ -164,6 +171,7 @@ def install(project, core=False, module=None, chat=None):
                 file.write(entry)
         print("Откройте проект в чате с поддержкой Agent Skills. В Claude Code введите /jebiga.")
     print(f"Базовый комплект JEBIGA — {target}")
+    print("Настройка моделей и доступа — python3 .agents/skills/jebiga/scripts/jebiga.py runtime setup")
     if core:
         print("JEBIGA Core готов. Для подключения команды см. .agents/skills/jebiga/references/extensions.md.")
     else:
@@ -173,6 +181,7 @@ def install(project, core=False, module=None, chat=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="Каталог целевого проекта")
+    parser.add_argument("--setup", action="store_true", help="Открыть настройку реестра после установки")
     parser.add_argument("--core", action="store_true", help="Установить автономный JEBIGA Core")
     parser.add_argument("--chat", action=argparse.BooleanOptionalAction,
                         help="Установить интеграцию чата из исходного репозитория")
@@ -180,5 +189,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         install(args.project.resolve(), args.core, args.module, args.chat)
+        if args.setup:
+            import subprocess
+            cli = args.project.resolve() / SKILL / "scripts/jebiga.py"
+            sys.exit(subprocess.call([sys.executable, cli, "runtime", "setup"], cwd=args.project.resolve()))
     except (ValueError, OSError, BadZipFile) as error:
         sys.exit(f"Ошибка JEBIGA. {error}")

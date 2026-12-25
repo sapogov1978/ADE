@@ -39,7 +39,7 @@ class TestReleases(unittest.TestCase):
         self.build = ROOT / "tools/build_release.py"
         self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.23.0", "--components", "0.18.0",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.26.0.zip"
+        self.module = self.out / "jebiga-management-0.27.0.zip"
         with ZipFile(self.out / "jebiga-components-0.18.0.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
@@ -132,9 +132,11 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         team = self.team_archive("review", "Сверить текст", "--entry", "jebiga_technical_writer")
         archive = next(self.out.glob("jebiga-core-*.zip"))
         with ZipFile(archive) as bundle:
+            assets = {Path(path).name for path in bundle.namelist() if "/assets/adapters/" in path}
+            self.assertEqual(assets, {file.name for file in (ROOT / "adapters").glob("*.py")})
             for path in bundle.namelist():
                 self.assertNotIn("/scripts/policy/", path)
-                self.assertNotIn(Path(path).name, {"SKILL.md", "openai.yaml", "codex.py", "ollama.py"})
+                self.assertNotIn(Path(path).name, {"SKILL.md", "openai.yaml"})
                 self.assertNotIn(Path(path).name, {"employees.py", "employees.md", "staffing.py", "budget.py", "qualification.py",
                                                    "management.md", "staffing.md", "budget.md", "qualification.md"})
                 self.assertNotIn(Path(path).suffix, {".toml", ".team", ".agent", ".workflow", ".expertise"})

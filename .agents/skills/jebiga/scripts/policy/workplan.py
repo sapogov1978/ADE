@@ -128,7 +128,7 @@ def gate(state, agent, *, execution=False):
     config = profile["runtime"]
     if not config or digest(config) != details["config"] or profile["role"] != details["role"]:
         raise ValueError("Конфигурация сотрудника изменилась. Повторите подбор.")
-    tariff = money.rate(events, config)
+    tariff = money.rate(events, config, task=state.task)
     if not tariff or tariff["id"] != details["tariff"]:
         raise ValueError("Пересмотрите тариф и состав через staff match.")
     if details["expires"] < runtime.now()[:10]:
@@ -163,6 +163,8 @@ def commands(actions):
     for action, title in zip(ACTIONS, titles):
         cmd = actions.add_parser(action, help=title, allow_abbrev=False)
         cmd.add_argument("--issuer", required=True)
+        if action in ("benchmark", "explain"):
+            cmd.add_argument("--full", action="store_true", help="Вывести все варианты")
         if action in ("suite", "benchmark"):
             cmd.add_argument("work")
         if action in ("plan", "price", "suite", "settle"):
@@ -188,7 +190,13 @@ def run(api, repo, rev, state, team, args, handoff):
     if args.action == "economy":
         return money.economy(state.task, events)
     if args.action == "explain":
-        return comparison.explain(events)
+        report = comparison.explain(events)
+        if report["approved"] and not args.full and len(report["approved"].get("profiles", {})) > 12:
+            report["approved"] = selection.concise(report["approved"])
+            for job in report["team"].values():
+                job["excluded_total"] = len(job.pop("excluded"))
+                job["reasons"] = job["reasons"][:4]
+        return report
     if args.action == "settle":
         return money.settle(state.task, args)
     if args.action == "price":
@@ -207,8 +215,11 @@ def run(api, repo, rev, state, team, args, handoff):
         if args.apply or args.allow_external:
             raise ValueError("Для запуска укажите одну конфигурацию и её редакцию.")
         options = report["works"][args.work]["excluded"]
+        eligible = [agent for agent, row in options.items() if row.get("comparison", {}).get("next") == "benchmark"]
+        visible = eligible if args.full else eligible[:12]
         previews = [comparison.benchmark(api, repo, rev, state, team,
-                    SimpleNamespace(work=args.work, agent=agent, apply=None), report)
-                    for agent, row in options.items() if row.get("comparison", {}).get("next") == "benchmark"]
-        return dict(work=args.work, pending=previews, calls=sum(row["calls"] for row in previews))
+                    SimpleNamespace(work=args.work, agent=agent, apply=None), report) for agent in visible]
+        total = len(eligible) * previews[0]["calls"] if previews else 0
+        return dict(work=args.work, pending=previews, calls=total, configurations=len(eligible),
+                    truncated=len(visible) < len(eligible))
     return comparison.benchmark(api, repo, rev, state, team, args, report)

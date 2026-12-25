@@ -23,6 +23,13 @@ def discover(state, roles):
         if item["blocked"] or item["key"] == "missing":
             continue
         config = runtime.profile(root, name)
+        meta = runtime.resources.metadata(root, config)
+        if meta:
+            profiles[name].update(context=meta.get("context"), output=meta.get("output"),
+                                  supported_tools=meta.get("tools"), tariff=meta.get("tariff"))
+        history = runtime.resources.references(root, config)
+        if history:
+            profiles[name]["public_evidence"] = history
         for role in roles:
             if (role, digest(config)) in known:
                 continue
@@ -96,9 +103,11 @@ def score(state, person, events, plan):
         return dict(blocked="Ручная выдача не подтверждает конфигурацию модели.")
     info = dict(config=digest(cfg), role=person["role"], runtime=cfg["name"], model=cfg["model"],
                 provider=cfg["adapter"], reasoning=cfg.get("reasoning", "default"))
-    pricing = money.rate(events, cfg)
+    pricing = money.rate(events, cfg, task=state.task)
     if not pricing or pricing["tariff"]["currency"] != plan["plan"]["currency"]:
-        return dict(**info, blocked="Нужен действующий тариф в валюте плана.", next="price")
+        resource = runtime.resources.metadata(state.task.parents[1], cfg)
+        reason = (resource.get("tariff") or {}).get("gap", "Нужен действующий тариф в валюте плана.")
+        return dict(**info, blocked=reason, next="price")
     info.update(tariff=pricing["id"], source=pricing["tariff"]["source"])
     try:
         key = fingerprint(state, person["agent"], person, events)

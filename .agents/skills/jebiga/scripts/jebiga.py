@@ -25,7 +25,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".jebiga"
 TASK = re.compile(r"JEBIGA-[0-9]{3,}")
-CORE_VERSION = "0.24.0"
+CORE_VERSION = "0.25.0"
 PACKS = {"roles": ("jebiga-roles/1", "catalogs", ROLE),
          "expertise": ("jebiga-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -852,6 +852,10 @@ def main():
             info["prompt"] = None if tag else first_prompt()[0]
         return print(json.dumps(info, ensure_ascii=False))
     repo = source()
+    if (args.command in ("run", "brief", "qualify")
+            or args.command == "staff" and args.action in ("match", "benchmark")
+            or args.command == "runtime" and args.action in ("check", "list")):
+        runtime.resources.auto(STATE, repo, assignment_lock)
     if args.command == "runtime":
         STATE.mkdir(exist_ok=True)
         with assignment_lock(STATE, "project.lock"):

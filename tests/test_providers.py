@@ -22,7 +22,7 @@ import runtime
 
 
 KEY = "offline-example-value"
-CLOUD = {"claude", "qwen", "grok", "deepseek", "gemini"}
+CLOUD = {"claude", "qwen", "grok", "deepseek", "gemini", "openrouter"}
 PROMPT = "Для числа кресел задан диапазон от 1 до 9. Предложите граничный тест."
 GROK = dict(model="demo", status="completed", output=[
     dict(type="reasoning"), dict(type="message", role="assistant", content=[
@@ -48,7 +48,7 @@ class ProviderTests(unittest.TestCase):
         return result.stderr if error else result.stdout
 
     def register(self, name="grok", *options, error=False):
-        return self.cli_call("runtime", "add", name + "_qa", "--model", "demo", "--adapter", name,
+        return self.cli_call("runtime", "add", name + "_qa", "--model", "test/demo" if name == "openrouter" else "demo", "--adapter", name,
                              "--allow-external", *options, error=error)
 
     def test_read_only_discovery(self):
@@ -130,11 +130,12 @@ class ProviderTests(unittest.TestCase):
         project.mkdir()
         self.cli_call(project, cli=core)
         self.cli = project / SCRIPTS / "jebiga.py"
-        self.assertEqual(json.loads(self.cli_call("runtime", "discover"))["providers"]["grok"]["adapter"], "separate")
+        self.assertEqual(json.loads(self.cli_call("runtime", "discover"))["providers"]["grok"]["adapter"], "ready")
         for name in sorted(CLOUD):
             path = next(out.glob("jebiga-adapter-" + name + "-*.py"))
             self.assertEqual(sha256(path.read_bytes()).hexdigest(), connections.providers()[name]["sha256"])
-            self.cli_call("runtime", "add", name, "--adapter", path, "--allow-external", "--model", "demo",
+            self.cli_call("runtime", "add", name, "--adapter", path, "--allow-external", "--model",
+                          "test/demo" if name == "openrouter" else "demo",
                           *(["--region", "singapore"] if name == "qwen" else []))
 
     def test_keychain_only_by_reference(self):

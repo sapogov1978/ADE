@@ -24,6 +24,7 @@ class TestJEBIGA(unittest.TestCase):
         self.runner = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         shutil.copytree(ROOT / SKILL, self.repo / SKILL)
+        shutil.copytree(ROOT / "adapters", self.repo / "adapters", ignore=shutil.ignore_patterns("__pycache__"))
         claude = Path(".claude/skills/jebiga")
         shutil.copytree(ROOT / claude, self.repo / claude)
         shutil.copytree(ROOT / "roles", self.repo / "roles")
@@ -152,7 +153,6 @@ class TestJEBIGA(unittest.TestCase):
         self.jebiga("use", name)
 
     def test_employee_examples_use_their_own_providers_from_claude_code(self):
-        shutil.copytree(ROOT / "adapters", self.repo / "adapters", ignore=shutil.ignore_patterns("__pycache__"))
         self.assemble("providers", "Подобрать сотрудников для проверки и подготовки текста")
         self.jebiga("new")
         guide = (self.runner.parent.parent / "references/model-setup.md").read_text()

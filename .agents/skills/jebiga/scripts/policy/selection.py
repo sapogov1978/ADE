@@ -5,6 +5,8 @@ from types import SimpleNamespace
 import json
 import tomllib
 
+import resources
+
 from . import budget, comparison, metering, qualification, staffing, workplan
 
 
@@ -207,6 +209,9 @@ def match(api, repo, rev, state, team, args):
         reports[work] = dict(result=req.profile["result"], revision=state.rev, requirements=req.report(),
                              admitted=current, independent_work=sorted(peers[work]),
                              roles=suitable, candidates=options, excluded=skipped)
+    registry = resources.load(task.parents[1])
+    if registry and registry["settings"]["access"] and not profiles:
+        limits.append("Выбранные службы недоступны. Сверьте ошибки через runtime resources.")
     if profiles and not plan:
         limits.append("Ведущий должен задать зависимости, критерии и бюджет через staff plan.")
     chosen, reasons = ({}, limits) if limits else combinations(choices, peers, roster, state.ledger,
@@ -252,6 +257,11 @@ def match(api, repo, rev, state, team, args):
     result = dict(action=action, selected=chosen, reasons=reasons, works=reports, modes=roster.modes,
                   development=development,
                   register=register, estimates=estimates, recruit=recruit, pending=wait, trials=trials)
+    if registry:
+        result["registry"] = resources.summary(registry)
+        result["registry"]["updates"] = registry["changes"]
+        result["registry"]["evidence"] = "runtime resources --benchmarks"
+        result["registry"]["public_updates"] = registry["public_changes"][:30]
     result["profiles"] = profiles
     result["proposals"] = comparison.proposals(repo, task, reports, profiles, state.profiles,
                                                  roster.modes["recruitment"] != "fixed")
@@ -306,3 +316,37 @@ def match(api, repo, rev, state, team, args):
     if plan:
         metering.record(task, "selection", args.issuer, plan_id=plan["id"], **result)
     return result
+
+
+def concise(report, limit=4):
+    """Ограничить только вывод для чата. Поиск и контрольная сумма охватывают весь состав."""
+    if len(report.get("profiles", {})) <= 12:
+        return report
+    selected = set(report["selected"].values())
+    summary = dict(report, full="staff match --full", works={}, profiles={},
+                   profiles_total=len(report["profiles"]))
+    if "registry" in report:
+        summary["registry"] = {k: v for k, v in report["registry"].items()
+                               if k not in ("updates", "public_updates")}
+    for key, work in report["works"].items():
+        row = summary["works"][key] = dict(work)
+        for section in ("excluded", "candidates"):
+            rows = work[section]
+            visible = [agent for agent in rows if agent in selected]
+            for agent in sorted(rows):
+                if len(visible) >= limit:
+                    break
+                if agent not in selected:
+                    visible.append(agent)
+            row[section] = {a: rows[a] for a in visible}
+            row[section + "_total"] = len(rows)
+            for name in visible:
+                data = rows[name]
+                profile = data.get("comparison", {}).get("runtime", data.get("runtime"))
+                if profile in report["profiles"]:
+                    summary["profiles"][profile] = report["profiles"][profile]
+        row["needs"] = dict(Counter(r["comparison"]["next"] for r in work["excluded"].values()
+                                    if "next" in r.get("comparison", {})))
+        if "reasons" in row:
+            row["reasons"] = row["reasons"][:limit]
+    return summary

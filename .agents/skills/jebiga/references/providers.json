@@ -59,5 +59,10 @@
     "alternative_env": [
       "GOOGLE_API_KEY"
     ]
+  },
+  "openrouter": {
+    "auth": "api_key",
+    "env": "OPENROUTER_API_KEY",
+    "sha256": "6b3f48b13113d99ee7026c0d60bfd3f7934d538b76eccbc7d261eba1a427c27d"
   }
 }

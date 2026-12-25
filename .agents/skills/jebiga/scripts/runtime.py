@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import adapter_catalog
 import connections
+import resources
 from teams import NAME, VERSION, checked, strings
 
 
@@ -28,9 +29,11 @@ def commands(parser, resolve=False):
     cmd = parser.add_parser("runtime", help="Подключить или проверить среду исполнения")
     actions = cmd.add_subparsers(dest="action", required=True)
     adapter_catalog.commands(actions)
+    resources.commands(actions)
     actions.add_parser("list")
     find = actions.add_parser("discover", help="Показать среду запуска, адаптеры и требования к ключам")
     find.add_argument("--provider")
+    find.add_argument("--full", action="store_true", help="Показать все профили без сокращения")
     find.add_argument("--probe-local", action="store_true", help="Запросить список моделей локального сервера")
     actions.add_parser("check").add_argument("name")
     add = actions.add_parser("add")
@@ -81,9 +84,20 @@ def valid_metadata(data):
 
 def read_profile(root, name):
     path = path_for(root, name)
-    if not path.is_file():
-        raise ValueError(f"Среда {name} не установлена.")
-    record = json.loads(path.read_text(encoding="utf-8"))
+    if path.is_file():
+        record = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        data = resources.load(root)
+        cfg = data.get("profiles", {}).get(name)
+        if not cfg or resources.expired(data):
+            raise ValueError(f"Среда {name} недоступна. Проверьте runtime resources.")
+        adapter = cfg["adapter"]
+        if adapter not in connections.providers():
+            raise ValueError("Неизвестный адаптер реестра.")
+        code = connections.source_file(connections.builtin(Path(__file__).resolve().parents[4], adapter))
+        if not connections.matches(code, connections.providers()[adapter]):
+            raise ValueError("Проверьте адаптер реестра.")
+        record = dict(profile=cfg, source=code)
     if not isinstance(record, dict) or set(record) != {"profile", "source"}:
         raise ValueError("Проверьте файл среды исполнения.")
     config, source = record["profile"], record["source"]
@@ -198,6 +212,10 @@ def verify(root, config, source, check_key=False):
 
 
 def profiles(root, invalid=None):
+    data = resources.load(root)
+    if data and not resources.expired(data):
+        for config in data["profiles"].values():
+            yield dict(config, blocked=blocked(root, config).exists(), key=connections.credential_state(config))
     for path in sorted(checked(root / "runtimes").glob("*.json")):
         try:
             config = read_profile(root, path.stem)[0]
@@ -212,14 +230,21 @@ def profiles(root, invalid=None):
 
 def discover(root, repo, args):
     info = connections.discover(repo, args.provider, args.probe_local, root)
+    info["registry"] = resources.summary(resources.load(root))
     info["invalid_profiles"] = []
     info["profiles"] = [{k: p[k] for k in ("name", "adapter", "model", "delivery", "blocked", "key",
                                           "credential", "region", "reasoning") if k in p}
                         for p in profiles(root, info["invalid_profiles"]) if not args.provider or p["adapter"] == args.provider]
+    if len(info["profiles"]) > 20 and not getattr(args, "full", False):
+        info["profiles_total"] = len(info["profiles"])
+        info["profiles"] = info["profiles"][:20]
+        info["full"] = "runtime discover --full"
     return info
 
 
 def manage(root, repo, args):
+    if args.action in resources.ACTIONS:
+        return resources.manage(root, repo, args)
     if args.action in ("init", "install", "uninstall"):
         return adapter_catalog.manage(root, args, connections.providers(), save)
     if args.action == "list":
@@ -231,6 +256,8 @@ def manage(root, repo, args):
         if "credential" in config:
             return dict(profile=config, available=True, key="present", access_verified=False)
         return dict(profile=config, available=True)
+    if args.name in resources.load(root).get("profiles", {}):
+        raise ValueError("Имя принадлежит реестру. Выберите другое имя.")
     if path.exists() and not args.replace:
         raise ValueError("Имя уже занято. Для смены среды укажите --replace.")
     if not 1 <= args.timeout <= 3600:
@@ -288,6 +315,9 @@ def dispatch(task, role, config, source, instructions, context, binding):
     row = dict(id=number, task=task.name, role=role, runtime=config, binding=binding,
                input_sha256=sha256(json.dumps(data, sort_keys=True).encode()).hexdigest(),
                status="running", started=now())
+    rate = resources.tariff(task.parents[1], config)
+    if rate:
+        row["catalog_rate"] = rate
     save(path, row)
     start = time.monotonic()
     try:
