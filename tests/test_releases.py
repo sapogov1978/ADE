@@ -152,9 +152,14 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         shutil.rmtree(unpacked)
         knowledge = json.loads(self.run_cli(self.cli, "runtime", "knowledge"))
         self.assertFalse(knowledge["organization"]["available"])
-        for source in ("aider", "vectara", "finbench", "openrouter", "litellm"):
+        for source in ("aider", "vectara", "finbench", "openrouter", "litellm", "aipm", "ceo",
+                       "magister", "pm_agi", "reqelicit", "process", "dii"):
             self.assertEqual(knowledge["public"][source]["origin"], "bundle")
             self.assertGreater(knowledge["public"][source]["count"], 0)
+        analysis = json.loads(self.run_cli(self.cli, "runtime", "knowledge", "--domain", "business_analysis",
+                                            "--public-only"))
+        self.assertEqual(set(analysis["public"]), {"reqelicit", "process", "dii"})
+        self.assertNotIn("organization", analysis)
         self.assertFalse((self.project / ".jebiga/resources.json").exists())
         self.assertEqual(instructions.read_text(), "LOCAL")
         self.assertFalse((self.project / ".jebiga/source").exists())

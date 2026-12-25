@@ -155,6 +155,8 @@ flowchart TB
 
 **Один ключ OpenRouter даёт доступ к разным моделям.** Можно подключить поставщиков напрямую или использовать локальные модели. JEBIGA собирает характеристики, тарифы и открытые результаты испытаний. Кадровая служба получает доступные варианты для каждой работы. Вы видите причины выбора и расходы.
 
+**Сравните модели на задачах вашей команды.** В [справочнике испытаний](.agents/skills/jebiga/references/model-knowledge.md#испытания-по-направлениям) видно, как модели выявляют скрытые требования, планируют работы и анализируют рекламу. Для маркетинга можно сравнить качество, время и стоимость одной задачи с методиками и без них.
+
 [Посмотреть открытые результаты и опыт организации](.agents/skills/jebiga/references/model-knowledge.md) · [Настроить реестр моделей](.agents/skills/jebiga/references/resources.md) · [Что происходит при обновлении](docs/adr/0031-compute-resources.md)
 
 [Когда нужна модель и как её подключить](.agents/skills/jebiga/references/runtime.md) · [Codex CLI, Ollama, Qwen, Grok, DeepSeek, Claude, Gemini и OpenRouter](.agents/skills/jebiga/references/runtime-reference.md#когда-нужен-ключ-api) · [Свой адаптер](.agents/skills/jebiga/references/adapters.md)

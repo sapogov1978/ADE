@@ -50,7 +50,7 @@ def fixture(host, path, headers=None):
                           input_cost_per_token=1e-6, output_cost_per_token=2e-6)})
     if path.endswith(".yml"):
         return REPORT
-    if path.endswith("/README.md"):
+    if "https://" + host + path in catalog.business.SOURCES.values() or path.endswith("/README.md"):
         raise OSError("Нет дополнительного источника")
     raise AssertionError("Неожиданный адрес")
 

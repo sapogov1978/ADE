@@ -18,6 +18,7 @@ def commands(actions):
     view = actions.add_parser("knowledge", help="Сверить открытые сведения и опыт проекта")
     view.add_argument("--provider")
     view.add_argument("--model", help="Имя модели или шаблон с *")
+    view.add_argument("--domain", choices=sorted(catalog.DOMAINS), help="Направление открытых испытаний")
     view.add_argument("--benchmark", choices=sorted(catalog.BENCHMARKS))
     view.add_argument("--role", help="Ограничить опыт одной ролью")
     view.add_argument("--full", action="store_true", help="Вывести все записи")
@@ -72,7 +73,12 @@ def update(root, fresh):
 
 def public(root, args, registry):
     output = {}
+    domain = getattr(args, "domain", None)
+    if domain and args.benchmark and args.benchmark not in catalog.DOMAINS[domain]:
+        raise ValueError("Выбранное испытание относится к другому направлению.")
     for name, info in sources(root).items():
+        if domain and name not in catalog.DOMAINS[domain]:
+            continue
         if args.benchmark and name != args.benchmark:
             continue
         rows = [row for row in info["rows"]
@@ -83,9 +89,11 @@ def public(root, args, registry):
         if not rows and (args.provider or args.model):
             continue
         meta = {k: v for k, v in info.items() if k != "rows"}
+        if name in catalog.BENCHMARKS:
+            meta["domain"] = catalog.DOMAIN[name]
         if name + ".public" in registry.get("errors", {}):
             meta["refresh_failed"] = True
-        limit = len(rows) if args.full else 10 if args.model or args.benchmark or args.provider else 0
+        limit = len(rows) if args.full else 10 if domain or args.model or args.benchmark or args.provider else 0
         output[name] = dict(**meta, count=len(rows), records=rows[:limit], omitted=max(0, len(rows) - limit))
     return dict(public=output, reference_only=True,
                 next_check=registry.get("next_check") if registry.get("sources") else None)
@@ -106,10 +114,11 @@ def index(root):
                 routes = [("openrouter/" + row["model"], "model_id")]
                 if vendor in direct:
                     routes.append((direct[vendor] + "/" + name, "model_id"))
+            elif source in catalog.business.SOURCES:
+                routes = catalog.business.routes(source, row)
             else:
-                # У FinBench нет точного маршрута поставщика.
                 continue
             for route, basis in routes:
-                by_route.setdefault(route, []).append(dict(**row, source=source, basis=basis,
+                by_route.setdefault(route, []).append(dict(**row, source=source, basis=basis, domain=catalog.DOMAIN[source],
                                                           checked_at=info["checked_at"], origin=info["origin"]))
     return by_route

@@ -6,12 +6,15 @@ import json
 import re
 from urllib.parse import quote
 
+import business_benchmarks as business
 import connections
 
 ROUTER = "https://openrouter.ai/api/v1/models"
 LITE = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
 AIDER = "https://raw.githubusercontent.com/Aider-AI/aider/main/aider/website/_data/polyglot_leaderboard.yml"
-BENCHMARKS = {"aider": AIDER,
+DOMAINS = {**business.DOMAINS, "programming": ("aider",), "finance": ("finbench",), "summarization": ("vectara",)}
+DOMAIN = {name: domain for domain, names in DOMAINS.items() for name in names}
+BENCHMARKS = {**business.SOURCES, "aider": AIDER,
               "vectara": "https://raw.githubusercontent.com/vectara/hallucination-leaderboard/main/README.md",
               "finbench": "https://raw.githubusercontent.com/FinamAILab/Finam-FinBench_public/main/README.md"}
 SOURCES = {"openrouter": ROUTER, "litellm": LITE, **BENCHMARKS}
@@ -30,7 +33,7 @@ LIMIT = 16 * 1024 * 1024
 def read(host, path, headers=None):
     conn = HTTPSConnection(host, timeout=15)
     try:
-        conn.request("GET", path, headers={"User-Agent": "JEBIGA/0.26", **(headers or {})})
+        conn.request("GET", path, headers={"User-Agent": "JEBIGA/0.27", **(headers or {})})
         response = conn.getresponse()
         if response.status != 200:
             raise ValueError("Каталог недоступен.")
@@ -154,6 +157,8 @@ def results(text):
 def public(source):
     host, _, path = SOURCES[source].removeprefix("https://").partition("/")
     raw = read(host, "/" + path)
+    if source in business.SOURCES:
+        return business.parse(source, raw, read)
     if source in BENCHMARKS:
         return {"aider": results, "vectara": summaries, "finbench": finance}[source](raw)
     data = json.loads(raw)

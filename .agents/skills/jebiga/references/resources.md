@@ -49,6 +49,7 @@ python3 "$j" runtime setup --provider qwen --region singapore --allow-external
 | Codex CLI | Имена, режимы и контекст из локального файла `models_cache.json` в каталоге Codex. При отсутствии совместимого кеша доступно [ручное подключение](runtime-reference.md). |
 | [OpenRouter](https://openrouter.ai/docs/guides/overview/models) | Текстовые модели, доступные параметры, контекст, предел ответа, заявленные режимы рассуждений и цены. Пакетные варианты `:batch` исключены. |
 | [LiteLLM](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) | Справочные цены и характеристики прямых подключений. Совпадение проверяется по поставщику и идентификатору модели. |
+| [Испытания по направлениям](model-knowledge.md#испытания-по-направлениям) | Управление проектами и организацией, маркетинг, выявление требований, анализ процессов и работа с данными |
 | [Vectara](https://github.com/vectara/hallucination-leaderboard) | Показатели точности пересказа и доля ответов |
 | [Finam FinBench](https://github.com/FinamAILab/Finam-FinBench_public#ranking-result) | Опубликованные оценки по трём группам финансовых задач |
 | [Aider](https://github.com/Aider-AI/aider/blob/main/aider/website/_data/polyglot_leaderboard.yml) | Опубликованные результаты задач программирования, число случаев, режим, версия и затраты при наличии данных. |

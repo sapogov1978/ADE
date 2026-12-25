@@ -351,4 +351,6 @@ def references(root, config, evidence=None):
     if evidence is None:
         evidence = model_knowledge.index(root)
     vendor = {v: k for k, v in catalog.VENDORS.items()}.get(config["adapter"], config["adapter"])
-    return evidence.get(vendor + "/" + config["model"], [])
+    rows = evidence.get(vendor + "/" + config["model"], [])
+    mode = config.get("reasoning")
+    return [row for row in rows if not mode or row.get("mode") in (None, mode)]
