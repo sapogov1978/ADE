@@ -11,3 +11,5 @@ commercial_growth = 3
 fact_checking = 2
 apply_geo_increment = 2
 apply_media_allocation = 2
+apply_ab_test = 2
+apply_bbch = 2

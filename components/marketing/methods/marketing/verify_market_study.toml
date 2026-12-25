@@ -1,0 +1,11 @@
+task = "VERIFY_MARKET_STUDY"
+decision = "Можно ли принять вывод по работе «Исследование рынка»?"
+result = "Восстановить вывод по первичным свидетельствам. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+methods = ["market_study"]
+
+[required]
+commercial_review = 3
+apply_market_study = 3
+
+[reasons]
+commercial_review = "Какая конкурирующая версия объясняет те же наблюдения?"

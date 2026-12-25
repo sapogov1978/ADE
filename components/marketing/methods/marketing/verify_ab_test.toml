@@ -1,0 +1,12 @@
+task = "VERIFY_AB_TEST"
+decision = "Можно ли принять вывод по работе «A/B-тест маркетинговой гипотезы»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["ab_test"]
+
+[required]
+commercial_review = 3
+apply_ab_test = 3
+
+[reasons]
+commercial_review = "Была ли метрика победы выбрана после просмотра результатов?"

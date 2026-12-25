@@ -1,0 +1,12 @@
+task = "VERIFY_MARKET_SIZE"
+decision = "Можно ли принять вывод по работе «Оценка ёмкости рынка (TAM, SAM, SOM)»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["market_size"]
+
+[required]
+commercial_review = 3
+apply_market_size = 3
+
+[reasons]
+commercial_review = "Какая предпосылка сильнее всего меняет решение?"

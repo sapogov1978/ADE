@@ -75,7 +75,9 @@ class MarketingTests(unittest.TestCase):
         c.staffed_project("sales", "Выбрать действия для отдела продаж", parts=("marketing",),
                           picks=tuple("marketing." + key for key in self.groups))
         library = json.loads(self.cli("method", self.task.name, "list"))
-        self.assertEqual(len(self.groups), 16)
+        self.assertEqual(len(self.groups), 23)
+        self.assertTrue({"market_study", "market_size", "red_ocean", "blue_ocean",
+                         "purple_cow", "ab_test", "bbch"}.issubset(self.groups))
         for family, role in ROLES.items():
             c.employee(family, "jebiga_" + role)
         self.reviewer()
@@ -95,6 +97,31 @@ class MarketingTests(unittest.TestCase):
                 access = tomllib.loads((self.folder / ("verify_" + name + ".toml")).read_text()).get("access", [])
                 self.assertEqual("calculation_review" in access, row.get("calculation_required", False))
         self.cli("brief", self.task.name, "--work", "STAGE_FUNNEL", fail=True)
+
+    def test_bbch_and_ab_test_have_separate_work_and_evidence(self):
+        c = self.case
+        c.staffed_project("repeat_orders", "Проверить повторный спрос после изменения предложения",
+                          picks=("marketing.bbch", "marketing.ab_test"))
+        method = ("method", self.task.name)
+        library = json.loads(self.cli(*method, "list"))
+        self.assertEqual(self.groups.keys() & library.keys(), {"bbch", "ab_test"})
+        c.employee("author", "jebiga_marketing_effectiveness_analyst")
+        self.reviewer()
+        for name, steps in (
+            ("bbch", ["scope", "faster", "more", "often", "challenge", "decision"]),
+            ("ab_test", ["scope", "design", "quality", "estimate", "challenge", "decision"]),
+        ):
+            with self.subTest(method=name):
+                self.define(name)
+                report = json.loads(self.cli(*method, "template", name))
+                self.assertEqual([row["id"] for row in report["steps"]], steps)
+                self.assertTrue(json.loads(self.cli(*method, "show", name))["calculation_required"])
+                match = self.match(name)
+                self.assertEqual(match["action"], "candidate")
+                required = match["works"][name.upper()]["requirements"]["required"]
+                self.assertEqual({k for k in required if k.startswith("apply_")}, {"apply_" + name})
+        self.cli(*method, "show", "bbch", "--step", "estimate", fail=True)
+        self.cli(*method, "show", "ab_test", "--step", "often", fail=True)
 
     def test_funnel_needs_data_and_independent_calculation(self):
         name, work, peer = "stage_funnel", "STAGE_FUNNEL", "VERIFY_STAGE_FUNNEL"
