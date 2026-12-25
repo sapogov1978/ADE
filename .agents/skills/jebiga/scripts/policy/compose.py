@@ -32,7 +32,7 @@ FIELDS = {
 def commands(parser):
     cmd = parser.add_parser("compose", help="Собрать команду для одной цели")
     cmd.add_argument("name", nargs="?")
-    cmd.add_argument("--list", action="store_true", help="Показать части сценария и форматы документов")
+    cmd.add_argument("--list", action="store_true", help="Показать каталог. С --part сравнить методики компонента")
     cmd.add_argument("--from", dest="folder", type=Path, help="Каталог компонентов")
     cmd.add_argument("--goal", help="Цель и порядок работы")
     cmd.add_argument("--entry", help="Ведущая роль")
@@ -117,8 +117,29 @@ def validate_optional_files(data):
             seen.add(path)
 
 
-def listing(keys, read):
+def method_options(part, read, state):
+    """Показать условия выбора до сборки. Ответы контрольных заданий остаются в пакетах."""
+    files = {
+        path: read(part["name"] + "/" + path)
+        for paths in part["optional_methods"].values()
+        for path in paths if path.endswith(".methodology")
+    }
+    editions.apply(state, files)
+    options = {}
+    for path, raw in sorted(files.items()):
+        item = governance.method(raw, Path(path).name)
+        if "practice" not in item:
+            raise ValueError("Для выбранной методики нужна процедура practice.")
+        options[item["name"]] = {
+            key: item[key] for key in ("title", "version", "when", "exclude", "output", "required")
+        } | {key: item["practice"][key] for key in ("inputs", "limits")}
+    return options
+
+
+def listing(keys, read, *, selected=(), state=None):
     parts, formats = {}, {}
+    if selected:
+        keys = [name + "/component.toml" for name in selected]
     for path in sorted(keys):
         file = Path(path)
         if len(file.parts) != 2:
@@ -132,6 +153,8 @@ def listing(keys, read):
             }
             if part.get("optional_methods"):
                 parts[part["name"]]["optional_methods"] = sorted(part["optional_methods"])
+                if selected:
+                    parts[part["name"]]["method_options"] = method_options(part, read, state)
         elif file.parent.name == "publications" and file.suffix == ".publication":
             spec = publications.template(read(path), file.name)
             formats[spec["name"]] = spec["title"]
@@ -298,7 +321,6 @@ def run(api, repo, args):
                 args.archive,
                 args.entry,
                 args.goal,
-                args.part,
                 args.method,
                 args.pick,
                 args.publication,
@@ -307,8 +329,9 @@ def run(api, repo, args):
                 args.expertise,
             )
         ):
-            raise ValueError("Для просмотра каталога укажите только --list и при необходимости --from.")
-        return listing(keys, read)
+            raise ValueError("С --list можно указать --part для сравнения методик и --from для выбора каталога.")
+        selected = teams.strings(vars(args), "part", teams.NAME)
+        return listing(keys, read, selected=selected, state=api.STATE)
     team, parts = build(args, read, api.STATE / "extensions")
     editions.apply(api.STATE, team.files)
     if args.archive:

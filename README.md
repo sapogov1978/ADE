@@ -213,7 +213,7 @@ python3 .agents/skills/jebiga/scripts/jebiga.py new --team guide
 
 [Задачи](docs/usage.md) · [Память и граф](.agents/skills/jebiga/references/workspace.md) · [Модели и ключи](.agents/skills/jebiga/references/runtime.md) · [Агенты и экспертизы](.agents/skills/jebiga/references/extensions.md) · [Разработка](docs/development.md)
 
-Справочники команды · [Методики интервью](docs/analyst-guide.md) · [Методологии управления](docs/management-guide.md) · [Методики кадровой службы](docs/staffing-guide.md) · [Методики фактчекинга](docs/fact-checking.md#справочник-методик) · [Финансовые методики](docs/finance-guide.md#справочник-методик) · [Маркетинг и управление продажами](docs/marketing-guide.md) · [ББЧ на примере магазина кофе](docs/marketing-bbch.md)
+Справочники команды · [Методики интервью](docs/analyst-guide.md) · [Методологии управления](docs/management-guide.md) · [Методики кадровой службы](docs/staffing-guide.md) · [Методики фактчекинга](docs/fact-checking.md#справочник-методик) · [Финансовые методики](docs/finance-guide.md#справочник-методик) · [Маркетинг и управление продажами](docs/marketing-guide.md)
 
 ### Испытания и затраты
 

@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+import tomllib
 import unittest
 
 import test_releases
@@ -19,6 +20,34 @@ class TestComposition(unittest.TestCase):
 
     def cli(self, *args, **kwargs):
         return self.case.run_cli(self.case.cli, *args, **kwargs)
+
+    def test_team_can_compare_methods_before_assembly(self):
+        root = self.state / "components"
+        summary = json.loads(self.cli("compose", "--list"))
+        self.assertNotIn("method_options", summary["parts"]["marketing"])
+        # Каталог произвольного компонента также доступен до создания команды.
+        folder = root / "fieldwork"
+        (root / "marketing").rename(folder)
+        manifest = folder / "component.toml"
+        manifest.write_text(manifest.read_text().replace('name = "marketing"', 'name = "fieldwork"'))
+        command = ("compose", "--list", "--part", "fieldwork", "--from", root)
+        result = json.loads(self.cli(*command))
+        self.assertEqual(set(result["parts"]), {"fieldwork"})
+        part = result["parts"]["fieldwork"]
+        self.assertEqual(sorted(part["method_options"]), part["optional_methods"])
+        for name, option in part["method_options"].items():
+            card = folder / "methods/marketing" / (name + ".methodology")
+            item = tomllib.loads(card.read_text())
+            for key in ("title", "when", "exclude", "output", "required", "version"):
+                self.assertEqual(option[key], item[key])
+            for key in ("inputs", "limits"):
+                self.assertEqual(option[key], item["practice"][key])
+            self.assertNotIn(item["practice"]["pass"], str(option))
+        self.assertFalse(list(self.state.glob("teams/*")))
+        self.cli(*command, "--pick", "fieldwork.stage_funnel", fail=True)
+        self.cli(*command, "--part", "fieldwork", fail=True)
+        self.cli("compose", "--list", "--part", "../fieldwork", fail=True)
+        self.cli("compose", "--list", "--part", "absent", fail=True)
 
     def test_no_team_in_distribution(self):
         repo = test_releases.ROOT
