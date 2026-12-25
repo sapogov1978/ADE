@@ -1,0 +1,11 @@
+task = "DEMAND_SUPPLY_PLAN"
+decision = "Какой объём можно поставить в срок и где потребуется решение руководителя?"
+result = "Согласуемый план и перечень неподтверждённых обещаний. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_DEMAND_SUPPLY_PLAN"
+methods = ["demand_supply_plan"]
+
+[required]
+commercial_planning = 2
+
+[reasons]
+commercial_planning = "Сведите независимые версии спроса, ресурсов и финансов на одной временной шкале."

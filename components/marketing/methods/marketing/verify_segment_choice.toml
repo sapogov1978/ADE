@@ -1,0 +1,11 @@
+task = "VERIFY_SEGMENT_CHOICE"
+decision = "Можно ли принять вывод по работе «Сегментация, выбор рынка и позиционирование (STP)»?"
+result = "Восстановить вывод по первичным свидетельствам. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+methods = ["segment_choice"]
+
+[required]
+commercial_review = 3
+apply_segment_choice = 3
+
+[reasons]
+commercial_review = "Сохранится ли выбор при росте затрат на канал?"

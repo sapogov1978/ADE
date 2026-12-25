@@ -1,0 +1,11 @@
+task = "STAGE_FUNNEL"
+decision = "На каком переходе отдел теряет клиентов?"
+result = "Гипотеза о потере и следующий эксперимент. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_STAGE_FUNNEL"
+methods = ["stage_funnel"]
+
+[required]
+commercial_analytics = 2
+
+[reasons]
+commercial_analytics = "Отслеживайте одни и те же сделки от входа до исхода в одинаковом окне."

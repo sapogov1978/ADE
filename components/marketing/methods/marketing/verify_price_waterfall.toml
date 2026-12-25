@@ -1,0 +1,12 @@
+task = "VERIFY_PRICE_WATERFALL"
+decision = "Можно ли принять вывод по работе «От цены каталога до вклада сделки (Price Waterfall)»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["price_waterfall"]
+
+[required]
+commercial_review = 3
+apply_price_waterfall = 3
+
+[reasons]
+commercial_review = "Не вошла ли доставка в себестоимость ранее?"

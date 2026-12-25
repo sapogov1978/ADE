@@ -50,10 +50,10 @@ def build_chat(output):
             install.install(project, core=True, module="management", chat=True)
         contents = {p.relative_to(project).as_posix(): p.read_bytes()
                     for p in project.rglob("*") if p.is_file()}
-        for kind, version in (("roles", "0.23.0"), ("expertise", "0.2.0")):
+        for kind, version in (("roles", "0.24.0"), ("expertise", "0.2.0")):
             _, data, _ = build_catalog(project, version, kind)
             contents[f".jebiga/{jebiga.PACKS[kind][1]}/{version}.json"] = data
-        _, components, _ = build_components(project, "0.19.0")
+        _, components, _ = build_components(project, "0.20.0")
         with ZipFile(BytesIO(components)) as bundle:
             for entry in bundle.namelist():
                 contents[".jebiga/" + teams.relative(entry)] = bundle.read(entry)
@@ -102,8 +102,10 @@ def build_components(output, version):
         name = path.parent.name
         part = jebiga.policy.compose.describe(lambda key: teams.read_file(root, key), name)
         contents[f"components/{name}/component.toml"] = path.read_bytes()
-        for key in ("methods", "tools"):
-            for item in teams.strings(part, key):
+        optional = part.get("optional_methods", {})
+        methods = teams.strings(part, "methods") + [file for group in optional.values() for file in group]
+        for key, paths in (("methods", methods), ("tools", teams.strings(part, "tools"))):
+            for item in paths:
                 if not item.startswith(key + "/") or item.endswith((".team", ".workflow")):
                     raise ValueError("Недопустимый файл компонента — " + item)
                 raw = teams.read_file(path.parent, item)

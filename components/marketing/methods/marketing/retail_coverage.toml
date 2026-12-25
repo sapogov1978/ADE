@@ -1,0 +1,11 @@
+task = "RETAIL_COVERAGE"
+decision = "Расширять сеть или улучшать продажи в действующих точках?"
+result = "Рекомендация по каналу и контрольные магазины. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_RETAIL_COVERAGE"
+methods = ["retail_coverage"]
+
+[required]
+commercial_channels = 2
+
+[reasons]
+commercial_channels = "Отделите изменение охвата от продаж на сопоставимую единицу присутствия."

@@ -19,6 +19,7 @@ FIELDS = {
     "instructions",
     "card",
     "methods",
+    "optional_methods",
     "tools",
     "qualification_required",
     "service_required",
@@ -39,6 +40,8 @@ def commands(parser):
     cmd.add_argument("--service", help="Роль кадровой службы")
     cmd.add_argument("--expertise", action="append", default=[], metavar="ROLE=NAME")
     cmd.add_argument("--part", action="append", default=[], help="Часть сценария")
+    cmd.add_argument("--pick", action="append", default=[], metavar="PART.METHOD",
+                     help="Подключить отдельную методику компонента с профилями работ")
     cmd.add_argument("--method", action="append", default=[], help="Локальный пакет из .jebiga/extensions")
     cmd.add_argument("--publication", action="append", default=[], help="Формат документа")
     cmd.add_argument("--version", default="1.0.0")
@@ -90,7 +93,28 @@ def describe(read, name):
     for key in ("service_required", "qualification_required", *governance.FLAGS):
         if key in data and data[key] is not True:
             raise ValueError("Требование компонента должно иметь значение true — " + key)
+    validate_optional_files(data)
     return data
+
+
+def validate_optional_files(data):
+    """Проверить границы наборов до сборки архива и команды."""
+    groups = data.get("optional_methods", {})
+    if not isinstance(groups, dict):
+        raise ValueError("Нужна таблица optional_methods.")
+    seen = set(teams.strings(data, "methods"))
+    for key in groups:
+        if not teams.NAME.fullmatch(key):
+            raise ValueError("Проверьте имя набора методики.")
+        paths = teams.strings(groups, key)
+        methods = [Path(name).name for name in paths if name.endswith(".methodology")]
+        if methods != [key + ".methodology"]:
+            raise ValueError("Нужна одна методика с именем " + key)
+        for path in paths:
+            if (path in seen or not teams.relative(path).startswith("methods/")
+                    or not path.endswith((".methodology", ".toml"))):
+                raise ValueError("Проверьте состав набора " + key)
+            seen.add(path)
 
 
 def listing(keys, read):
@@ -106,6 +130,8 @@ def listing(keys, read):
                 for k in ("description", "requires", "needs", "service_required", "expertise", "audit")
                 if k in part
             }
+            if part.get("optional_methods"):
+                parts[part["name"]]["optional_methods"] = sorted(part["optional_methods"])
         elif file.parent.name == "publications" and file.suffix == ".publication":
             spec = publications.template(read(path), file.name)
             formats[spec["name"]] = spec["title"]
@@ -143,6 +169,12 @@ def build(args, read, extensions=None):
     instructions = [goal]
     cards = []
     added = []
+    selections = {}
+    for option in teams.strings(vars(args), "pick"):
+        part, _, key = option.partition(".")
+        if not teams.NAME.fullmatch(part) or not teams.NAME.fullmatch(key):
+            raise ValueError("Укажите --pick КОМПОНЕНТ.МЕТОДИКА.")
+        selections.setdefault(part, []).append(key)
 
     def assign(role, topic):
         if not teams.ROLE.fullmatch(role) or not teams.NAME.fullmatch(topic):
@@ -180,18 +212,26 @@ def build(args, read, extensions=None):
         for role in assignments:
             for topic in teams.strings(assignments, role, teams.NAME):
                 assign(role, topic)
-        for key in ("methods", "tools"):
-            for path in teams.strings(data, key):
+        groups = data.get("optional_methods", {})
+        methods = teams.strings(data, "methods").copy()
+        for option in selections.get(part, []):
+            if option not in groups:
+                raise ValueError("Нет методики " + part + "." + option)
+            methods.extend(groups[option])
+        for key, paths in (("methods", methods), ("tools", teams.strings(data, "tools"))):
+            for path in paths:
                 if not teams.relative(path).startswith(key + "/") or path in files:
                     raise ValueError("Проверьте путь компонента " + path)
                 files[path] = read(part + "/" + path)
+                if path.endswith(".methodology") and Path(path).stem in groups:
+                    governance.method(files[path], Path(path).name)
                 flow[key].append(path)
         instructions.append(data["instructions"].strip())
         if "card" in data:
             cards.append(data["card"].strip())
         added.append(part)
 
-    for part in args.part:
+    for part in [*args.part, *selections]:
         include(part, ())
     for request in args.expertise:
         role, _, topic = request.partition("=")
@@ -226,6 +266,9 @@ def build(args, read, extensions=None):
             files[key] = teams.read_file(extensions, path.name)
             flow["methods"].append(key)
     packages = practice.catalog(files)
+    for options in selections.values():
+        if set(options) - packages.keys():
+            raise ValueError("Для выбранной методики нужна процедура practice.")
     if missing := requested - packages.keys():
         raise ValueError("Нет пакета с процедурой — " + ", ".join(sorted(missing)))
     if config.get("governance") and not governance.catalog(files):
@@ -257,6 +300,7 @@ def run(api, repo, args):
                 args.goal,
                 args.part,
                 args.method,
+                args.pick,
                 args.publication,
                 args.member,
                 args.service,

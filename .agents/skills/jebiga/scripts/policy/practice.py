@@ -117,7 +117,7 @@ def summary(item):
     result = dict(name=item["name"], version=item["version"], required=item["required"],
                   title=item.get("title", item.get("description")), source=item["source"],
                   checked=item["checked"], age_days=(date.today() - date.fromisoformat(item["checked"])).days)
-    if item.get("domain") in ("staffing", "facts", "finance"):
+    if item.get("domain") in ("staffing", "facts", "finance", "marketing"):
         result["sources"] = sources(item)
     return result
 
@@ -190,6 +190,8 @@ def check(state, item, scope, context, *, preview=False, author=None):
             raise ValueError("Нет цитаты в доказательстве шага " + step["id"])
     verification.equations(report)
     values = verification.calculations(report["calculations"])
+    if item.get("calculation_required") and not values:
+        raise ValueError("Для этой методики нужен расчёт по исходным данным.")
     if item.get("domain") == "finance" and not values:
         raise ValueError("Для финансовой методики нужен расчёт по исходным данным.")
     revision = digest([state.task.name, scope, context, item, writer, reviewer, report, files])

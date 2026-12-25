@@ -1,0 +1,12 @@
+task = "VERIFY_STAGE_FUNNEL"
+decision = "Можно ли принять вывод по работе «Когортная воронка продаж»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["stage_funnel"]
+
+[required]
+commercial_review = 3
+apply_stage_funnel = 3
+
+[reasons]
+commercial_review = "Можно ли восстановить каждый знаменатель из журнала?"

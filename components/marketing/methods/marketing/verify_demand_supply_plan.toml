@@ -1,0 +1,12 @@
+task = "VERIFY_DEMAND_SUPPLY_PLAN"
+decision = "Можно ли принять вывод по работе «Согласование спроса, продаж и мощностей (S&OP)»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["demand_supply_plan"]
+
+[required]
+commercial_review = 3
+apply_demand_supply_plan = 3
+
+[reasons]
+commercial_review = "Как повлияет выбранный вариант на следующий период?"

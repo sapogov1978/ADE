@@ -1,0 +1,11 @@
+task = "VERIFY_SWITCH_INTERVIEW"
+decision = "Можно ли принять вывод по работе «Интервью о смене решения (Jobs to Be Done)»?"
+result = "Восстановить вывод по первичным свидетельствам. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+methods = ["switch_interview"]
+
+[required]
+commercial_review = 3
+apply_switch_interview = 3
+
+[reasons]
+commercial_review = "Как факты отличают препятствие от догадки интервьюера?"

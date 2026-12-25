@@ -1,0 +1,11 @@
+task = "TERRITORY_LOAD"
+decision = "Какие территории перераспределить и как часто посещать клиентов?"
+result = "План перераспределения без изменения CRM. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_TERRITORY_LOAD"
+methods = ["territory_load"]
+
+[required]
+commercial_channels = 2
+
+[reasons]
+commercial_channels = "Сравнивайте дополнительный вклад контакта с затратами времени при реальных ограничениях покрытия."

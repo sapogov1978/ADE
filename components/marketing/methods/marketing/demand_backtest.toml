@@ -1,0 +1,11 @@
+task = "DEMAND_BACKTEST"
+decision = "Какой прогноз взять за основу плана и где оставить запас?"
+result = "Выбор модели, диапазон и основания замены. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_DEMAND_BACKTEST"
+methods = ["demand_backtest"]
+
+[required]
+commercial_planning = 2
+
+[reasons]
+commercial_planning = "Сравните прогноз с простой альтернативой на нескольких датах, доступных на момент планирования."

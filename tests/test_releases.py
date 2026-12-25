@@ -37,13 +37,13 @@ class TestReleases(unittest.TestCase):
         self.cli = self.project / SKILL / "scripts/jebiga.py"
         self.first = self.project / ".jebiga/tasks/JEBIGA-001"
         self.build = ROOT / "tools/build_release.py"
-        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.23.0", "--components", "0.19.0",
+        self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.24.0", "--components", "0.20.0",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.29.0.zip"
-        with ZipFile(self.out / "jebiga-components-0.19.0.zip") as pack:
+        self.module = self.out / "jebiga-management-0.30.0.zip"
+        with ZipFile(self.out / "jebiga-components-0.20.0.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
-        self.package = self.out / "jebiga-roles-0.23.0.json"
+        self.package = self.out / "jebiga-roles-0.24.0.json"
 
     def run_cli(self, *args, fail=False, stdin=None, settings=None):
         env = dict(os.environ, PATH=str(self.home / "empty"), JEBIGA_HOME=str(self.home / "absent"))
@@ -335,13 +335,13 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     def employee(self, agent, role):
         self.run_cli(self.cli, "employee", "register", agent, role, "--manual", "--basis", "Ручная выдача")
 
-    def staffed_project(self, name, goal, *members, parts=(), formats=()):
+    def staffed_project(self, name, goal, *members, parts=(), formats=(), picks=()):
         self.run_cli(ROOT / "install.py", "--core", "--module", self.module, ".")
         package = self.build_expertise()
         self.run_cli(self.cli, "install-roles", self.package)
         self.run_cli(self.cli, "install-expertise", package)
         options = []
-        for key, values in (("--member", members), ("--part", parts), ("--publication", formats)):
+        for key, values in (("--member", members), ("--part", parts), ("--publication", formats), ("--pick", picks)):
             for value in values:
                 options.extend((key, value))
         self.run_cli(self.cli, "compose", name, "--goal", goal, "--entry", "jebiga_project_manager",

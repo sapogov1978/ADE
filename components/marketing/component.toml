@@ -1,9 +1,19 @@
 name = "marketing"
-description = "Исследование аудитории, альтернатив и спроса с независимой проверкой измерений."
+description = "Проверка спроса. По выбору команды доступны исследования покупателей, анализ продаж и планирование."
 needs = ["recruiting"]
 methods = ["methods/marketing/market.toml", "methods/marketing/demand.toml"]
 
 instructions = '''
+## Решение руководителя
+
+Менеджер уточняет, какое решение предстоит принять, за какой период и кто вправе его исполнить. Сверьте задачу с подключёнными методиками и доступными данными. Для проверки спроса используйте MARKET и DEMAND. Для остальных решений пропустите проверку спроса, если она не нужна.
+
+Выберите из подключённых методик только те, которые могут изменить решение. Не просите заказчика выбрать способ анализа. Если данных мало, укажите, что можно установить сейчас и как проверить гипотезу. При отсутствии подходящей методики сообщите об ограничении.
+
+Для выбранной методики передайте кадровой службе профили methods/marketing/<имя>.toml и methods/marketing/verify_<имя>.toml. Получите отдельные допуски автора и проверяющего. Для каждого численного вывода сохраните исходные данные, формулу и независимый пересчёт. При изменении исходных данных проверьте вывод повторно.
+
+Менеджер передаёт руководителю продаж вывод, варианты действия, основание выбора, ответственного, срок и условие пересмотра. Решение об изменении цены, бюджета, квоты или очереди клиентов принимает уполномоченный руководитель. Для изменения CRM нужно отдельное поручение.
+
 ## Проверка спроса
 
 Кадровая служба сверяет цель с профилями market.toml и demand.toml. Если заказчик просит только редактуру текста, пропустите этот сценарий. Для переноса выводов на другой рынок обоснуйте уровень 3 по market_research и demand_validation в копиях профилей. Запросите сопоставимые данные.
@@ -16,3 +26,21 @@ instructions = '''
 
 При нехватке наблюдений отдайте заказчику план проверки и явно укажите, что остаётся гипотезой. Не публикуйте материалы, не расходуйте деньги и не обращайтесь к респондентам без поручения.
 '''
+
+[optional_methods]
+segment_choice = ["methods/marketing/segment_choice.methodology", "methods/marketing/segment_choice.toml", "methods/marketing/verify_segment_choice.toml"]
+switch_interview = ["methods/marketing/switch_interview.methodology", "methods/marketing/switch_interview.toml", "methods/marketing/verify_switch_interview.toml"]
+buying_center = ["methods/marketing/buying_center.methodology", "methods/marketing/buying_center.toml", "methods/marketing/verify_buying_center.toml"]
+choice_design = ["methods/marketing/choice_design.methodology", "methods/marketing/choice_design.toml", "methods/marketing/verify_choice_design.toml"]
+customer_rfm = ["methods/marketing/customer_rfm.methodology", "methods/marketing/customer_rfm.toml", "methods/marketing/verify_customer_rfm.toml"]
+stage_funnel = ["methods/marketing/stage_funnel.methodology", "methods/marketing/stage_funnel.toml", "methods/marketing/verify_stage_funnel.toml"]
+win_loss = ["methods/marketing/win_loss.methodology", "methods/marketing/win_loss.toml", "methods/marketing/verify_win_loss.toml"]
+lead_priority = ["methods/marketing/lead_priority.methodology", "methods/marketing/lead_priority.toml", "methods/marketing/verify_lead_priority.toml"]
+pipeline_review = ["methods/marketing/pipeline_review.methodology", "methods/marketing/pipeline_review.toml", "methods/marketing/verify_pipeline_review.toml"]
+territory_load = ["methods/marketing/territory_load.methodology", "methods/marketing/territory_load.toml", "methods/marketing/verify_territory_load.toml"]
+retail_coverage = ["methods/marketing/retail_coverage.methodology", "methods/marketing/retail_coverage.toml", "methods/marketing/verify_retail_coverage.toml"]
+price_waterfall = ["methods/marketing/price_waterfall.methodology", "methods/marketing/price_waterfall.toml", "methods/marketing/verify_price_waterfall.toml"]
+demand_backtest = ["methods/marketing/demand_backtest.methodology", "methods/marketing/demand_backtest.toml", "methods/marketing/verify_demand_backtest.toml"]
+demand_supply_plan = ["methods/marketing/demand_supply_plan.methodology", "methods/marketing/demand_supply_plan.toml", "methods/marketing/verify_demand_supply_plan.toml"]
+geo_increment = ["methods/marketing/geo_increment.methodology", "methods/marketing/geo_increment.toml", "methods/marketing/verify_geo_increment.toml"]
+media_allocation = ["methods/marketing/media_allocation.methodology", "methods/marketing/media_allocation.toml", "methods/marketing/verify_media_allocation.toml"]

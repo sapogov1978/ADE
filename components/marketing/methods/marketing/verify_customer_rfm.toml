@@ -1,0 +1,12 @@
+task = "VERIFY_CUSTOMER_RFM"
+decision = "Можно ли принять вывод по работе «Сегментация клиентской базы RFM»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["customer_rfm"]
+
+[required]
+commercial_review = 3
+apply_customer_rfm = 3
+
+[reasons]
+commercial_review = "Изменяется ли группа только из-за нового окна наблюдения?"

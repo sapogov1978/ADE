@@ -1,0 +1,11 @@
+task = "LEAD_PRIORITY"
+decision = "Какие заявки передать продавцам при ограниченном числе контактов?"
+result = "Правило передачи и дата пересмотра. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_LEAD_PRIORITY"
+methods = ["lead_priority"]
+
+[required]
+commercial_operations = 2
+
+[reasons]
+commercial_operations = "Подберите порог под дневную мощность отдела и цену пропущенной продажи."

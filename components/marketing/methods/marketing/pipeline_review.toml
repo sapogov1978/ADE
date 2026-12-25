@@ -1,0 +1,11 @@
+task = "PIPELINE_REVIEW"
+decision = "Какие сделки учитывать в прогнозе месяца и где нужно вмешательство?"
+result = "Прогноз периода и список вмешательств. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_PIPELINE_REVIEW"
+methods = ["pipeline_review"]
+
+[required]
+commercial_operations = 2
+
+[reasons]
+commercial_operations = "Сопоставьте обещания продавцов с подтверждением покупателя и фактом на прошлых срезах."

@@ -20,6 +20,7 @@ SECTIONS = {
     "interview": ("Интервью", "interview/methods/interview/analysis", ".expertise"),
     "staffing": ("Кадровая служба", "recruiting/methods/staffing", ".methodology"),
     "finance": ("Финансы", "finance/methods/finance", ".methodology"),
+    "marketing": ("Маркетинг и управление продажами", "marketing/methods/marketing", ".methodology"),
     "facts": ("Проверка фактов", "fact_checking/methods/facts", ".methodology"),
 }
 
@@ -55,6 +56,8 @@ def render(library):
              "См. [как применять методику](../.agents/skills/jebiga/references/practices.md) и [как проверить изменения источников](development.md#проверка-источников-методик)."]
     for domain, (title, folder, ext) in SECTIONS.items():
         lines += ["", "## " + title, ""]
+        if domain == "marketing":
+            lines += ["[Подборка для оценки](marketing-guide.md). Команда получает только выбранные методики.", ""]
         if domain == "staffing":
             lines += ["[Кадровая служба](staffing-guide.md) сверяет рекомендации с условиями работы и результатами испытаний. Порядок ссылок не задаёт приоритет.", "",
                       "| Пакет и дата проверки | Источники и их применение |", "| --- | --- |"]

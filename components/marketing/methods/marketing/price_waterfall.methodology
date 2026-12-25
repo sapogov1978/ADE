@@ -1,0 +1,61 @@
+name = "price_waterfall"
+title = "От цены каталога до вклада сделки (Price Waterfall)"
+version = "2.0.0"
+domain = "marketing"
+family = "channels"
+source = "https://knowledge.pricefx.com/accelerators-documentation-2/latest/accelerators/price-list-impact-simulation-accelerator/business-user-reference-optimization-price-list-impact-simulation/default-waterfall-description-optimization-price-list-impact-simulation"
+checked = "2026-12-25"
+when = ["deal_terms", "net_sales"]
+exclude = ["unallocated_rebates"]
+steps = "Отделите уступки покупателю от переменных затрат на обслуживание сделки. Сравните варианты условий и передайте пороги финансовому контролёру и руководителю продаж."
+output = "Список исключений и условия согласования"
+revisit = "Пересчитайте при изменении объёма, ставки бонуса или логистики."
+trial = "Цена 100. Скидка 10 процентов. Бонус после счёта 5 единиц. Доставка 3. Переменная себестоимость без доставки 60."
+calculation_required = true
+
+[required]
+apply_price_waterfall = 2
+
+[practice]
+skill = "apply_price_waterfall"
+terms = "Цена по счёту учитывает скидки в счёте. Фактическая цена учитывает также уступки вне счёта."
+principle = "Отделите уступки покупателю от переменных затрат на обслуживание сделки."
+inputs = "Цена за единицу, счёт, ретробонусы, возвраты, транспорт, переменная себестоимость, валюта и период."
+limits = "Правила распределения бонусов меняют вывод. Не переносите средний процент на все контракты."
+fallback = "Если итоговый бонус неизвестен, покажите диапазон и исключите двойное списание."
+technique = "Вычтите отдельные уступки после счёта, включая бонусы. Сверьте итог с документами. Вычтите переменные затраты и обслуживание один раз. Разложите отклонения по клиентам и каналам."
+example = "Две сделки имеют равную цену по счёту и разные ретробонусы."
+counterexample = "Снизили скидку в счёте и вернули ту же сумму бонусом без сверки."
+pass = "Разделить цену по счёту 90, фактическую цену 85 и вклад 22. Не вычитать доставку дважды."
+
+[[practice.steps]]
+id = "scope"
+action = "Выберите единицу и период. Восстановите последовательность скидок с базой каждой ставки."
+output = "Переход от каталога к счёту"
+check = "Скидки применяли последовательно или к общей базе?"
+
+[[practice.steps]]
+id = "method"
+action = "Вычтите отдельные уступки после счёта, включая бонусы. Сверьте итог с документами."
+output = "Фактическая цена и нераспределённые суммы"
+check = "Снижала ли кредитная нота уже исходную выручку?"
+
+[[practice.steps]]
+id = "challenge"
+action = "Вычтите переменные затраты и обслуживание один раз. Разложите отклонения по клиентам и каналам."
+output = "Вклад сделки и чувствительность"
+check = "Не вошла ли доставка в себестоимость ранее?"
+
+[[practice.steps]]
+id = "decision"
+action = "Сравните варианты условий и передайте пороги финансовому контролёру и руководителю продаж."
+output = "Список исключений и условия согласования"
+check = "Как изменится результат при сокращении объёма?"
+
+[[practice.references]]
+url = "https://openstax.org/books/principles-marketing/pages/12-3-the-five-step-procedure-for-establishing-pricing-policy"
+focus = "OpenStax · ценовая политика"
+
+[[practice.references]]
+url = "https://openstax.org/books/principles-marketing/pages/15-4-management-of-the-sales-force"
+focus = "OpenStax · организация работы отдела продаж"

@@ -2,7 +2,7 @@
 
 <p align="center"><strong>Joint Environment for Building, Integrating and Governing Agents</strong></p>
 
-<p align="center"><strong>46&nbsp;ролей в каталоге</strong> &nbsp;·&nbsp; <strong>8&nbsp;адаптеров</strong> &nbsp;·&nbsp; <strong>Python&nbsp;3.11+</strong> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0-only</a></p>
+<p align="center"><strong>54&nbsp;роли в каталоге</strong> &nbsp;·&nbsp; <strong>8&nbsp;адаптеров</strong> &nbsp;·&nbsp; <strong>Python&nbsp;3.11+</strong> &nbsp;·&nbsp; <a href="LICENSE">AGPL-3.0-only</a></p>
 
 **JEBIGA — расширяемая платформа для команд ИИ-агентов.** Опишите цель. Менеджер поможет собрать команду и распределить задания. JEBIGA сохранит связи между решениями и документами. Если условия изменятся, вы увидите, что можно выпускать сразу и что придётся пересмотреть.
 
@@ -213,7 +213,7 @@ python3 .agents/skills/jebiga/scripts/jebiga.py new --team guide
 
 [Задачи](docs/usage.md) · [Память и граф](.agents/skills/jebiga/references/workspace.md) · [Модели и ключи](.agents/skills/jebiga/references/runtime.md) · [Агенты и экспертизы](.agents/skills/jebiga/references/extensions.md) · [Разработка](docs/development.md)
 
-Справочники команды · [Методики интервью](docs/analyst-guide.md) · [Методологии управления](docs/management-guide.md) · [Методики кадровой службы](docs/staffing-guide.md) · [Методики фактчекинга](docs/fact-checking.md#справочник-методик) · [Финансовые методики](docs/finance-guide.md#справочник-методик)
+Справочники команды · [Методики интервью](docs/analyst-guide.md) · [Методологии управления](docs/management-guide.md) · [Методики кадровой службы](docs/staffing-guide.md) · [Методики фактчекинга](docs/fact-checking.md#справочник-методик) · [Финансовые методики](docs/finance-guide.md#справочник-методик) · [Маркетинг и управление продажами](docs/marketing-guide.md)
 
 ### Испытания и затраты
 

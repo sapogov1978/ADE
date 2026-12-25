@@ -1,0 +1,11 @@
+task = "PRICE_WATERFALL"
+decision = "Какие уступки пересмотреть до изменения цены каталога?"
+result = "Список исключений и условия согласования. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_PRICE_WATERFALL"
+methods = ["price_waterfall"]
+
+[required]
+commercial_channels = 2
+
+[reasons]
+commercial_channels = "Отделите уступки покупателю от переменных затрат на обслуживание сделки."

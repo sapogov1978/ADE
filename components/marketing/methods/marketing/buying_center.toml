@@ -1,0 +1,11 @@
+task = "BUYING_CENTER"
+decision = "Кто может разрешить или остановить сделку и чего ему не хватает?"
+result = "План работы с конкретной сделкой. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_BUYING_CENTER"
+methods = ["buying_center"]
+
+[required]
+commercial_strategy = 2
+
+[reasons]
+commercial_strategy = "Свяжите критерий каждого участника с конкретным шагом закупки."

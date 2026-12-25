@@ -1,0 +1,12 @@
+task = "VERIFY_TERRITORY_LOAD"
+decision = "Можно ли принять вывод по работе «Баланс торговых территорий и нагрузки»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["territory_load"]
+
+[required]
+commercial_review = 3
+apply_territory_load = 3
+
+[reasons]
+commercial_review = "Остаются ли обязательные визиты и время на переход?"

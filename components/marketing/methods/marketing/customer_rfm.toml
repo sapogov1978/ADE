@@ -1,0 +1,11 @@
+task = "CUSTOMER_RFM"
+decision = "Кого вернуть, кого удержать и какую группу оставить для сравнения?"
+result = "Очередь удержания и проверка дополнительного эффекта. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_CUSTOMER_RFM"
+methods = ["customer_rfm"]
+
+[required]
+commercial_analytics = 2
+
+[reasons]
+commercial_analytics = "Сопоставляйте клиентов на одну дату с учётом цикла повторного заказа."

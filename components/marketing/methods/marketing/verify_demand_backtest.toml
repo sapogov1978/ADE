@@ -1,0 +1,12 @@
+task = "VERIFY_DEMAND_BACKTEST"
+decision = "Можно ли принять вывод по работе «Проверка прогноза спроса на прошлых периодах»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["demand_backtest"]
+
+[required]
+commercial_review = 3
+apply_demand_backtest = 3
+
+[reasons]
+commercial_review = "Не компенсируют ли друг друга излишки и дефицит?"

@@ -1,0 +1,12 @@
+task = "VERIFY_RETAIL_COVERAGE"
+decision = "Можно ли принять вывод по работе «Числовая и взвешенная дистрибуция, скорость продаж»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["retail_coverage"]
+
+[required]
+commercial_review = 3
+apply_retail_coverage = 3
+
+[reasons]
+commercial_review = "Как повлияли новые точки с неполной неделей?"

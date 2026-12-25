@@ -88,15 +88,17 @@ def method(raw, filename):
             "trial",
             "required",
         ],
-        ["conflicts", "practice", "domain"],
+        ["conflicts", "practice", "domain", "calculation_required"],
     )
     if teams.field(item, "name", teams.NAME) + ".methodology" != filename:
         raise ValueError("Имя методологии расходится с именем файла.")
     teams.field(item, "version", teams.VERSION)
     teams.field(item, "family", teams.NAME)
-    if item.get("domain", "management") not in ("management", "staffing", "facts", "finance"):
+    if "calculation_required" in item and item["calculation_required"] is not True:
+        raise ValueError("Требование расчёта должно иметь значение true.")
+    if item.get("domain", "management") not in ("management", "staffing", "facts", "finance", "marketing"):
         raise ValueError("Проверьте область применения методики.")
-    if item.get("domain") in ("staffing", "facts", "finance") and "practice" not in item:
+    if item.get("domain") in ("staffing", "facts", "finance", "marketing") and "practice" not in item:
         raise ValueError("Для методики нужна процедура practice.")
     if date.fromisoformat(teams.field(item, "checked")) > date.today():
         raise ValueError("Дата проверки источника в будущем.")

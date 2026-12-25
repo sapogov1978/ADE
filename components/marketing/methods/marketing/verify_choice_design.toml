@@ -1,0 +1,11 @@
+task = "VERIFY_CHOICE_DESIGN"
+decision = "Можно ли принять вывод по работе «Дискретный выбор предложений (CBC)»?"
+result = "Восстановить вывод по первичным свидетельствам. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+methods = ["choice_design"]
+
+[required]
+commercial_review = 3
+apply_choice_design = 3
+
+[reasons]
+commercial_review = "Нет ли ответов контрольных заданий в обучении?"

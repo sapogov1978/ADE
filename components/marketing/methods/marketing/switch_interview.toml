@@ -1,0 +1,11 @@
+task = "SWITCH_INTERVIEW"
+decision = "Ради какого результата покупатель меняет привычный способ действий?"
+result = "Гипотеза о выборе и способ проверки. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_SWITCH_INTERVIEW"
+methods = ["switch_interview"]
+
+[required]
+commercial_research = 2
+
+[reasons]
+commercial_research = "Восстановите последний выбор и цену бездействия по свидетельствам покупателя."

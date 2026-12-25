@@ -1,0 +1,11 @@
+task = "GEO_INCREMENT"
+decision = "Сколько продаж добавила кампания сверх обычного спроса?"
+result = "Решение о повторе, остановке или расширении пилота. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_GEO_INCREMENT"
+methods = ["geo_increment"]
+
+[required]
+commercial_growth = 2
+
+[reasons]
+commercial_growth = "До запуска определите единицу назначения и способ оценить результат без воздействия."

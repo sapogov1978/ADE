@@ -1,0 +1,11 @@
+task = "CHOICE_DESIGN"
+decision = "От каких свойств покупатель готов отказаться ради снижения цены?"
+result = "Сценарии предложения и условия пилота. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_CHOICE_DESIGN"
+methods = ["choice_design"]
+
+[required]
+commercial_research = 2
+
+[reasons]
+commercial_research = "Проверяйте компромиссы на реалистичных сочетаниях свойств и цены."

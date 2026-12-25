@@ -1,0 +1,11 @@
+task = "VERIFY_BUYING_CENTER"
+decision = "Можно ли принять вывод по работе «Карта закупочного центра B2B»?"
+result = "Восстановить вывод по первичным свидетельствам. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+methods = ["buying_center"]
+
+[required]
+commercial_review = 3
+apply_buying_center = 3
+
+[reasons]
+commercial_review = "Какие критерии следуют из записи, а какие предположены?"

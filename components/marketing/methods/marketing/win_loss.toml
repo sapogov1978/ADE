@@ -1,0 +1,11 @@
+task = "WIN_LOSS"
+decision = "Что изменить в предложении или ведении сделки?"
+result = "Проверка изменения с владельцем. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_WIN_LOSS"
+methods = ["win_loss"]
+
+[required]
+commercial_operations = 2
+
+[reasons]
+commercial_operations = "Сопоставьте объяснение продавца с хронологией выбора покупателя."

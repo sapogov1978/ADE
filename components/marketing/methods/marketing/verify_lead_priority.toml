@@ -1,0 +1,12 @@
+task = "VERIFY_LEAD_PRIORITY"
+decision = "Можно ли принять вывод по работе «Проверка приоритета заявок (Lead Scoring)»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["lead_priority"]
+
+[required]
+commercial_review = 3
+apply_lead_priority = 3
+
+[reasons]
+commercial_review = "Известны ли исходы за пределами первой группы?"

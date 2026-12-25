@@ -1,0 +1,11 @@
+task = "SEGMENT_CHOICE"
+decision = "На каком сегменте сосредоточиться и чем отличаться?"
+result = "Целевой сегмент, позиционирование и проверка. Покажите источники, исключения, границы вывода и условие пересмотра."
+review_work = "VERIFY_SEGMENT_CHOICE"
+methods = ["segment_choice"]
+
+[required]
+commercial_strategy = 2
+
+[reasons]
+commercial_strategy = "Сопоставьте ценность для покупателя с возможностью найти и обслужить сегмент."

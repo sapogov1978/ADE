@@ -1,0 +1,12 @@
+task = "VERIFY_MEDIA_ALLOCATION"
+decision = "Можно ли принять вывод по работе «Моделирование маркетингового комплекса (MMM)»?"
+result = "Воспроизвести расчёт по первичным данным. Проверить каждый шаг, ограничения и решение по одной редакции отчёта."
+access = ["calculation_review"]
+methods = ["media_allocation"]
+
+[required]
+commercial_review = 3
+apply_media_allocation = 3
+
+[reasons]
+commercial_review = "Учтена ли потеря эффекта в канале, у которого снимают бюджет?"
