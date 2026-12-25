@@ -7,7 +7,7 @@ import tomllib
 
 import connections
 import runtime
-from . import metering as money, practice, staffing, workplan
+from . import grading, metering as money, practice, staffing, workplan
 from .budget import amount, display
 from .qualification import digest
 
@@ -75,9 +75,12 @@ def fingerprint(state, agent, employee, events):
         raise ValueError("Нужен общий актуальный набор случаев через staff suite.")
     ident = state.identity(employee["role"], agent)
     plan = workplan.latest(events, "plan")["plan"]
+    # Смена прогноза или источника меняет очередь, но не ответы уже проверенной серии.
+    protocol = {k: v for k, v in suite["suite"].items() if k not in ("signal", "matches", "probe_tokens")}
+    method = "rubric-v1" if "rubric" in protocol["cases"][0] else "exact-json-v1"
     return digest([employee["role"], ident["version"], ident["methods"], employee["runtime"],
                    plan["goal"], plan["jobs"][state.work]["acceptance"],
-                   suite["suite"], suite["requirements"], "exact-json-v1"])
+                   protocol, suite["requirements"], method])
 
 
 def validate_evidence(task, info):
@@ -119,7 +122,15 @@ def score(state, person, events, plan):
     suite = case["suite"]
     event = evidence(state, key, events, suite)
     if not event:
-        return dict(**info, blocked="Нет сопоставимых результатов.", next="benchmark", suite=case["id"])
+        pending = grading.pending(events, key)
+        if pending:
+            validate_evidence(state.task, pending)
+            return dict(**info, blocked="Оцените полученные ответы через staff grade.", next="grade",
+                        fingerprint=key, evaluation=pending["id"], suite=case["id"])
+        if "probe_tokens" in suite:
+            per_call = money.charge(suite["probe_tokens"], pricing["tariff"])
+            info["probe_estimate"] = display(per_call * suite["repeats"] * len(suite["cases"]))
+        return dict(**info, blocked="Нет сопоставимых результатов.", next="benchmark", fingerprint=key, suite=case["id"])
     info.update(fingerprint=key, suite=case["id"], runs=event["runs"], expires=event["expires"])
     times, costs, hits, critical, tokens = [], [], [], [], Counter()
     for sample in event["runs"]:
@@ -191,6 +202,10 @@ def benchmark(api, repo, rev, state, team, args, report):
                    delivery=cfg["delivery"], fingerprint=key, tariff=comparison["tariff"],
                    calls=suite["repeats"] * len(suite["cases"]), reserve="models." + args.work,
                    cases=[r["id"] for r in suite["cases"]])
+    queue = report["works"][args.work]["screening"]
+    pending["screening"] = next(row for row in queue["queue"] if row["agent"] == args.agent)
+    pending["recommended"] = args.agent in queue["recommended"]
+    pending["currency"] = queue["currency"]
     pending["revision"] = digest([report["revision"], directive, pending, len(events)])
     if args.apply is None:
         return pending
@@ -212,15 +227,18 @@ def benchmark(api, repo, rev, state, team, args, report):
                            case=case["id"], attempt=attempt + 1, decision=pending["revision"])
             context = suite["instructions"] + "\n" + case["input"]
             row = runtime.dispatch(state.task, person["role"], cfg, source, directive, context, binding)
-            try:
-                answer = json.loads(row["result"], object_pairs_hook=money.unique)
-                passed = digest(answer) == digest(case["expected"])
-            except (ValueError, RecursionError):
-                passed = False
-            rows.append(dict(id=row["id"], digest=digest(row), case=case["id"], attempt=attempt + 1,
-                             passed=passed, critical=case["critical"]))
+            sample = dict(id=row["id"], digest=digest(row), case=case["id"], attempt=attempt + 1,
+                          critical=case["critical"])
+            if "expected" in case:
+                try:
+                    answer = json.loads(row["result"], object_pairs_hook=money.unique)
+                    sample["passed"] = digest(answer) == digest(case["expected"])
+                except (ValueError, RecursionError):
+                    sample["passed"] = False
+            rows.append(sample)
     expires = date.fromisoformat(runtime.now()[:10]) + timedelta(days=suite["valid_days"] - 1)
-    return money.record(state.task, "comparison", args.issuer, work=args.work, fingerprint=key,
+    kind = "awaiting_grade" if "rubric" in suite["cases"][0] else "comparison"
+    return money.record(state.task, kind, args.issuer, work=args.work, fingerprint=key,
                         plan_id=plan["id"], preview=pending, runs=rows, expires=expires.isoformat())
 
 
@@ -228,8 +246,13 @@ def objective(rows, plan):
     """Приоритет действует только после обязательных порогов качества и ограничений."""
     quality = sum(r["comparison"]["score"] for r in rows)
     price = sum(amount(r["comparison"]["expected"]) for r in rows)
-    main = (-quality, price) if plan["priority"] == "quality" else (price, -quality)
-    return main + (sum(r["comparison"]["peak_ms"] for r in rows),)
+    values = {"качество": -quality, "расход": price, "время": sum(r["comparison"]["peak_ms"] for r in rows)}
+    return tuple(values[field] for field in criteria(plan["priority"]))
+
+
+def criteria(priority):
+    return {"quality": ("качество", "расход", "время"), "cost": ("расход", "качество", "время"),
+            "time": ("время", "качество", "расход")}[priority]
 
 
 def describe_choice(report, plan, virtual):
@@ -253,9 +276,9 @@ def describe_choice(report, plan, virtual):
             if other == name:
                 continue
             a, b = objective([winner], plan["plan"]), objective([row], plan["plan"])
-            fields = ["качество", "расход"] if plan["plan"]["priority"] == "quality" else ["расход", "качество"]
+            fields = criteria(plan["plan"]["priority"])
             if a < b:
-                why = next(title for title, x, y in zip(fields + ["время"], a, b) if x != y)
+                why = next(title for title, x, y in zip(fields, a, b) if x != y)
             elif a > b:
                 why = "ограничения общего состава и бюджета"
             else:

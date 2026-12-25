@@ -159,7 +159,7 @@ def inform(api, repo, state, profiles, roles):
     """Показывает историю кадровой службе без переноса оценки на другую роль."""
     from . import registry
     if not profiles:
-        return
+        return {}
     data = collect(api, repo, registry, locked=state.task, service=state.service)
     index = {}
     for group in data["groups"]:
@@ -172,3 +172,4 @@ def inform(api, repo, state, profiles, roles):
             row["organization_groups"] = len(index[key])
         if data["skipped_tasks"]:
             row["incomplete_history"] = True
+    return index

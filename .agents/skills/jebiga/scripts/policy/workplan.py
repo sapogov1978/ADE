@@ -27,8 +27,8 @@ def define(state, args):
     text(data["goal"], "goal")
     text(data["currency"], "currency", money.CURRENCY)
     amount(data["ceiling"])
-    if data["priority"] not in ("quality", "cost"):
-        raise ValueError("Укажите приоритет quality или cost.")
+    if data["priority"] not in ("quality", "cost", "time"):
+        raise ValueError("Укажите приоритет quality, cost или time.")
     jobs = data["jobs"]
     if not isinstance(jobs, dict) or not jobs:
         raise ValueError("План должен содержать поручения.")
@@ -82,7 +82,9 @@ def suite(state, args):
     state.select(args.work)
     state.check_basis()
     data = money.load(args.file)
-    money.fields(data, ("instructions", "repeats", "valid_days", "cases"))
+    from . import grading, shortlist
+    money.fields(data, ("instructions", "repeats", "valid_days", "cases"), ("signal", "matches", "probe_tokens"))
+    shortlist.validate(data, state.req.required)
     text(data["instructions"], "instructions")
     integer(data, "repeats", 20)
     integer(data, "valid_days", 3650)
@@ -90,13 +92,16 @@ def suite(state, args):
     if not isinstance(rows, list) or not 2 <= len(rows) <= 100:
         raise ValueError("Нужны от 2 до 100 контрольных случаев.")
     keys, inputs = set(), set()
+    rubric = isinstance(rows[0], dict) and "rubric" in rows[0]
     for row in rows:
-        money.fields(row, ("id", "input", "expected", "critical"))
+        money.fields(row, ("id", "input", "rubric" if rubric else "expected", "critical"))
+        if rubric:
+            grading.validate(row["rubric"])
         key = text(row["id"], "id", IDENT)
         sample = text(row["input"], "input")
         if (key in keys or sample in inputs or type(row["critical"]) is not bool
-                or not isinstance(row["expected"], (list, dict)) or not row["expected"]):
-            raise ValueError("Проверьте уникальность случаев, эталоны JSON и критические ошибки.")
+                or not rubric and (not isinstance(row["expected"], (list, dict)) or not row["expected"])):
+            raise ValueError("Проверьте уникальность случаев, эталоны и критические ошибки.")
         keys.add(key)
         inputs.add(sample)
     if not any(row["critical"] for row in rows):
@@ -151,7 +156,7 @@ def gate(state, agent, *, execution=False):
     return plan["plan"]["jobs"][work]
 
 
-ACTIONS = ("plan", "suite", "price", "benchmark", "economy", "settle", "explain")
+ACTIONS = ("plan", "suite", "price", "benchmark", "economy", "settle", "explain", "grade")
 
 
 def commands(actions):
@@ -159,16 +164,19 @@ def commands(actions):
     titles = ("Зафиксировать план работ и бюджет моделей", "Закрепить общие контрольные случаи",
               "Записать тариф для профиля модели", "Показать или разрешить сравнение кандидата",
               "Сверить токены, расчёт и начисления", "Записать начисление по счёту",
-              "Показать основания выбора команды")
+              "Показать основания выбора команды", "Оценить открытые ответы по критериям кадровой службы")
     for action, title in zip(ACTIONS, titles):
         cmd = actions.add_parser(action, help=title, allow_abbrev=False)
         cmd.add_argument("--issuer", required=True)
         if action in ("benchmark", "explain"):
             cmd.add_argument("--full", action="store_true", help="Вывести все варианты")
-        if action in ("suite", "benchmark"):
+        if action in ("suite", "benchmark", "grade"):
             cmd.add_argument("work")
         if action in ("plan", "price", "suite", "settle"):
             cmd.add_argument("file", type=Path)
+        if action == "grade":
+            cmd.add_argument("agent")
+            cmd.add_argument("--file", type=Path, help="Оценки всех ответов в формате JSON")
         if action == "benchmark":
             cmd.add_argument("agent", nargs="?", help="Без кандидата покажите все нужные сравнения")
             cmd.add_argument("--apply", help="Подтвердить конкретную редакцию проб")
@@ -211,15 +219,19 @@ def run(api, repo, rev, state, team, args, handoff):
         raise ValueError("Сначала включите работу в план.")
     query = SimpleNamespace(works=plan["order"], issuer=state.service, apply=None)
     report = selection.match(api, repo, rev, state, team, query)
+    if args.action == "grade":
+        from . import grading
+        return grading.grade(state, args, report, events)
     if args.agent is None:
         if args.apply or args.allow_external:
             raise ValueError("Для запуска укажите одну конфигурацию и её редакцию.")
-        options = report["works"][args.work]["excluded"]
-        eligible = [agent for agent, row in options.items() if row.get("comparison", {}).get("next") == "benchmark"]
-        visible = eligible if args.full else eligible[:12]
+        screening = report["works"][args.work].get("screening", {})
+        eligible = [item["agent"] for item in screening.get("queue", [])]
+        visible = eligible if args.full else screening.get("recommended", [])[:12]
         previews = [comparison.benchmark(api, repo, rev, state, team,
                     SimpleNamespace(work=args.work, agent=agent, apply=None), report) for agent in visible]
-        total = len(eligible) * previews[0]["calls"] if previews else 0
+        total = sum(item["calls"] for item in screening.get("queue", []))
         return dict(work=args.work, pending=previews, calls=total, configurations=len(eligible),
-                    truncated=len(visible) < len(eligible))
+                    truncated=len(visible) < len(eligible),
+                    screening={k: v for k, v in screening.items() if k != "queue"})
     return comparison.benchmark(api, repo, rev, state, team, args, report)

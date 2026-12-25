@@ -22,8 +22,8 @@ API = 1
 
 def connect(core):
     global api
-    if core.version_key(core.CORE_VERSION) < (0, 26, 0):
-        raise ValueError("Для management 0.28.0 установите JEBIGA Core 0.26.0 или новее.")
+    if core.version_key(core.CORE_VERSION) < (0, 27, 0):
+        raise ValueError("Для management 0.29.0 установите JEBIGA Core 0.27.0 или новее.")
     core.workspace.GUARDS["fact"] = facts.guard
     api = core
 

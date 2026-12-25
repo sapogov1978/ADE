@@ -1,6 +1,6 @@
 {
   "name": "management",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "api": 1,
   "files": [
     "scripts/policy/__init__.py",
@@ -14,6 +14,8 @@
     "scripts/policy/selection.py",
     "scripts/policy/workplan.py",
     "scripts/policy/comparison.py",
+    "scripts/policy/shortlist.py",
+    "scripts/policy/grading.py",
     "scripts/policy/metering.py",
     "scripts/policy/experience.py",
     "references/model_selection.md",

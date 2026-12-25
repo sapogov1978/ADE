@@ -7,7 +7,7 @@ import tomllib
 
 import resources
 
-from . import budget, comparison, experience, metering, qualification, staffing, workplan
+from . import budget, comparison, experience, metering, qualification, shortlist, staffing, workplan
 
 
 def alternative(state, employee, declarations, topics):
@@ -131,7 +131,7 @@ def match(api, repo, rev, state, team, args):
                               if state.req.profile.get("role", role) == role
                               and all(skills.get(k, 0) >= v for k, v in state.req.required.items()))
     virtual, profiles = comparison.discover(state, sorted(eligible_roles))
-    experience.inform(api, repo, state, profiles, eligible_roles)
+    groups = experience.inform(api, repo, state, profiles, eligible_roles)
     choices, peers, reports = {}, {}, {}
     limits = []
     for work in sorted(args.works):
@@ -270,6 +270,12 @@ def match(api, repo, rev, state, team, args):
     if not profiles:
         result["model_gap"] = "Нет профилей моделей. Для сравнения подключите разрешённые среды через runtime add."
     if plan:
+        conflict = not chosen and not limits and all(choices.values())
+        sources = resources.model_knowledge.sources(task.parents[1]) if any(
+            "matches" in e["suite"] for e in events if e["kind"] == "suite") else {}
+        for work, report in reports.items():
+            shortlist.build(work, report, profiles, groups, events, plan["plan"], bool(chosen), conflict=conflict,
+                            sources=sources, errors=(registry or {}).get("errors"))
         comparison.describe_choice(result, plan, virtual)
         result["evidence_version"] = len(events)
     result["revision"] = qualification.digest([task.name, state.service, state.log, roster.log, state.directory.log,
@@ -332,10 +338,15 @@ def concise(report, limit=4):
                                if k not in ("updates", "public_updates")}
     for key, work in report["works"].items():
         row = summary["works"][key] = dict(work)
+        screening = work.get("screening", {})
+        queue = [r["agent"] for r in screening.get("queue", [])]
+        if screening:
+            row["screening"] = dict(screening, queue=screening["queue"][:limit], total=len(queue))
         for section in ("excluded", "candidates"):
             rows = work[section]
             visible = [agent for agent in rows if agent in selected]
-            for agent in sorted(rows):
+            first = queue if section == "excluded" else []
+            for agent in dict.fromkeys([*first, *sorted(rows)]):
                 if len(visible) >= limit:
                     break
                 if agent not in selected:
