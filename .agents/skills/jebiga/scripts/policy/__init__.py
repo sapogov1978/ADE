@@ -22,10 +22,15 @@ API = 1
 
 def connect(core):
     global api
-    if core.version_key(core.CORE_VERSION) < (0, 25, 0):
-        raise ValueError("Для management 0.27.0 установите JEBIGA Core 0.25.0 или новее.")
+    if core.version_key(core.CORE_VERSION) < (0, 26, 0):
+        raise ValueError("Для management 0.28.0 установите JEBIGA Core 0.26.0 или новее.")
     core.workspace.GUARDS["fact"] = facts.guard
     api = core
+
+
+def model_experience(repo, args):
+    from . import experience
+    return experience.report(api, repo, registry, args)
 
 
 def commands(parser, brief):

@@ -25,7 +25,7 @@ SKILL = Path(__file__).resolve().parents[1]
 PROJECT = SKILL.parents[2]
 STATE = PROJECT / ".jebiga"
 TASK = re.compile(r"JEBIGA-[0-9]{3,}")
-CORE_VERSION = "0.25.0"
+CORE_VERSION = "0.26.0"
 PACKS = {"roles": ("jebiga-roles/1", "catalogs", ROLE),
          "expertise": ("jebiga-expertise/1", "expertise-catalogs", TOPIC)}
 EXTENSIONS = {"roles": ".agent", "expertise": ".expertise"}
@@ -860,6 +860,11 @@ def main():
         STATE.mkdir(exist_ok=True)
         with assignment_lock(STATE, "project.lock"):
             info = runtime.manage(STATE, repo, args)
+        if args.action == "knowledge" and not args.public_only:
+            if policy and hasattr(policy, "model_experience"):
+                info["organization"] = policy.model_experience(repo, args)
+            else:
+                info["organization"] = {"available": False}
         return print(json.dumps(info, ensure_ascii=False, indent=2))
     if args.command == "run":
         return print(json.dumps(execute(repo, args), ensure_ascii=False, indent=2))

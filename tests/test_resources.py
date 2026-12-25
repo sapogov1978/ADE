@@ -50,6 +50,8 @@ def fixture(host, path, headers=None):
                           input_cost_per_token=1e-6, output_cost_per_token=2e-6)})
     if path.endswith(".yml"):
         return REPORT
+    if path.endswith("/README.md"):
+        raise OSError("Нет дополнительного источника")
     raise AssertionError("Неожиданный адрес")
 
 
@@ -91,7 +93,7 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(report["enabled"], [])
         self.assertNotIn(SECRET, stream.getvalue() + json.dumps(report))
         self.assertNotIn("detected", resources.load(self.root))
-        self.assertEqual(self.read.call_count, 3)
+        self.assertEqual(self.read.call_count, len(catalog.SOURCES))
 
     def test_detected_requires_permission_and_does_not_probe_local_server_in_batch(self):
         with patch.dict(os.environ, {"OPENROUTER_API_KEY": SECRET}, clear=True), \

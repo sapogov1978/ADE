@@ -13,15 +13,17 @@ import sys
 
 import connections
 import model_catalog as catalog
+import model_knowledge
 from teams import checked
 import vault
 
 FILE = "resources.json"
-ACTIONS = ("setup", "refresh", "resources")
+ACTIONS = ("setup", "refresh", "resources", "knowledge")
 ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError, AttributeError, ArithmeticError)
 
 
 def commands(actions):
+    model_knowledge.commands(actions)
     start = actions.add_parser("setup", help="Настроить реестр и доступ к поставщикам")
     start.add_argument("--provider", action="append", choices=sorted(connections.providers()), default=[])
     start.add_argument("--detected", action="store_true", help="Подключить службы с доступными переменными ключей")
@@ -222,19 +224,22 @@ def refresh(root, repo, cfg, old):
     at = clock()
     errors, public, accounts, profiles, results = {}, {}, {}, {}, []
     if not cfg["offline"]:
+        fresh = {}
         for source in catalog.SOURCES:
             try:
                 loaded = catalog.public(source)
                 if not loaded:
                     raise ValueError("Пустой источник.")
-                if source == "aider":
-                    results = loaded
+                fresh[source] = model_knowledge.entry(source, loaded, at.isoformat())
+                if source in catalog.BENCHMARKS:
+                    results.extend(dict(**item, source=source) for item in loaded)
                 elif source == "litellm":
                     public.update(loaded)
                 else:
                     public[source] = loaded
             except ERRORS:
                 errors[source + ".public"] = "Источник недоступен или изменил формат."
+        model_knowledge.update(root, fresh)
     for name, options in cfg["access"].items():
         if name not in connections.providers() or cfg["offline"] and name != "ollama":
             raise ValueError("Неизвестный или запрещённый поставщик.")
@@ -292,6 +297,8 @@ def manage(root, repo, args):
             data = refresh(root, repo, data["settings"], data)
     elif data and expired(data):
         data = refresh(root, repo, data["settings"], data)
+    if args.action == "knowledge":
+        return model_knowledge.public(root, args, data)
     report = summary(data)
     if data and args.action == "resources":
         if args.provider or args.model:
@@ -337,11 +344,11 @@ def metadata(root, config):
     return data["accounts"].get(name, {}).get(model) or data["public"].get(name, {}).get(model, {})
 
 
-def references(root, config):
-    """Исторические наблюдения для одноимённого маршрута. Никогда не служат допуском."""
-    data = load(root)
-    if not data or expired(data):
+def references(root, config, evidence=None):
+    """Сведения об одноимённой модели служат только для предварительной оценки."""
+    if config.get("project_adapter"):
         return []
+    if evidence is None:
+        evidence = model_knowledge.index(root)
     vendor = {v: k for k, v in catalog.VENDORS.items()}.get(config["adapter"], config["adapter"])
-    route = vendor + "/" + config["model"]
-    return [row for row in data["benchmarks"] if row["route"] == route]
+    return evidence.get(vendor + "/" + config["model"], [])

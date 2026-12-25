@@ -163,6 +163,8 @@ class TestSelection(unittest.TestCase):
         self.assertEqual(choice["action"],"candidate",str(choice["reasons"]))
         self.assertEqual(len(set(choice['selected'].values())),2)
         self.assertEqual(choice['forecast']['upper'],'0.00084')
+        for profile in choice["profiles"].values():
+            self.assertEqual(sum(row["passed"] for row in profile["organization_evidence"]), 4)
         self.assertEqual(len(choice['register_profiles']),2)
         self.assertEqual(len(json.loads(self.cli('employee','list'))),1)
         self.match('--apply',choice['revision'])
@@ -186,6 +188,14 @@ class TestSelection(unittest.TestCase):
         self.staff('settle',self.file(bill),issuer=PM)
         self.staff('settle',self.file(bill),issuer=PM,fail=True)
         self.assertEqual(self.staff('economy')['totals']['USD']['billed'],'0.004')
+        knowledge = json.loads(self.cli("runtime", "knowledge", "--role", "jebiga_backend"))
+        org = knowledge["organization"]
+        self.assertTrue(org["complete"])
+        self.assertEqual(sum(r["count"] for r in org["groups"]), 8)
+        self.assertEqual(sum(r["known_tokens"] for r in org["groups"]), 1120)
+        self.assertEqual([r["totals"]["USD"]["billed"] for r in org["groups"]
+                          if "billed" in r["totals"]["USD"]], ["0.004"])
+        self.assertNotIn("Документ стенда", json.dumps(org, ensure_ascii=False))
         self.set_plan(ceiling='0.0001')
         self.assertEqual(self.match()['action'],'blocked')
         self.assertEqual(self.staff('economy')['count'],8)

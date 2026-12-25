@@ -11,7 +11,10 @@ import connections
 ROUTER = "https://openrouter.ai/api/v1/models"
 LITE = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
 AIDER = "https://raw.githubusercontent.com/Aider-AI/aider/main/aider/website/_data/polyglot_leaderboard.yml"
-SOURCES = {"openrouter": ROUTER, "litellm": LITE, "aider": AIDER}
+BENCHMARKS = {"aider": AIDER,
+              "vectara": "https://raw.githubusercontent.com/vectara/hallucination-leaderboard/main/README.md",
+              "finbench": "https://raw.githubusercontent.com/FinamAILab/Finam-FinBench_public/main/README.md"}
+SOURCES = {"openrouter": ROUTER, "litellm": LITE, **BENCHMARKS}
 VENDORS = {"anthropic": "claude", "deepseek": "deepseek", "xai": "grok", "gemini": "gemini",
            "dashscope": "qwen"}
 LISTS = {"deepseek": ("api.deepseek.com", "/models"), "grok": ("api.grok.com", "/v1/models"),
@@ -27,7 +30,7 @@ LIMIT = 16 * 1024 * 1024
 def read(host, path, headers=None):
     conn = HTTPSConnection(host, timeout=15)
     try:
-        conn.request("GET", path, headers={"User-Agent": "JEBIGA/0.25", **(headers or {})})
+        conn.request("GET", path, headers={"User-Agent": "JEBIGA/0.26", **(headers or {})})
         response = conn.getresponse()
         if response.status != 200:
             raise ValueError("Каталог недоступен.")
@@ -151,8 +154,8 @@ def results(text):
 def public(source):
     host, _, path = SOURCES[source].removeprefix("https://").partition("/")
     raw = read(host, "/" + path)
-    if source == "aider":
-        return results(raw)
+    if source in BENCHMARKS:
+        return {"aider": results, "vectara": summaries, "finbench": finance}[source](raw)
     data = json.loads(raw)
     return router(data) if source == "openrouter" else direct(data)
 
@@ -226,3 +229,49 @@ def account(name, options, public_models):
         else:
             return models
     raise ValueError("Не удалось получить все страницы реестра.")
+
+
+def percent(value):
+    if not re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]+)?\s*%", value):
+        raise ValueError("Проверьте формат доли.")
+    n = Decimal(value.rstrip("% "))
+    if n > 100:
+        raise ValueError("Доля превышает 100 процентов.")
+    return str(n)
+
+
+def summaries(text):
+    """Показатели точности пересказа и частоты ответа используют разные основания."""
+    block = text.split("<!-- LEADERBOARD_START -->")[1].split("<!-- LEADERBOARD_END -->")[0]
+    header, _, *lines = [line for line in block.splitlines() if line.startswith("|")]
+    if not header.startswith("|Model|Hallucination Rate|Factual Consistency Rate|Answer Rate|"):
+        raise ValueError("Изменились показатели Vectara.")
+    rows = []
+    for line in lines:
+        name, errors, factual, answered, _ = [s.strip() for s in line.strip("|").split("|")]
+        if not re.fullmatch(r"[\w./:@-]{1,180}", name):
+            raise ValueError("Неизвестная модель в таблице Vectara.")
+        rows.append(dict(model=name, test="summary", hallucination_pct=percent(errors),
+                         consistency_pct=percent(factual), answered_pct=percent(answered)))
+    return rows
+
+
+def finance(text):
+    """Сохраняет три независимые оценки FinBench без округления и переноса между задачами."""
+    rows = []
+    for test in ("domain_rank_public_benchs", "exams_like_rank", "trading_rank"):
+        section = text.split("**Table: `" + test + "`**")[1].strip().split("\n\n")[0]
+        header, _, *lines = section.splitlines()
+        if header.count("avg_score") != 3 or not lines:
+            raise ValueError("Изменилась таблица FinBench.")
+        for line in lines:
+            fields = [f.strip() for f in line.strip().strip("|").split("|")]
+            if len(fields) != 6:
+                raise ValueError("Изменилось число полей FinBench.")
+            for model, score in zip(fields[::2], fields[1::2]):
+                if not model and not score:
+                    continue
+                if not re.fullmatch(r"[\w.-]{1,160}", model) or not re.fullmatch(r"0\.\d+|1\.0+", score):
+                    raise ValueError("Неизвестная оценка FinBench.")
+                rows.append(dict(model=model, test=test, avg_score=score))
+    return rows

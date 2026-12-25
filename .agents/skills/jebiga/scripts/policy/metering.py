@@ -130,9 +130,8 @@ def settle(task, args):
     return record(task, "invoice", args.issuer, receipt=digest(row), invoice=data)
 
 
-def economy(task, events):
+def measured(task, events):
     invoices = {e["invoice"]["run"]: e for e in events if e["kind"] == "invoice"}
-    items = []
     for path in sorted(checked(task / "runs").glob("*.json")):
         row = load(path)
         if row.get("task") != task.name or row.get("id") != path.stem:
@@ -142,7 +141,6 @@ def economy(task, events):
                     purpose=binding.get("purpose", "work"), runtime=cfg["name"], model=cfg["model"],
                     provider=cfg["adapter"], reasoning=cfg.get("reasoning"), elapsed_ms=row.get("elapsed_ms"),
                     estimate=None, billed=None)
-        items.append(item)
         pricing = rate(events, cfg, row["started"][:10]) or row.get("catalog_rate")
         reported = (row.get("usage") or {}).get("provider_usd_pico")
         if cfg["adapter"] == "openrouter" and type(reported) is int and reported >= 0:
@@ -167,8 +165,13 @@ def economy(task, events):
             item.update(billed=bill["amount"], billed_currency=bill["currency"], invoice=bill["source"])
             if item["estimate"] is not None and item["currency"] == bill["currency"]:
                 item["difference"] = display(amount(bill["amount"]) - amount(item["estimate"]))
+        yield row, item
     if invoices:
         raise ValueError("Нет записи запуска для начисления.")
+
+
+def economy(task, events):
+    items = [item for _, item in measured(task, events)]
     groups = {}
     for row in items:
         groups.setdefault((row["work"], row["purpose"], row["runtime"]), []).append(row)

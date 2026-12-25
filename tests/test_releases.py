@@ -39,7 +39,7 @@ class TestReleases(unittest.TestCase):
         self.build = ROOT / "tools/build_release.py"
         self.run_cli(self.build, "--core", "--module", "management", "--roles", "0.23.0", "--components", "0.18.0",
                      "--agent", ANALYST, "--agent", "jebiga_project_manager", "--agent", "jebiga_staffing", "--output", self.out)
-        self.module = self.out / "jebiga-management-0.27.0.zip"
+        self.module = self.out / "jebiga-management-0.28.0.zip"
         with ZipFile(self.out / "jebiga-components-0.18.0.zip") as pack:
             pack.extractall(self.home)
         self.components = self.home / "components"
@@ -150,6 +150,12 @@ runpy.run_path(sys.argv[0], run_name="__main__")
         self.run_cli(unpacked / "install.py", ".")
         self.run_cli(unpacked / "install.py", ".")
         shutil.rmtree(unpacked)
+        knowledge = json.loads(self.run_cli(self.cli, "runtime", "knowledge"))
+        self.assertFalse(knowledge["organization"]["available"])
+        for source in ("aider", "vectara", "finbench", "openrouter", "litellm"):
+            self.assertEqual(knowledge["public"][source]["origin"], "bundle")
+            self.assertGreater(knowledge["public"][source]["count"], 0)
+        self.assertFalse((self.project / ".jebiga/resources.json").exists())
         self.assertEqual(instructions.read_text(), "LOCAL")
         self.assertFalse((self.project / ".jebiga/source").exists())
         self.assertFalse((self.project / ".githooks").exists())

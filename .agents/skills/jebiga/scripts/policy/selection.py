@@ -7,7 +7,7 @@ import tomllib
 
 import resources
 
-from . import budget, comparison, metering, qualification, staffing, workplan
+from . import budget, comparison, experience, metering, qualification, staffing, workplan
 
 
 def alternative(state, employee, declarations, topics):
@@ -131,6 +131,7 @@ def match(api, repo, rev, state, team, args):
                               if state.req.profile.get("role", role) == role
                               and all(skills.get(k, 0) >= v for k, v in state.req.required.items()))
     virtual, profiles = comparison.discover(state, sorted(eligible_roles))
+    experience.inform(api, repo, state, profiles, eligible_roles)
     choices, peers, reports = {}, {}, {}
     limits = []
     for work in sorted(args.works):
@@ -262,6 +263,7 @@ def match(api, repo, rev, state, team, args):
         result["registry"]["updates"] = registry["changes"]
         result["registry"]["evidence"] = "runtime resources --benchmarks"
         result["registry"]["public_updates"] = registry["public_changes"][:30]
+    result["model_knowledge"] = "runtime knowledge"
     result["profiles"] = profiles
     result["proposals"] = comparison.proposals(repo, task, reports, profiles, state.profiles,
                                                  roster.modes["recruitment"] != "fixed")

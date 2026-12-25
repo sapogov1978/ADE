@@ -17,6 +17,7 @@ def discover(state, roles):
     known = {(p["role"], digest(p["runtime"])) for p in state.directory.current.values() if p["runtime"]}
     virtual, profiles = {}, {}
     root = state.task.parents[1]
+    evidence = runtime.resources.model_knowledge.index(root)
     for item in runtime.profiles(root):
         name = item["name"]
         profiles[name] = {k: item[k] for k in ("adapter", "model", "reasoning", "key", "blocked") if k in item}
@@ -27,7 +28,8 @@ def discover(state, roles):
         if meta:
             profiles[name].update(context=meta.get("context"), output=meta.get("output"),
                                   supported_tools=meta.get("tools"), tariff=meta.get("tariff"))
-        history = runtime.resources.references(root, config)
+        profiles[name]["_profile"] = digest(config)
+        history = runtime.resources.references(root, config, evidence)
         if history:
             profiles[name]["public_evidence"] = history
         for role in roles:
