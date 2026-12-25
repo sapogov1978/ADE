@@ -82,7 +82,19 @@ def credentials(name, user, interactive):
     return {"credential": ref} if ref else {}
 
 
-def settings(args, old):
+def inventory(repo, probe):
+    """Обнаружение не читает системное хранилище и не проверяет ключи у поставщиков."""
+    info = connections.discover(repo, None, probe)
+    providers = info["providers"]
+    local = providers["ollama"].get("local_models")
+    return dict(host=info["environment"]["host"],
+                clients=sorted(k for k, v in providers.items() if v.get("cli_installed")),
+                keys=sorted(k for k, v in providers.items() if v.get("key") == "present"
+                            or "present" in v.get("alternative_env", {}).values()),
+                ollama_models=len(local) if local is not None else None)
+
+
+def settings(args, old, repo):
     if old and not args.replace:
         raise ValueError("Реестр уже настроен. Используйте refresh или подтвердите новый список через --replace.")
     if not 1 <= args.hours <= 720 or not re.fullmatch("[a-z][a-z0-9_]{0,47}", args.account):
@@ -94,10 +106,14 @@ def settings(args, old):
     options = connections.providers()
     chosen = set(args.provider)
     interactive = sys.stdin.isatty() and sys.stderr.isatty() and not args.no_input
+    detected = inventory(repo, interactive and not (args.offline or chosen or args.detected))
     if args.detected:
-        chosen.update(k for k, v in options.items() if v.get("env") and any(
-            os.environ.get(var, "").strip() for var in [v["env"], *v.get("alternative_env", [])]))
+        chosen.update(detected["keys"])
     if interactive and not chosen and not args.offline:
+        print("Установленные клиенты · " + (", ".join(detected["clients"]) or "не найдены"), file=sys.stderr)
+        print("Ключи в переменных окружения · " + (", ".join(detected["keys"]) or "не найдены"), file=sys.stderr)
+        if detected["ollama_models"] is not None:
+            print(f"Локальные модели Ollama · {detected['ollama_models']}", file=sys.stderr)
         print("Поставщики · " + ", ".join(sorted(options)), file=sys.stderr)
         chosen.update(input("Какие подключения разрешить? Через пробел. Enter — только публичные данные\n").split())
     if chosen - options.keys() or args.offline and chosen - {"ollama"}:
@@ -105,7 +121,10 @@ def settings(args, old):
     if chosen - {"ollama"} and not args.allow_external:
         if not interactive or input("Разрешить обращения к выбранным внешним службам? [y/N] ").lower() not in ("да", "y"):
             raise ValueError("Для выбранных служб нужно разрешение --allow-external.")
-    if "qwen" in chosen and not args.region:
+    region = args.region
+    if "qwen" in chosen and not region and interactive:
+        region = input("Регион ключа Qwen (" + ", ".join(sorted(catalog.REGIONS)) + ") ").strip()
+    if "qwen" in chosen and region not in catalog.REGIONS:
         raise ValueError("Для Qwen укажите --region.")
     access = {}
     for name in sorted(chosen):
@@ -113,9 +132,10 @@ def settings(args, old):
         if "env" in options[name] and not conf:
             continue
         if name == "qwen":
-            conf["region"] = args.region
+            conf["region"] = region
         access[name] = conf
-    return dict(access=access, hours=args.hours, models=args.model, reasoning=args.reasoning, offline=args.offline)
+    cfg = dict(access=access, hours=args.hours, models=args.model, reasoning=args.reasoning, offline=args.offline)
+    return cfg, detected
 
 
 def codex_models():
@@ -137,6 +157,13 @@ def identity(value):
     return sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
+def deadline(row):
+    if not row.get("expires"):
+        return None
+    stamp = datetime.fromisoformat(row["expires"])
+    return stamp.astimezone(timezone.utc) if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+
+
 def configs(repo, root, name, rows, options, cfg):
     """Один проверенный адаптер на поставщика. Перед выдачей реальная среда повторно подтверждает профиль."""
     import runtime
@@ -151,7 +178,8 @@ def configs(repo, root, name, rows, options, cfg):
             continue
         if name == "openrouter" and not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._:-]+", model):
             continue
-        if row.get("expires") and row["expires"][:10] < clock().date().isoformat():
+        until = deadline(row)
+        if until and until <= clock():
             continue
         modes = ["default", *row.get("modes", [])]
         for mode in modes:
@@ -222,8 +250,12 @@ def refresh(root, repo, cfg, old):
     for name in errors:
         if name in previous:
             changes = [row for row in changes if row["provider"] != name]
-    interval = timedelta(hours=cfg["hours"])
-    data = dict(schema=1, settings=cfg, checked_at=at.isoformat(), next_check=(at + interval).isoformat(),
+    next_check = at + timedelta(hours=cfg["hours"])
+    for config in profiles.values():
+        until = deadline(accounts[config["adapter"]][config["model"]])
+        if until and until < next_check:
+            next_check = until
+    data = dict(schema=1, settings=cfg, checked_at=at.isoformat(), next_check=next_check.isoformat(),
                 public=public, accounts=accounts, profiles=profiles, errors=errors,
                 changes=changes, benchmarks=results, sources={} if cfg["offline"] else catalog.SOURCES)
     previous_public = old.get("public", {})
@@ -251,7 +283,8 @@ def summary(data):
 def manage(root, repo, args):
     data = load(root)
     if args.action == "setup":
-        data = refresh(root, repo, settings(args, data), data)
+        cfg, detected = settings(args, data, repo)
+        return dict(summary(refresh(root, repo, cfg, data)), detected=detected)
     elif args.action == "refresh":
         if not data:
             raise ValueError("Сначала выполните runtime setup.")

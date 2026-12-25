@@ -75,6 +75,35 @@ class RegistryTests(unittest.TestCase):
     def prepare(self, **extra):
         return resources.manage(self.root, ROOT, args(**extra))
 
+    def test_setup_detects_before_choice_without_using_access(self):
+        stream = StringIO()
+        def choose(prompt):
+            self.assertIn("openrouter", stream.getvalue())
+            self.assertIn("gemini", stream.getvalue())
+            self.assertIn("Ollama · 1", stream.getvalue())
+            return ""
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": SECRET, "GOOGLE_API_KEY": SECRET}, clear=True), \
+             patch.object(connections, "local_models", return_value=["example"]), \
+             patch.object(sys, "stderr", stream), patch.object(stream, "isatty", return_value=True), \
+             patch.object(sys.stdin, "isatty", return_value=True), patch("builtins.input", side_effect=choose):
+            report = self.prepare(provider=[], no_input=False)
+        self.assertEqual(report["detected"]["keys"], ["gemini", "openrouter"])
+        self.assertEqual(report["enabled"], [])
+        self.assertNotIn(SECRET, stream.getvalue() + json.dumps(report))
+        self.assertNotIn("detected", resources.load(self.root))
+        self.assertEqual(self.read.call_count, 3)
+
+    def test_detected_requires_permission_and_does_not_probe_local_server_in_batch(self):
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": SECRET}, clear=True), \
+             patch.object(connections, "local_models") as probe:
+            with self.assertRaisesRegex(ValueError, "allow-external"):
+                self.prepare(provider=[], detected=True, allow_external=False)
+            self.read.assert_not_called()
+            report = self.prepare(provider=[], detected=True)
+            self.assertEqual(report["enabled"], ["openrouter"])
+            self.assertEqual(report["profiles"], 3)
+            probe.assert_not_called()
+
     def test_discovery_filter_and_verified_profile(self):
         with self.assertRaisesRegex(ValueError, "allow-external"):
             self.prepare(allow_external=False)
@@ -184,6 +213,26 @@ class RegistryTests(unittest.TestCase):
                 vault.prompt("openrouter", "work")
             self.assertEqual(system.return_value.set_password.call_count, 1)
 
+    def test_account_efforts_and_retirement(self):
+        end = resources.clock() + timedelta(minutes=10)
+        caps = dict(effort=dict(supported=True, low=dict(supported=True), high=dict(supported=False)),
+                    server_tools=dict(supported=True, web_search=dict(supported=True)))
+        rows = [dict(id="active", capabilities=caps, retires_at=end.isoformat()),
+                dict(id="expired", retires_at=(end - timedelta(minutes=20)).isoformat()),
+                dict(id="offline", lifecycle="retired")]
+        def reply(host, path, headers=None):
+            if host == "api.anthropic.com":
+                return json.dumps(dict(data=rows))
+            return fixture(host, path, headers)
+        self.read.side_effect = reply
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": SECRET}):
+            report = self.prepare(provider=["claude"])
+        self.assertEqual(report["next_check"], end.isoformat())
+        data = resources.load(self.root)
+        self.assertEqual(data["accounts"]["claude"]["active"]["server_tools"], ["web_search"])
+        self.assertEqual([(p["model"], p.get("reasoning"), p["tools"]) for p in data["profiles"].values()],
+                         [("active", None, []), ("active", "low", [])])
+
     def test_private_lists_no_key_in_url(self):
         for vendor, host in [("claude","api.anthropic.com"), ("deepseek","api.deepseek.com"),
                              ("grok","api.grok.com"), ("gemini","generativelanguage.googleapis.com"),
@@ -194,9 +243,12 @@ class RegistryTests(unittest.TestCase):
             with self.subTest(vendor=vendor), patch.object(connections, "get_key", return_value=SECRET):
                 self.read.side_effect = None
                 self.read.return_value = json.dumps(dict(data=[dict(id="demo")], models=[
-                    dict(name="models/demo", supportedGenerationMethods=["generateContent"])]))
+                    dict(name="models/demo", supportedGenerationMethods=["generateContent"], thinking=True)]))
                 result = catalog.account(vendor, opts, {})
                 self.assertIn("demo", result)
+                if vendor == "gemini":
+                    self.assertTrue(result["demo"]["reasoning"])
+                    self.assertNotIn("modes", result["demo"])
                 self.assertEqual(self.read.call_args.args[0], host)
                 self.assertNotIn(SECRET, self.read.call_args.args[1])
                 self.assertIn(SECRET, str(self.read.call_args.args[2]))

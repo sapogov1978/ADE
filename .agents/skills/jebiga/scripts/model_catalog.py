@@ -157,6 +157,21 @@ def public(source):
     return router(data) if source == "openrouter" else direct(data)
 
 
+def claude_capabilities(item, entry):
+    caps = item.get("capabilities") or {}
+    effort = caps.get("effort") or {}
+    if effort.get("supported") is True:
+        entry["modes"] = [level for level in ("low", "medium", "high", "xhigh", "max")
+                          if (effort.get(level) or {}).get("supported") is True]
+    if "thinking" in caps:
+        entry["reasoning"] = (caps["thinking"] or {}).get("supported")
+    tools = caps.get("server_tools") or {}
+    if tools.get("supported") is True:
+        entry["server_tools"] = sorted(k for k, v in tools.items()
+                                       if isinstance(v, dict) and v.get("supported") is True)
+    entry.update(lifecycle=item.get("lifecycle"), expires=item.get("retires_at"))
+
+
 def account(name, options, public_models):
     if name == "ollama":
         ids = connections.local_models()
@@ -193,6 +208,12 @@ def account(name, options, public_models):
             if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,159}", model):
                 continue
             entry = dict(public_models.get(model, {}), provider=name, model=model)
+            if name == "claude":
+                if item.get("lifecycle") == "retired":
+                    continue
+                claude_capabilities(item, entry)
+            elif name == "gemini" and type(item.get("thinking")) is bool:
+                entry["reasoning"] = item["thinking"]
             for field, provider_field in (("context", "inputTokenLimit" if name == "gemini" else "max_input_tokens"),
                                           ("output", "outputTokenLimit" if name == "gemini" else "max_tokens")):
                 if item.get(provider_field):
