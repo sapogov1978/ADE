@@ -4,7 +4,7 @@
 
 ## Сборка команды
 
-Нужны модуль `management` 0.34.0, каталог ролей 0.28.0 и компоненты 0.24.0. В примере используйте новый проект с этими пакетами. Для консультации достаточно `--part engineering`. Такой выбор не добавляет методики и кадровую службу.
+Нужны модуль `management` 0.35.0, каталог ролей 0.29.0 и компоненты 0.25.0. В примере используйте новый проект с этими пакетами. Для консультации достаточно `--part engineering`. Такой выбор не добавляет методики и кадровую службу.
 
 ```sh
 j=.agents/skills/jebiga/scripts/jebiga.py
@@ -24,6 +24,25 @@ python3 "$j" new --team booking
 | Возврат версии после изменения схемы | `--pick database.parallel_change --pick devops.return_release` |
 | Анализ переходов и состояний | `--pick quality.state_paths` |
 | Подготовка правил и модели игры | `--pick mobile_games.game_rules --pick mobile_games.game_motion` |
+
+## Как поручить оценку архитектуры
+
+Для новой задачи сверяйте методику с целью. Например, для ATAM нужны проект архитектуры и конкурирующие требования к качеству. Если известны только пожелания, сначала рассмотрите QAW. Комплект с одной процедурой ATAM можно собрать так.
+
+```sh
+python3 "$j" compose --list --part architecture
+python3 "$j" compose storage --goal "Сопоставить срок хранения и восстановление архива" --entry jebiga_project_manager --service jebiga_staffing --pick architecture.atam_review
+python3 "$j" new --team storage
+```
+
+Подставьте номер задачи из `new` вместо `JEBIGA-001`. Сверьте источники, этапы и границы оценки.
+
+```sh
+python3 "$j" method JEBIGA-001 show atam_review --step second_pass
+python3 "$j" method JEBIGA-001 template atam_review
+```
+
+Профили автора и проверяющего находятся в `team/methods/architecture/atam_review.toml` и `verify_atam_review.toml`. Для разбора по документам отметьте отсутствующих участников и пределы выводов. После допуска используйте `brief JEBIGA-001 --work ATAM_REVIEW` для автора и `brief JEBIGA-001 --work VERIFY_ATAM_REVIEW` для проверяющего.
 
 ## Основание для подбора
 

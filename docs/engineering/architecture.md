@@ -1,36 +1,75 @@
-# Архитектура программных систем
+# Системный архитектор
 
-Технолог отвечает за сравнение вариантов. Архитектор определяет границы, зависимости и последствия. Рецензент проверяет риск на другом сценарии. Выбор зависит от вопроса проекта.
+Игрок закончил раунд. Телефон отправил время в общий рейтинг. Ответ потерялся. После повторной отправки в таблице появились две строки. Что изменить в системе?
 
-Например, при переходе с одной системы на две сначала проверьте возможность разделить потоки. Затем определите владельца записи и воспроизведите возврат после изменения данных. Если прежняя система не читает запись, укажите условие, при котором возврат станет возможен.
+Архитектор выясняет, кто назначает номер попытки, в какой момент сервер сохраняет результат и как долго телефон может повторять отправку. В [опыте с двумя хранилищами](../../examples/architecture) можно проверить два решения. Первое выдерживает перезапуск. Во втором достаточно удалить историю обработанных сообщений, чтобы один раунд попал в рейтинг дважды.
 
-QAW, ADD, ATAM и CBAM решают разные задачи. Диаграммы C4 описывают устройство системы. Проверки кеша, очередей и повторов относятся к конкретным решениям. Число строк в таблице отражает количество процедур JEBIGA.
+Для такого решения достаточно схемы взаимодействия и проверки повторной доставки. Если нужен только личный рекорд на одном устройстве, прежде всего проверьте обычную локальную запись. В этом случае можно обойтись без сервера и очереди.
 
-## Процедуры команды
+## Как команда выбирает способ работы
 
-В первом столбце открывается процедура с источниками. Две последние ссылки ведут на задания автора и проверяющего.
+[Системный архитектор](../../roles/architecture/jebiga_system_architect.toml) формулирует вопрос, сравнивает простой вариант с альтернативой и называет наблюдение, которое изменит вывод. Команда сама подбирает процедуры. В каждой строке ниже первая ссылка открывает рабочую инструкцию с примерами и проверкой. Последняя ссылка ведёт к материалу автора или издателя.
 
-| Процедура | Что должно быть на входе | Результат | Задания |
+### Методы проектирования и оценки
+
+Метод определяет, как получить и проверить решение. Паттерн описывает повторяющийся способ устройства системы. Например, ATAM помогает обнаружить риск потери результата. Outbox даёт один из вариантов, как сохранить задание на его отправку.
+
+| Процедура | Когда она нужна | Результат для проекта | Источник |
 | --- | --- | --- | --- |
-| [Выбор технического решения по сценариям качества](../../components/architecture/methods/architecture/architecture_choice.methodology) | Принятые требования, ограничения действующей системы, варианты, данные наблюдений, ответственный за решение. | Запись архитектурного решения и задания на устранение неопределённости | [Автор](../../components/architecture/methods/architecture/architecture_choice.toml) · [Проверка](../../components/architecture/methods/architecture/verify_architecture_choice.toml) |
-| [QAW. Сценарии качества](../../components/architecture/methods/architecture/qaw_scenarios.methodology) | Цели сторон и критичные операции. | Ранжированные сценарии качества | [Автор](../../components/architecture/methods/architecture/qaw_scenarios.toml) · [Проверка](../../components/architecture/methods/architecture/verify_qaw_scenarios.toml) |
-| [ATAM. Анализ компромиссов](../../components/architecture/methods/architecture/atam_review.methodology) | Дерево качества, решения и сценарии. | Карта чувствительности и рисков | [Автор](../../components/architecture/methods/architecture/atam_review.toml) · [Проверка](../../components/architecture/methods/architecture/verify_atam_review.toml) |
-| [ADD. Проектирование по атрибутам](../../components/architecture/methods/architecture/attribute_design.methodology) | Ограничения и приоритетные свойства. | Декомпозиция с обоснованием тактик | [Автор](../../components/architecture/methods/architecture/attribute_design.toml) · [Проверка](../../components/architecture/methods/architecture/verify_attribute_design.toml) |
-| [CBAM. Сравнение затрат и полезности](../../components/architecture/methods/architecture/cbam_value.methodology) | Оценки затрат, сценарии и веса. | Сравнение стратегий с чувствительностью | [Автор](../../components/architecture/methods/architecture/cbam_value.toml) · [Проверка](../../components/architecture/methods/architecture/verify_cbam_value.toml) |
-| [C4. Определение границы системы](../../components/architecture/methods/architecture/context_map.methodology) | Цели участников и перечень интеграций. | Контекстная схема с границами ответственности | [Автор](../../components/architecture/methods/architecture/context_map.toml) · [Проверка](../../components/architecture/methods/architecture/verify_context_map.toml) |
-| [C4. Декомпозиция по единицам исполнения](../../components/architecture/methods/architecture/container_map.methodology) | Состав приложений и хранилищ. | Схема приложений и хранилищ | [Автор](../../components/architecture/methods/architecture/container_map.toml) · [Проверка](../../components/architecture/methods/architecture/verify_container_map.toml) |
-| [C4. Динамический разбор сценария](../../components/architecture/methods/architecture/interaction_trace.methodology) | События одного пользовательского действия. | Последовательность вызовов и отказов | [Автор](../../components/architecture/methods/architecture/interaction_trace.toml) · [Проверка](../../components/architecture/methods/architecture/verify_interaction_trace.toml) |
-| [C4. Сопоставление схемы и среды](../../components/architecture/methods/architecture/deployment_map.methodology) | Конфигурация среды и зависимости. | Карта размещения и общих отказов | [Автор](../../components/architecture/methods/architecture/deployment_map.toml) · [Проверка](../../components/architecture/methods/architecture/verify_deployment_map.toml) |
-| [DDD. Границы предметных контекстов](../../components/architecture/methods/architecture/domain_edges.methodology) | Словарь, события и владельцы правил. | Карта контекстов и переводов | [Автор](../../components/architecture/methods/architecture/domain_edges.toml) · [Проверка](../../components/architecture/methods/architecture/verify_domain_edges.toml) |
-| [DDD. Границы агрегатов](../../components/architecture/methods/architecture/aggregate_rules.methodology) | Правила совместного изменения данных. | Агрегаты и инварианты | [Автор](../../components/architecture/methods/architecture/aggregate_rules.toml) · [Проверка](../../components/architecture/methods/architecture/verify_aggregate_rules.toml) |
-| [Сравнение архитектурных стилей](../../components/architecture/methods/architecture/style_fit.methodology) | Сценарии выпуска, нагрузки и сопровождения. | Матрица пригодности стилей | [Автор](../../components/architecture/methods/architecture/style_fit.toml) · [Проверка](../../components/architecture/methods/architecture/verify_style_fit.toml) |
-| [Постепенная замена системы](../../components/architecture/methods/architecture/incremental_cut.methodology) | Маршруты запросов и владельцы данных. | План замены по потокам | [Автор](../../components/architecture/methods/architecture/incremental_cut.toml) · [Проверка](../../components/architecture/methods/architecture/verify_incremental_cut.toml) |
-| [Проверка перевода между моделями](../../components/architecture/methods/architecture/semantic_bridge.methodology) | Обе модели и реальные пары сообщений. | Таблица соответствий и потерь | [Автор](../../components/architecture/methods/architecture/semantic_bridge.toml) · [Проверка](../../components/architecture/methods/architecture/verify_semantic_bridge.toml) |
-| [Анализ распределённой операции Saga](../../components/architecture/methods/architecture/saga_paths.methodology) | Локальные транзакции и точки подтверждения. | Таблица состояний и компенсаций | [Автор](../../components/architecture/methods/architecture/saga_paths.toml) · [Проверка](../../components/architecture/methods/architecture/verify_saga_paths.toml) |
-| [Проверка восстановления из событий](../../components/architecture/methods/architecture/event_replay.methodology) | Версии событий и ожидаемое состояние. | Протокол воспроизведения событий | [Автор](../../components/architecture/methods/architecture/event_replay.toml) · [Проверка](../../components/architecture/methods/architecture/verify_event_replay.toml) |
-| [Разделение ресурсов по отказам](../../components/architecture/methods/architecture/fault_domains.methodology) | Пулы ресурсов и потоки нагрузки. | Границы изоляции ресурсов | [Автор](../../components/architecture/methods/architecture/fault_domains.toml) · [Проверка](../../components/architecture/methods/architecture/verify_fault_domains.toml) |
-| [Проверка допустимой давности данных](../../components/architecture/methods/architecture/cache_policy.methodology) | Владельцы записей и срок допустимой давности. | Политика обновления кеша | [Автор](../../components/architecture/methods/architecture/cache_policy.toml) · [Проверка](../../components/architecture/methods/architecture/verify_cache_policy.toml) |
-| [Анализ доставки и повторной обработки](../../components/architecture/methods/architecture/queue_delivery.methodology) | Подтверждения и ключи сообщений. | Схема доставки с гарантиями | [Автор](../../components/architecture/methods/architecture/queue_delivery.toml) · [Проверка](../../components/architecture/methods/architecture/verify_queue_delivery.toml) |
-| [Распределение времени на повторы](../../components/architecture/methods/architecture/retry_budget.methodology) | Общий срок ответа и цепочка вызовов. | Бюджет повторов по уровням | [Автор](../../components/architecture/methods/architecture/retry_budget.toml) · [Проверка](../../components/architecture/methods/architecture/verify_retry_budget.toml) |
+| [QAW](architecture/qaw_scenarios.md) | Одни участники требуют доступности, другие требуют точных данных | Согласованные сценарии с измеримой реакцией и перечень разногласий | [SEI, 3-е издание](https://sei.cmu.edu/documents/716/2003_005_001_14249.pdf) |
+| [ADD 2.0](architecture/attribute_design.md) | Известны важные сценарии, требуется выбрать устройство системы | Обязанности частей, интерфейсы и проверка требований при каждом делении | [SEI, ADD 2.0](https://sei.cmu.edu/documents/775/2006_005_001_14795.pdf) |
+| [ATAM](architecture/atam_review.md) | Есть проект архитектуры и конкурирующие требования | Точки чувствительности, компромиссы и риски после двух проходов анализа | [SEI, ATAM](https://sei.cmu.edu/documents/629/2000_005_001_13706.pdf) |
+| [CBAM](architecture/cbam_value.md) | Несколько решений проходят обязательные проверки, а средств на всё нет | Сравнение наборов решений по полезности и затратам с проверкой исходных оценок | [SEI, CBAM](https://sei.cmu.edu/documents/696/2002_005_001_14084.pdf) |
 
-[Инженерная служба](../engineering-guide.md) · [Источники](../method-sources.md#архитектура-программных-систем) · [Инструкция для команды](../../.agents/skills/jebiga/references/engineering.md)
+Участие владельцев требований важно для оценки приоритетов. Если команда располагает только документами, она отмечает предварительные выводы, пропуски и спорные оценки. В отчёте указывают, кто участвовал и какие шаги удалось выполнить.
+
+### Как показать и сохранить решение
+
+Начните с вопроса читателя. В представлениях C4 одна и та же система показана с разных сторон. Для отчёта выберите нужные представления. В [arc42](https://arc42.org/overview) есть разделы для целей качества, решений и рисков.
+
+| Процедура | На какой вопрос отвечает | Источник |
+| --- | --- | --- |
+| [C4. Контекст](architecture/context_map.md) | Кто использует систему и какие зависимости за её границей? | [Саймон Браун](https://c4model.com/diagrams/system-context) |
+| [C4. Приложения и хранилища](architecture/container_map.md) | Где выполняются правила и кто вправе изменять данные? | [Саймон Браун](https://c4model.com/diagrams/container) |
+| [C4. Взаимодействие](architecture/interaction_trace.md) | В какой момент пропал ответ и что произойдёт при повторе? | [Саймон Браун](https://c4model.com/diagrams/dynamic) |
+| [C4. Размещение](architecture/deployment_map.md) | Как потеря одного узла или общего ресурса повлияет на экземпляры приложения? | [Саймон Браун](https://c4model.com/diagrams/deployment) |
+| [ADR. Запись решения](architecture/architecture_choice.md) | Почему выбран этот вариант, что отклонили и при каких изменениях вернуться к выбору? | [Майкл Найгард](https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions) |
+
+Технолог готовит сравнительную запись ADR. Архитектор проверяет её на исходных сценариях и ищет условие, при котором изменится рекомендация. В остальных процедурах справочника архитектор готовит решение, а [рецензент архитектуры](../../roles/quality/jebiga_architecture_reviewer.toml) проверяет его независимо.
+
+### Границы программы и данных
+
+| Процедура | Что различает архитектор | Источник |
+| --- | --- | --- |
+| [Выбор стиля](architecture/style_fit.md) | Совместный выпуск модулей и независимый выпуск сервисов при одинаковой нагрузке | [Microsoft](https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/) |
+| [DDD. Предметные контексты](architecture/domain_edges.md) | Разный смысл одного термина у владельцев разных правил | [Мартин Фаулер](https://martinfowler.com/bliki/BoundedContext.html) |
+| [DDD. Граница агрегата](architecture/aggregate_rules.md) | Что должно измениться одной транзакцией и что допускает задержку | [Microsoft](https://learn.microsoft.com/en-us/azure/architecture/microservices/model/tactical-domain-driven-design) |
+| [Порты и адаптеры](architecture/ports_adapters.md) | Правило приложения и способы взаимодействия с устройством, сетью или хранилищем | [Алистер Кокберн](https://alistair.cockburn.us/hexagonal-architecture/) |
+| [Антикоррупционный слой](architecture/semantic_bridge.md) | Разницу форматов и конфликт смысла данных между двумя системами | [Microsoft](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer) |
+| [Strangler Fig](architecture/incremental_cut.md) | Переключение чтения и переход права записи при постепенной замене программы | [Мартин Фаулер](https://martinfowler.com/bliki/StranglerFigApplication.html) |
+
+### Взаимодействие и отказы
+
+| Процедура | Какую ошибку ищет команда | Источник |
+| --- | --- | --- |
+| [Saga](architecture/saga_paths.md) | Какой завершённый шаг нельзя безопасно компенсировать после следующего сбоя? | [Крис Ричардсон](https://microservices.io/patterns/data/saga.html) |
+| [Outbox и идемпотентный получатель](architecture/queue_delivery.md) | Где можно потерять сообщение или дважды учесть результат? | [Крис Ричардсон](https://microservices.io/patterns/data/transactional-outbox.html) |
+| [Event Sourcing](architecture/event_replay.md) | Повторит ли восстановление состояния отправку писем и другие внешние действия? | [Мартин Фаулер](https://martinfowler.com/eaaDev/EventSourcing.html) |
+| [Bulkhead](architecture/fault_domains.md) | Может ли один поток запросов исчерпать ресурс другого? | [Microsoft](https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead) |
+| [Cache-Aside](architecture/cache_policy.md) | Может ли старое значение снова попасть в кеш после обновления записи? | [Microsoft](https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside) |
+| [Тайм-ауты, повторы и размыкание цепи](architecture/retry_budget.md) | Как повторы на разных уровнях увеличивают число вызовов и расходуют время? | [Amazon](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter) |
+
+### Паттерны объектов
+
+[Справочник 23 паттернов GoF](architecture/object_patterns.md) содержит по каждому паттерну признаки применимости, ограничения и ссылку на подробное описание. Это одна процедура выбора. В [оглавлении книги](https://www.informit.com/store/design-patterns-elements-of-reusable-object-oriented-9780201633610) можно проверить состав и классификацию паттернов.
+
+Например, если в раунде можно менять алгоритм подсчёта результата, сравните простую функцию и Strategy. Если доступные действия зависят от того, идёт раунд или стоит пауза, сравните таблицу переходов и State. Архитектор определяет границу изменяемого правила. Разработчик выбирает локальную реализацию в пределах согласованного контракта.
+
+## Что получает менеджер
+
+- Рекомендацию, ближайшую альтернативу и причины отказа от неё.
+- Сценарий, ссылку на исходную версию и проверяемое наблюдение.
+- Оставшийся риск, способ восстановления и условие пересмотра.
+- Результат независимой проверки. Для расчётов нужны исходные данные, единицы и отдельный пересчёт.
+
+В конце каждой инструкции есть ссылки на пакет, задания автора и проверяющего. Для проверки квалификации приведён отдельный учебный случай. [Как подключить процедуру в проекте](../../.agents/skills/jebiga/references/engineering.md) · [Все инженерные направления](../engineering-guide.md).

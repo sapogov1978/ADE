@@ -23,7 +23,7 @@ API = 1
 def connect(core):
     global api
     if core.version_key(core.CORE_VERSION) < (0, 27, 0):
-        raise ValueError("Для management 0.34.0 установите JEBIGA Core 0.27.0 или новее.")
+        raise ValueError("Для management 0.35.0 установите JEBIGA Core 0.27.0 или новее.")
     core.workspace.GUARDS["fact"] = facts.guard
     api = core
 
@@ -518,6 +518,10 @@ def before_brief(repo, task, rev, args, config=None):
                 procedure = item["practice"]
                 for field in ("principle", "terms", "inputs", "limits", "fallback"):
                     print(procedure[field])
+                if "source_focus" in procedure:
+                    for source in practice.sources(item):
+                        print(source["focus"], "·", source["url"])
+                    print("Когда пересмотреть вывод —", item["revisit"])
                 for step in procedure["steps"]:
                     print(step["id"], "·", step["action"], "·", step["output"], "·", step["check"])
         if state.req.profile.get("conditions"):

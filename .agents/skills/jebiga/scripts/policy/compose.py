@@ -140,6 +140,9 @@ def method_options(part, read, state):
         options[item["name"]] = {
             key: item[key] for key in ("title", "version", "when", "exclude", "output", "required")
         } | {key: item["practice"][key] for key in ("inputs", "limits")}
+        if "source_focus" in item["practice"]:
+            options[item["name"]]["source"] = item["source"]
+            options[item["name"]]["source_focus"] = item["practice"]["source_focus"]
         if "evidence" in item:
             options[item["name"]]["evidence"] = item["evidence"]
     return options

@@ -3,7 +3,9 @@ description = "Архитектура программных систем"
 needs = ["software"]
 optional_needs = ["recruiting"]
 instructions = """
-Зафиксируйте движущие требования, альтернативы и наблюдаемые сценарии до выбора технологии. Разделите сравнение вариантов, разбор рисков и проверку архитектурных решений. Покажите, какое допущение изменит вывод. Согласуйте границы с владельцами смежных систем. Выберите процедуры по цели, исходным данным и риску. Передайте кадровой службе профили автора и проверяющего из team/methods/architecture. Сверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
+Сначала установите, какое решение требуется и какое наблюдение изменит его. Выберите только нужные процедуры по цели и доступным материалам. Зафиксируйте причину выбора и отказа от ближайшей альтернативы. При нескольких процедурах свяжите выход одной со входом следующей.
+Для уточнения требований к качеству рассмотрите QAW. Для проектирования по ним рассмотрите ADD. Для оценки готового варианта рассмотрите ATAM. Для сравнения ценности и затрат нужны основания оценок CBAM. Укажите, какие этапы и встречи фактически состоялись.
+Поручите подготовку ADR технологу, а проверку системному архитектору. Для остальных процедур выберите автора и независимого проверяющего по профилям team/methods/architecture. Передайте их кадровой службе. Проверьте допуски и расходы. Расчёты требуют независимого пересчёта. См. .agents/skills/jebiga/references/engineering.md.
 """
 
 [optional_methods]
@@ -27,3 +29,5 @@ fault_domains = ["methods/architecture/fault_domains.methodology", "methods/arch
 cache_policy = ["methods/architecture/cache_policy.methodology", "methods/architecture/cache_policy.toml", "methods/architecture/verify_cache_policy.toml"]
 queue_delivery = ["methods/architecture/queue_delivery.methodology", "methods/architecture/queue_delivery.toml", "methods/architecture/verify_queue_delivery.toml"]
 retry_budget = ["methods/architecture/retry_budget.methodology", "methods/architecture/retry_budget.toml", "methods/architecture/verify_retry_budget.toml"]
+ports_adapters = ["methods/architecture/ports_adapters.methodology", "methods/architecture/ports_adapters.toml", "methods/architecture/verify_ports_adapters.toml"]
+object_patterns = ["methods/architecture/object_patterns.methodology", "methods/architecture/object_patterns.toml", "methods/architecture/verify_object_patterns.toml"]

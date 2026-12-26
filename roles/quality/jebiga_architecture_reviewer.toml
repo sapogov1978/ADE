@@ -26,3 +26,5 @@ apply_fault_domains = 3
 apply_cache_policy = 3
 apply_queue_delivery = 3
 apply_retry_budget = 3
+apply_ports_adapters = 3
+apply_object_patterns = 3

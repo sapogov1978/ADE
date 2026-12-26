@@ -48,6 +48,8 @@ def validate(item):
     data = item.get("practice")
     fields = ("skill", "principle", "terms", "inputs", "limits", "fallback", "technique", "example",
               "counterexample", "pass")
+    if isinstance(data, dict) and "source_focus" in data:
+        fields += ("source_focus",)
     exact(data, (*fields, "steps", "references"))
     for key in fields:
         text(data[key], key)
@@ -108,7 +110,7 @@ def get(library, name):
 
 def sources(item):
     """Собрать источники пакета без изменения сохранённой редакции."""
-    focus = "Основной источник"
+    focus = item["practice"].get("source_focus", "Основной источник")
     if item.get("domain") == "staffing":
         label = item.get("title") or item.get("description") or item["name"]
         focus = f'{urlsplit(item["source"]).hostname} · {label}'
