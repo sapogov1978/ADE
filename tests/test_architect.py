@@ -43,6 +43,38 @@ class ArchitectTests(unittest.TestCase):
         self.assertEqual([len(group) for group in groups.values()], [5, 7, 11])
         self.assertEqual(len({label for group in groups.values() for label, _, _ in group}), 23)
 
+    def test_pattern_selection_in_installed_package_cites_article_and_marks_local_checks(self):
+        c = test_releases.TestReleases()
+        self.addCleanup(c.doCleanups)
+        c.setUp()
+        c.staffed_project("rules", "Сравнить правила подсчёта", picks=("architecture.object_patterns",))
+        article = "https://cseweb.ucsd.edu/~wgg/CSE210/ecoop93-patterns.pdf"
+        listing = json.loads(c.run_cli(c.cli, "compose", "--list", "--part", "architecture",
+                                       "--from", c.components))
+        option = listing["parts"]["architecture"]["method_options"]["object_patterns"]
+        self.assertEqual(option["source"], article)
+        for section in ("§ 2", "§ 6", "Strategy"):
+            self.assertIn(section, option["source_focus"])
+        args = (c.cli, "method", c.first.name, "show", "object_patterns")
+        step = json.loads(c.run_cli(*args, "--step", "change"))
+        self.assertEqual(step["sources"][0]["url"], article)
+        self.assertIn("Проверка JEBIGA", step["step"]["action"])
+        self.assertIn("§ 6", json.loads(c.run_cli(*args, "--step", "variation"))["step"]["action"])
+        _, groups = check_methods.pattern_groups(step["sources"])
+        for group in groups.values():
+            for label, url, details in group:
+                with self.subTest(pattern=label):
+                    self.assertNotIn(url, (article, "https://refactoring.guru/ru/design-patterns/catalog"))
+                    self.assertIn(" Проверка JEBIGA — ", details)
+
+    def test_guide_rejects_an_unattributed_pattern_check(self):
+        library = check_methods.packages()
+        refs = library["object_patterns"]["practice"]["references"]
+        entry = next(ref for ref in refs if " · Strategy · " in ref["focus"])
+        entry["focus"] = entry["focus"].split(" Проверка JEBIGA — ")[0]
+        with self.assertRaisesRegex(ValueError, "Strategy"):
+            dict(check_methods.architecture_guides(library))
+
     def test_only_selected_procedure_reaches_admitted_architect(self):
         c = test_releases.TestReleases()
         self.addCleanup(c.doCleanups)

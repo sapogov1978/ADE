@@ -142,12 +142,16 @@ def architecture_guides(library):
             lines.append(f'| {number} | {step["action"]} | {step["output"]} | {step["check"]} |')
         if name == "object_patterns":
             lines.extend(["", "## Справочник объектных паттернов", "",
-                          "По каждой ссылке доступны устройство паттерна и примеры. Рекомендации по проверке подготовлены для JEBIGA."])
+                          "Название открывает подробное описание. Во втором столбце изложена суть паттерна. В третьем приведены учебные проверки JEBIGA."])
             links, groups = pattern_groups(links)
             for title, group in groups.items():
-                lines.extend(["", "### " + title, "", "| Паттерн | Когда полезен и что проверить |", "| --- | --- |"])
+                lines.extend(["", "### " + title, "", "| Паттерн и источник | Когда применять | Проверка JEBIGA |",
+                              "| --- | --- | --- |"])
                 for label, url, details in group:
-                    lines.append(f"| [{label}]({url}) | {details} |")
+                    condition, _, check = details.partition(" Проверка JEBIGA — ")
+                    if not condition.strip() or not check.strip():
+                        raise ValueError(f"Разделите описание паттерна {label} и проверку JEBIGA.")
+                    lines.append(f"| [{label}]({url}) | {condition} | {check} |")
         lines.extend(["", "## Пример", "", proc["example"], "", "### Ошибка", "",
                       proc["counterexample"], "", "## Результат", "", row["output"] + ".", "", row["revisit"],
                       "", "### Независимая проверка", "", reviewer["result"]])

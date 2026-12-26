@@ -53,7 +53,7 @@ def build_chat(output):
         for kind, version in (("roles", "0.29.0"), ("expertise", "0.2.0")):
             _, data, _ = build_catalog(project, version, kind)
             contents[f".jebiga/{jebiga.PACKS[kind][1]}/{version}.json"] = data
-        _, components, _ = build_components(project, "0.25.0")
+        _, components, _ = build_components(project, "0.25.1")
         with ZipFile(BytesIO(components)) as bundle:
             for entry in bundle.namelist():
                 contents[".jebiga/" + teams.relative(entry)] = bundle.read(entry)

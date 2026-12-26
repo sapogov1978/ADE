@@ -4,109 +4,106 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 3302 nodes · 8673 edges · 202 communities (167 shown, 35 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 412 edges (avg confidence: 0.9)
+- 3304 nodes · 8679 edges · 219 communities (183 shown, 36 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 415 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
-- TestReleases
-- fact_checks.py
-- jebiga.py
+- .run_cli
+- checked
+- method_sources.py
 - knowledge.py
-- effectiveness.py
-- profiles
-- method
-- Registry
-- TestService
-- qualification.py
-- text
+- pathlib
+- project_trial.py
+- question
 - json
+- re
+- Registry
+- match
+- TestService
+- plan.py
 - __init__.py
 - TestSelection
-- describe
-- recruiting
+- strings
+- Roster
 - _api.py
 - workspace.py
+- audit.py
 - Effectiveness
-- ADR-0024. Полномочия и приёмка работ
-- tomllib
-- amount
-- digest
+- proof
+- model_knowledge.py
+- test_knowledge.py
+- business_benchmarks.py
+- publications.py
+- runtime.py
 - EmployeeTests
+- text
 - TestJEBIGA
 - TestRuntime
-- architecture.md
-- resources.py
-- role_comparison.py
+- amount
+- digest
+- method
 - RegistryTests
-- governance.py
-- subprocess
-- runtime.py
 - ManagementTests
 - TestQualification
-- business_benchmarks.py
-- method_sources.py
+- model_catalog.py
 - TestWorkspace
 - EngineeringTests
-- hashlib
-- model_catalog.py
-- project_score.py
-- TestBudget
-- read_profile
-- model_knowledge.py
+- finance_score.py
+- profiles
+- argparse
+- connections.py
 - commands
-- Document
+- service_score.py
 - TestPublications
-- audit.py
-- Как подготовить подбор
+- build
 - TestSelection
 - manifest.json
-- interview_benchmark.py
+- role_comparison.py
+- monitor.py
 - AdapterTests
-- checked
 - adapter_catalog.py
+- vault.py
 - PackageTests
+- test_analysis.py
 - FinanceScoreTests
 - ProviderTests
 - StaffMethods
-- project_trial.py
-- MarketingTests
+- architecture.md
 - KnowledgeTests
-- Project
-- build_release.py
-- README.md
 - ChatTests
 - FinanceTests
 - ServiceReviewTests
-- timeline
 - interface
-- TestBuildRelease
-- openrouter.py
-- markdown
-- check.py
-- references/staffing.md
-- Работа с JEBIGA
+- governance.py
+- ollama.py
 - context
-- question
-- continuity/README.md
-- test_facts.py
-- construction
-- manage_staff
-- Benchmarks
-- marketing
-- Источники методик JEBIGA
-- vault.py
+- update_model_knowledge.py
+- describe
+- recruiting
+- ServiceScoreTests
+- 0030-model-selection.md
+- references/staffing.md
+- README.md
+- portfolio.py
 - agent_brief
+- resources.py
+- test_facts.py
+- revision
+- Работа с JEBIGA
+- Как собрать документы проекта
+- editions.py
+- Источники методик JEBIGA
+- teams.py
 - Кадровая служба команды
+- management_methods
 - Как работает JEBIGA
-- page
 - Выбор объектного паттерна по причине изменения
+- counts
+- ADR-0007. Выбор подключения и доступ к ключам API
 - Разработка JEBIGA
 - Маркетинг и управление продажами
-- sqlite3
 - Методологии
-- Как собрать документы проекта
-- decision
 - ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта
 - DDD. Инварианты и границы агрегата
 - ADR. Запись и пересмотр архитектурного решения
@@ -127,19 +124,17 @@
 - Saga. Завершение распределённой операции
 - Антикоррупционный слой. Перевод между моделями
 - Выбор архитектурного стиля
-- architecture
-- management_methods
-- interview.py
-- read_profile
+- Как подключить свой модуль правил
+- Как включить сверку
 - ADR-0002. Управление составом команды и жизненным циклом компетенций
-- finance
+- ADR-0003. Модель компетенций и квалификационных требований
 - Гексагональная архитектура. Порты и адаптеры
 - Надёжная доставка. Outbox и идемпотентный получатель
-- Как подключить свой модуль правил
-- programming
+- Бюджет проекта
 - Сотрудники проекта и назначения в команду
-- blocked
-- fact_checking
+- Справочник подключений JEBIGA
+- platform
+- Журнал изменений JEBIGA
 - ADR-0006. Независимость JEBIGA от модели и среды исполнения
 - Что получилось на каждом этапе
 - Как команда выбирает способ работы
@@ -147,30 +142,30 @@
 - Закупки и поддержка клиентов в сравнении с Codex
 - Методики кадровой службы
 - Как JEBIGA подбирает команду
-- ArchitectTests
-- TestAudit
-- techniques.py
+- install.py
+- .test_only_selected_procedure_reaches_admitted_architect
+- Как создать и подключить свой адаптер
 - Реестр моделей и тарифов
-- Как проверить утверждение
-- template
+- team_catalog
+- Работа с репозиторием JEBIGA
 - ADR-0025. Проверка фактов, управление доказательствами и достоверностью решений
 - Методики интервью и проверка работы аналитика
 - Все 75 сценариев
 - Как команда управляет проектом
+- TestAudit
 - JEBIGA-NNN
-- Модуль управления
 - Как подключить модель сотруднику
 - ADR-0001. Независимость JEBIGA Core от состава команды
-- ADR-0005. Границы Core, общая память и обмен данными
+- database
 - ADR-0010. Общий документ проекта и документы по запросу
-- main
 - ADR-0027. Как выбрать объём проверки и оценить вклад участников
-- Как создать и подключить свой адаптер
-- Помогает ли постоянная финансовая команда точнее считать цены?
-- Как JEBIGA проверяет факты
+- ADR-0030. Выбор моделей по плану работ и учёт расходов
+- Свои агенты и компетенции
 - TestComposition
 - ProportionalTests
-- ADR-0007. Выбор подключения и доступ к ключам API
+- gemini.py
+- language_prompt.py
+- devops
 - ADR-0009. Независимый аудит проекта и решение заказчика
 - ADR-0016. Проверка оснований, расчётов и полномочий
 - ADR-0017. Актуальность решений и границы вопросов заказчику
@@ -178,34 +173,56 @@
 - ADR-0019. Обновление методик и повторная проверка сотрудников
 - ADR-0021. Подбор сотрудников для связанных работ
 - ADR-0026. Когда можно использовать прежние оценки
-- ADR-0031. Управление вычислительными ресурсами и жизненным циклом моделей
-- team_catalog
-- Независимый аудит проекта
+- TestReleases
+- Как подготовить подбор
+- Как запустить JEBIGA в своём чате
+- fact-checking.md
 - Как финансовая команда проверяет решение
 - Как команда готовит документы
 - workshop/README.md
 - engineering/README.md
 - Учебный пример. Как сократить очередь на выставку
-- Независимая проверка расчётов
-- ADR-0008. Сотрудник проекта, назначение в команду и допуск к заданию
-- ADR-0011. Сборка команды под задачу
+- Как назначить финансовое задание
+- Когда подключать модель к JEBIGA
 - ADR-0012. Уровни управления и полномочия
-- ADR-0013. Подключаемые методологии управления
 - ADR-0014. Управление исполнением и отклонениями
 - ADR-0015. Оценка эффективности и улучшение работы
-- language_prompt.py
 - ADR-0023. Оценка решений кадровой службы
-- Team
+- interview.py
 - ADR-0029. Обязательные методики профиля и проверка финансовых решений
-- ADR-0033. Выбор методик маркетинга и управления продажами
-- Пакеты методик
-- Выполнение
-- InvalidLanguageCode
+- Протокол сравнения на проектах с изменениями
+- main
+- fact_checks.py
 - Как испытать независимого аудитора
 - chat-start.md
-- TestPricing
-- ServiceScoreTests
-- TestFigures
+- Benchmarks
+- read_profile
+- finance
+- amend
+- page
+- programming
+- scope
+- decision
+- techniques.py
+- Project
+- continuity/README.md
+- MarketingTests
+- sqlite3
+- Как вести инженерные работы
+- TestBuildRelease
+- Пакеты методик
+- registry
+- Что меняют инструкции специалиста JEBIGA
+- Как проверить опыт
+- Помогает ли постоянная финансовая команда точнее считать цены?
+- EngineeringCatalogTests
+- .test_recruitment_does_not_replace_admission_or_restore_it_after_release
+- test_verification.py
+- ADR-0008. Сотрудник проекта, назначение в команду и допуск к заданию
+- ADR-0011. Сборка команды под задачу
+- ADR-0013. Подключаемые методологии управления
+- ADR-0033. Выбор методик маркетинга и управления продажами
+- check.py
 - WorkshopTests
 
 ## God Nodes (most connected - your core abstractions)
@@ -214,7 +231,7 @@
 3. `text()` - 98 edges
 4. `digest()` - 91 edges
 5. `profiles()` - 86 edges
-6. `TestReleases` - 66 edges
+6. `TestReleases` - 67 edges
 7. `proof()` - 52 edges
 8. `amount()` - 44 edges
 9. `check_path()` - 37 edges
@@ -223,14 +240,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `Как связать решение с памятью` --references--> `StaleBasis`  [INFERRED]
   docs/policy-module.md → .agents/skills/jebiga/scripts/workspace.py
-- `Что изменилось благодаря проверкам` --references--> `resources()`  [INFERRED]
-  docs/workshop/README.md → .agents/skills/jebiga/scripts/policy/plan.py
 - `2. Зарегистрируйте утверждение` --references--> `decision()`  [INFERRED]
   .agents/skills/jebiga/references/facts.md → tests/test_knowledge.py
+- `Что изменилось благодаря проверкам` --references--> `resources()`  [INFERRED]
+  docs/workshop/README.md → .agents/skills/jebiga/scripts/policy/plan.py
+- `Формат архива` --references--> `api()`  [INFERRED]
+  docs/policy-module.md → adapters/ollama.py
 - `Как проверить результат до записи` --references--> `before_result()`  [INFERRED]
   docs/policy-module.md → .agents/skills/jebiga/scripts/policy/__init__.py
-- `Как проверить актуальность записи` --references--> `memory()`  [INFERRED]
-  docs/policy-module.md → .agents/skills/jebiga/scripts/workspace.py
 
 ## Import Cycles
 - 3-file cycle: `.agents/skills/jebiga/scripts/policy/__init__.py -> .agents/skills/jebiga/scripts/policy/workplan.py -> .agents/skills/jebiga/scripts/policy/budget.py -> .agents/skills/jebiga/scripts/policy/__init__.py`
@@ -252,697 +269,761 @@
 - 4-file cycle: `.agents/skills/jebiga/scripts/policy/__init__.py -> .agents/skills/jebiga/scripts/policy/plan.py -> .agents/skills/jebiga/scripts/policy/publications.py -> .agents/skills/jebiga/scripts/policy/budget.py -> .agents/skills/jebiga/scripts/policy/__init__.py`
 - 4-file cycle: `.agents/skills/jebiga/scripts/policy/__init__.py -> .agents/skills/jebiga/scripts/policy/knowledge.py -> .agents/skills/jebiga/scripts/policy/compose.py -> .agents/skills/jebiga/scripts/policy/editions.py -> .agents/skills/jebiga/scripts/policy/__init__.py`
 - 4-file cycle: `.agents/skills/jebiga/scripts/policy/__init__.py -> .agents/skills/jebiga/scripts/policy/knowledge.py -> .agents/skills/jebiga/scripts/policy/portfolio.py -> .agents/skills/jebiga/scripts/policy/editions.py -> .agents/skills/jebiga/scripts/policy/__init__.py`
-- 4-file cycle: `.agents/skills/jebiga/scripts/policy/__init__.py -> .agents/skills/jebiga/scripts/policy/knowledge.py -> .agents/skills/jebiga/scripts/policy/editions.py -> .agents/skills/jebiga/scripts/policy/governance.py -> .agents/skills/jebiga/scripts/policy/__init__.py`
+- 4-file cycle: `.agents/skills/jebiga/scripts/policy/__init__.py -> .agents/skills/jebiga/scripts/policy/knowledge.py -> .agents/skills/jebiga/scripts/policy/editions.py -> .agents/skills/jebiga/scripts/policy/monitor.py -> .agents/skills/jebiga/scripts/policy/__init__.py`
 
-## Communities (202 total, 35 thin omitted)
+## Communities (219 total, 36 thin omitted)
 
-### Community 0 - "TestReleases"
-Cohesion: 0.10
-Nodes (3): TestReleases, commands(), verify()
+### Community 1 - "checked"
+Cohesion: 0.16
+Nodes (40): active_methods(), add_roles(), assign(), catalog(), check_conflicts(), current_catalog(), describe(), extend_task() (+32 more)
 
-### Community 1 - "fact_checks.py"
-Cohesion: 0.15
-Nodes (18): active(), attachments(), changed_files(), citation(), classify(), evidence(), inline(), replace() (+10 more)
-
-### Community 2 - "jebiga.py"
-Cohesion: 0.18
-Nodes (29): catalog(), check_conflicts(), current_catalog(), describe(), extend_task(), extension_catalog(), git(), include_extensions() (+21 more)
-
-### Community 3 - "knowledge.py"
-Cohesion: 0.08
-Nodes (48): append(), apply(), check(), encode(), fields(), history(), propose(), render() (+40 more)
-
-### Community 4 - "effectiveness.py"
-Cohesion: 0.21
-Nodes (16): check_plan(), collect(), criteria(), evidence(), expenses(), feedback(), observations(), observed_issue() (+8 more)
-
-### Community 5 - "profiles"
-Cohesion: 0.03
-Nodes (72): profiles(), jebiga_design_reviewer, jebiga_game_designer, jebiga_system_architect, jebiga_technologist, jebiga_ui_designer, jebiga_ux_designer, jebiga_bim_coordinator (+64 more)
-
-### Community 6 - "method"
-Cohesion: 0.05
-Nodes (72): method(), database, Выбор порядка полей индекса, Конкурентная вставка по ключу, Оценка покрывающего индекса, Анализ плана выполнения, Проектирование ограничений целостности, Анализ уровней изоляции (+64 more)
-
-### Community 7 - "Registry"
-Cohesion: 0.08
-Nodes (13): Бюджет проекта, Действия при дефиците, Подготовьте смету, Примеры смет, Проведите испытание, Сравните кандидатов и откройте резерв, Установите лимиты, Учтите фактические расходы (+5 more)
-
-### Community 8 - "TestService"
-Cohesion: 0.26
-Nodes (3): proposal(), TestService, next_version()
-
-### Community 9 - "qualification.py"
-Cohesion: 0.10
-Nodes (24): guide(), fields(), record(), unique(), validate(), validate_review(), validate_runs(), bind() (+16 more)
-
-### Community 10 - "text"
-Cohesion: 0.08
-Nodes (63): experiment(), prepare(), check_conditions(), current_files(), day(), guard(), open_claim(), participant() (+55 more)
-
-### Community 11 - "json"
-Cohesion: 0.10
-Nodes (3): method_report(), reviewed(), TestAuditRules
-
-### Community 12 - "__init__.py"
-Cohesion: 0.09
-Nodes (30): api(), load(), install(), prepare(), proposal(), run(), collect(), inform() (+22 more)
-
-### Community 13 - "TestSelection"
-Cohesion: 0.13
-Nodes (7): TestSelection, invoke(), InstalledManagement, MarketStudy, observed(), prepare(), TestShortlist
-
-### Community 14 - "describe"
-Cohesion: 0.09
-Nodes (35): Сборка команды, Как собрать команду, Как подключить издательскую службу, validate(), build(), assign(), include(), describe() (+27 more)
-
-### Community 15 - "recruiting"
-Cohesion: 0.08
-Nodes (26): publishing, Проверка готового документа, Презентация для внешней аудитории, Структура документа для принятия решения, Проверка чисел и шкал на диаграмме, recruiting, Проверка устойчивости агентной сущности, Комплексное испытание кандидатов (+18 more)
-
-### Community 16 - "_api.py"
+### Community 2 - "method_sources.py"
 Cohesion: 0.12
-Nodes (10): chat_answer(), chat_request(), counts(), detail(), serve(), parse(), build(), parse() (+2 more)
-
-### Community 17 - "workspace.py"
-Cohesion: 0.21
-Nodes (18): analyse(), Basis, commands(), entry(), graph(), identifier(), latest(), latest_notice() (+10 more)
-
-### Community 18 - "Effectiveness"
-Cohesion: 0.20
-Nodes (3): Effectiveness, assess(), ProjectTrialTests
-
-### Community 19 - "ADR-0024. Полномочия и приёмка работ"
-Cohesion: 0.50
-Nodes (4): ADR-0024. Полномочия и приёмка работ, Последствия, Причина, Решение
-
-### Community 21 - "tomllib"
-Cohesion: 0.14
-Nodes (9): EngineeringCatalogTests, read(), architecture_guides(), engineering_sections(), main(), packages(), pattern_groups(), render() (+1 more)
-
-### Community 22 - "amount"
-Cohesion: 0.09
-Nodes (29): amount(), display(), forecast(), Ledger, quantities(), criteria(), describe_choice(), objective() (+21 more)
-
-### Community 23 - "digest"
-Cohesion: 0.08
-Nodes (44): benchmark(), evidence(), explain(), fingerprint(), instructions(), score(), validate_evidence(), identity() (+36 more)
-
-### Community 26 - "TestRuntime"
-Cohesion: 0.30
-Nodes (4): TestRuntime, do_GET(), do_POST(), reply()
-
-### Community 27 - "architecture.md"
-Cohesion: 0.05
-Nodes (32): ADR-0034. Проверка изменений программного продукта, Последствия и ограничения, Причина, Решение, ADR-0035. Инженерные направления и требования к исполнителю, Границы, Причина, Решение (+24 more)
-
-### Community 28 - "resources.py"
-Cohesion: 0.18
-Nodes (20): entry(), auto(), clock(), codex_models(), configs(), credentials(), deadline(), diff() (+12 more)
-
-### Community 29 - "role_comparison.py"
-Cohesion: 0.29
-Nodes (7): briefs(), digest(), main(), observe(), prompt(), report(), seconds()
-
-### Community 30 - "RegistryTests"
-Cohesion: 0.16
-Nodes (5): args(), fixture(), RegistryTests, reply(), invoke()
-
-### Community 31 - "governance.py"
-Cohesion: 0.16
-Nodes (25): admission(), binding(), doc_task_keys(), order(), portfolio(), positions(), positive(), schedule() (+17 more)
-
-### Community 32 - "subprocess"
-Cohesion: 0.10
-Nodes (11): handle(), checksum(), main(), handle(), settings(), experiment(), independent(), main() (+3 more)
-
-### Community 33 - "runtime.py"
-Cohesion: 0.27
-Nodes (7): get_key(), describe(), dispatch(), effort(), invoke(), valid_metadata(), verify()
-
-### Community 35 - "TestQualification"
-Cohesion: 0.44
-Nodes (3): TestQualification, put(), renew()
-
-### Community 36 - "business_benchmarks.py"
-Cohesion: 0.14
-Nodes (22): Испытания по направлениям, Как объединить проекты, Как читать опыт организации, Как читать результаты, Обновление, Открытые сведения, Что известно о моделях, aipm() (+14 more)
-
-### Community 37 - "method_sources.py"
-Cohesion: 0.14
 Nodes (11): Document, fetch(), fingerprint(), main(), NoRedirect, refresh(), report(), run() (+3 more)
 
-### Community 38 - "TestWorkspace"
-Cohesion: 0.21
-Nodes (8): Две области памяти, Как передать результат, Как проверить основание перед действием, Память проекта, зависимости и сообщения, Служебные уведомления, Что изменит новое решение, TestWorkspace, send()
-
-### Community 40 - "hashlib"
-Cohesion: 0.13
-Nodes (18): Как проверить расчёты, batches(), call_id(), decode(), evaluate(), get(), take(), main() (+10 more)
-
-### Community 41 - "model_catalog.py"
-Cohesion: 0.14
-Nodes (15): local_models(), account(), claude_capabilities(), direct(), finance(), number(), percent(), price() (+7 more)
-
-### Community 42 - "project_score.py"
-Cohesion: 0.18
-Nodes (10): Оценка открытых ответов, aggregate(), changes(), demo(), demo_week(), diff(), evaluate(), expected() (+2 more)
-
-### Community 44 - "read_profile"
-Cohesion: 0.29
-Nodes (14): builtin(), credential_state(), discover(), environment(), matches(), providers(), resolve(), source_file() (+6 more)
-
-### Community 45 - "model_knowledge.py"
-Cohesion: 0.17
-Nodes (8): commands(), index(), public(), read(), sources(), update(), commands(), references()
-
-### Community 46 - "commands"
-Cohesion: 0.16
-Nodes (16): commands(), commands(), commands(), commands(), commands(), commands(), commands(), result_options() (+8 more)
-
-### Community 47 - "Document"
-Cohesion: 0.18
-Nodes (4): Document, download(), public(), Redirect
-
-### Community 49 - "audit.py"
-Cohesion: 0.29
-Nodes (10): check_report(), current(), decide(), finish(), gate(), materials(), prepare(), reviews() (+2 more)
-
-### Community 50 - "Как подготовить подбор"
-Cohesion: 0.11
-Nodes (17): Как добавить методологию, 1. Менеджер определяет работы, 2. Кадровая служба находит доступные модели, 3. Служба закрепляет тарифы и контрольные случаи, 4. Служба получает разрешение и сравнивает варианты, 5. Служба объясняет выбор и оформляет назначения, 6. Ведущий сверяет расходы, Где посмотреть обоснование и расходы (+9 more)
-
-### Community 52 - "manifest.json"
-Cohesion: 0.15
-Nodes (12): admission.txt, calls.json, financial_controller-trial.txt, financial_controller.txt, orders.json, pricing_analyst-trial.txt, pricing_analyst.txt, protocol.md (+4 more)
-
-### Community 53 - "interview_benchmark.py"
-Cohesion: 0.29
-Nodes (7): compare(), excerpt(), form(), integer(), load(), score(), suite_id()
-
-### Community 55 - "checked"
+### Community 3 - "knowledge.py"
 Cohesion: 0.19
-Nodes (21): active_methods(), add_roles(), assign(), assignment_lock(), execute(), language_tag(), legacy_context(), load_policy() (+13 more)
+Nodes (26): append(), history(), accept(), alert(), brief(), exam(), examine(), pending() (+18 more)
 
-### Community 56 - "adapter_catalog.py"
-Cohesion: 0.31
-Nodes (8): commands(), discover(), entry(), load(), manage(), metadata(), path_for(), commands()
-
-### Community 58 - "FinanceScoreTests"
-Cohesion: 0.22
-Nodes (3): FinanceScoreTests, independent(), part()
-
-### Community 61 - "project_trial.py"
-Cohesion: 0.27
-Nodes (8): compact(), digest(), main(), manifest(), observe(), schema(), session(), ask()
-
-### Community 65 - "build_release.py"
-Cohesion: 0.16
-Nodes (16): claude_entry(), install(), module_payload(), payload(), archive(), build(), build_adapter(), build_agent() (+8 more)
-
-### Community 66 - "README.md"
-Cohesion: 0.09
-Nodes (22): ADR-0032. Предварительный отбор агентных сущностей и выбор состава команды, Ограничения, Причина, Проверка, Решение, Если чат открывает локальный проект, Если чат принимает ZIP и выполняет Python, Если чат принимает только текст (+14 more)
-
-### Community 69 - "ServiceReviewTests"
-Cohesion: 0.50
-Nodes (4): ServiceReviewTests, evaluate(), impact(), recommend()
-
-### Community 70 - "timeline"
-Cohesion: 0.14
-Nodes (11): Зачем нужна контрольная программа, Как проверить опыт, Как провести новый опыт с Codex, Как устроены задания, Откуда берётся правильный ответ, Повторный расчёт без обращения к модели, Почему проверяем ещё раз, simple() (+3 more)
-
-### Community 71 - "interface"
-Cohesion: 0.29
-Nodes (6): interface, default_prompt, display_name, short_description, policy, allow_implicit_invocation
-
-### Community 73 - "openrouter.py"
-Cohesion: 0.12
-Nodes (4): exchange(), handle(), handle(), TransportTests
-
-### Community 76 - "references/staffing.md"
-Cohesion: 0.21
-Nodes (4): Как ваш ответ меняет следующий вопрос, Как проходит интервью, Что вы получите, Учебный журнал выставки
-
-### Community 78 - "Работа с JEBIGA"
+### Community 4 - "pathlib"
 Cohesion: 0.08
-Nodes (26): Агенты Codex, Выбор установки, Где искать готовые решения, Интервью, Интервью прежних версий, Как аналитик проверяет полноту интервью, Как добавить методику, Как команда проверяет факты (+18 more)
+Nodes (3): add_catalog(), build(), snapshot()
 
-### Community 80 - "context"
-Cohesion: 0.11
-Nodes (22): Изменение состава, Правила формата, Пример команды из одного агента, Свои агенты, экспертизы и команды, context(), JEBIGA, Выбор действия, Язык (+14 more)
+### Community 5 - "project_trial.py"
+Cohesion: 0.09
+Nodes (21): Зачем нужна контрольная программа, aggregate(), demo(), demo_week(), diff(), evaluate(), markdown(), material_names() (+13 more)
 
-### Community 81 - "question"
+### Community 6 - "question"
 Cohesion: 0.06
 Nodes (41): Выбор подхода, Как выбрать кадровую методику, conflict(), 1. Определите, что проверить, 2. Запросите подбор, 4. Повторите проверку, Проверка полноты интервью по предметным областям, Разберите результат (+33 more)
 
-### Community 82 - "continuity/README.md"
-Cohesion: 0.23
-Nodes (8): Если решение устарело после проверки, Протокол сравнения на проектах с изменениями, Условия, Что считаем успехом, Как это использовать, Помогает ли JEBIGA, когда условия проекта меняются, Что проверили, Что произошло после ответа
-
-### Community 83 - "test_facts.py"
-Cohesion: 0.18
-Nodes (13): Выделите время и назначьте проверку, Подготовьте документ, Проверка фактов и повторное интервью, Проверьте утверждение, Разделите высказывание на части, admit(), claim(), fact() (+5 more)
-
-### Community 84 - "construction"
+### Community 7 - "json"
 Cohesion: 0.08
-Nodes (25): backend, Проверка совместимости по контракту потребителя, Проверка постраничной выдачи, Повторяемость запроса, Ограничение длительности вызова, construction, Проверка комплекта передачи объекта, Проверка влияния изменения проекта (+17 more)
+Nodes (3): method_report(), TestAuditRules, TestPricing
 
-### Community 85 - "manage_staff"
+### Community 8 - "re"
+Cohesion: 0.15
+Nodes (19): Расчёты и поручения, preview(), review_result(), calculation(), number(), calculations(), confirm(), directive() (+11 more)
+
+### Community 9 - "Registry"
 Cohesion: 0.10
-Nodes (14): report(), Directory, check_team_methods(), latest_methods(), manage_staff(), candidate(), method_updates(), show_staff() (+6 more)
+Nodes (3): Registry, failures(), Requirements
 
-### Community 86 - "Benchmarks"
+### Community 10 - "match"
+Cohesion: 0.13
+Nodes (30): benchmark(), evidence(), explain(), fingerprint(), score(), validate_evidence(), grade(), pending() (+22 more)
+
+### Community 11 - "TestService"
+Cohesion: 0.33
+Nodes (3): proposal(), TestService, next_version()
+
+### Community 12 - "plan.py"
+Cohesion: 0.20
+Nodes (19): assemble(), chapter(), current(), encode(), graph(), ids(), items(), outline() (+11 more)
+
+### Community 13 - "__init__.py"
+Cohesion: 0.10
+Nodes (22): api(), commands(), Directory, before_brief(), before_result(), check_team_methods(), latest_methods(), manage_staff() (+14 more)
+
+### Community 14 - "TestSelection"
+Cohesion: 0.13
+Nodes (7): TestSelection, invoke(), InstalledManagement, MarketStudy, observed(), prepare(), TestShortlist
+
+### Community 15 - "strings"
 Cohesion: 0.09
-Nodes (16): Как закрыть независимую проверку, Как получить недостающую экспертизу, Как поступить по результатам подбора, Как указать область поиска, От задания к составу, Подбор нескольких сотрудников, Где ответы разошлись, Как проверить результаты (+8 more)
+Nodes (26): Сборка команды, Как собрать команду, Как подключить издательскую службу, validate(), build(), assign(), include(), listing() (+18 more)
 
-### Community 87 - "marketing"
-Cohesion: 0.08
-Nodes (24): marketing, A/B-тест маркетинговой гипотезы, ББЧ. Быстрее, больше, чаще, Голубой океан. Создание нового спроса, Карта закупочного центра B2B, Дискретный выбор предложений (CBC), Сегментация клиентской базы RFM, Проверка прогноза спроса на прошлых периодах (+16 more)
+### Community 16 - "Roster"
+Cohesion: 0.17
+Nodes (4): now(), permission(), Roster, same_method()
 
-### Community 88 - "Источники методик JEBIGA"
+### Community 17 - "_api.py"
+Cohesion: 0.22
+Nodes (7): chat_answer(), chat_request(), exchange(), serve(), build(), handle(), build()
+
+### Community 18 - "workspace.py"
+Cohesion: 0.11
+Nodes (32): Выбор команды, Выполнение, Работа с задачей в чате, dependencies(), analyse(), Basis, commands(), database() (+24 more)
+
+### Community 19 - "audit.py"
+Cohesion: 0.27
+Nodes (11): check_report(), current(), decide(), finish(), gate(), materials(), prepare(), reviews() (+3 more)
+
+### Community 20 - "Effectiveness"
+Cohesion: 0.20
+Nodes (3): Effectiveness, assess(), ProjectTrialTests
+
+### Community 21 - "proof"
+Cohesion: 0.11
+Nodes (30): instructions(), experiment(), check_conditions(), current_files(), day(), gate(), guard(), open_claim() (+22 more)
+
+### Community 22 - "model_knowledge.py"
+Cohesion: 0.16
+Nodes (9): commands(), entry(), index(), public(), read(), sources(), update(), commands() (+1 more)
+
+### Community 23 - "test_knowledge.py"
+Cohesion: 0.18
+Nodes (7): architecture_guides(), engineering_sections(), main(), packages(), pattern_groups(), render(), sections()
+
+### Community 24 - "business_benchmarks.py"
+Cohesion: 0.15
+Nodes (22): Испытания по направлениям, Как объединить проекты, Как читать опыт организации, Как читать результаты, Обновление, Открытые сведения, Что известно о моделях, aipm() (+14 more)
+
+### Community 25 - "publications.py"
+Cohesion: 0.18
+Nodes (18): block_html(), budget_html(), budget_summary(), cards(), cashflow_html(), chapter_html(), e(), inspect() (+10 more)
+
+### Community 26 - "runtime.py"
+Cohesion: 0.23
+Nodes (11): discover(), blocked(), describe(), dispatch(), effort(), invoke(), now(), profile() (+3 more)
+
+### Community 28 - "text"
 Cohesion: 0.12
-Nodes (17): DevOps и надёжность, Архитектура программных систем, Базы данных, Игры для телефонов, Интервью, Источники методик JEBIGA, Кадровая служба, Клиентская разработка (+9 more)
+Nodes (26): install(), prepare(), proposal(), run(), fields(), record(), unique(), validate() (+18 more)
 
-### Community 89 - "vault.py"
+### Community 30 - "TestRuntime"
+Cohesion: 0.30
+Nodes (4): TestRuntime, do_GET(), do_POST(), reply()
+
+### Community 31 - "amount"
+Cohesion: 0.09
+Nodes (16): amount(), display(), forecast(), Ledger, quantities(), criteria(), describe_choice(), objective() (+8 more)
+
+### Community 32 - "digest"
+Cohesion: 0.12
+Nodes (25): check_plan(), collect(), criteria(), evidence(), expenses(), feedback(), observations(), observed_issue() (+17 more)
+
+### Community 33 - "method"
+Cohesion: 0.04
+Nodes (88): method(), architecture, DDD. Инварианты и границы агрегата, ADR. Запись и пересмотр архитектурного решения, ATAM. Оценка архитектурных компромиссов, ADD 2.0. Проектирование по атрибутам качества, Cache-Aside. Давность и обновление данных, CBAM. Экономическая оценка архитектурных вариантов (+80 more)
+
+### Community 34 - "RegistryTests"
+Cohesion: 0.16
+Nodes (5): args(), fixture(), RegistryTests, reply(), invoke()
+
+### Community 36 - "TestQualification"
+Cohesion: 0.44
+Nodes (3): TestQualification, put(), renew()
+
+### Community 37 - "model_catalog.py"
+Cohesion: 0.21
+Nodes (12): account(), claude_capabilities(), direct(), finance(), number(), percent(), price(), public() (+4 more)
+
+### Community 38 - "TestWorkspace"
+Cohesion: 0.18
+Nodes (4): reviewed(), TestBudget, TestWorkspace, send()
+
+### Community 40 - "finance_score.py"
+Cohesion: 0.20
+Nodes (14): Как проверить расчёты, batches(), call_id(), decode(), evaluate(), get(), take(), main() (+6 more)
+
+### Community 41 - "profiles"
+Cohesion: 0.03
+Nodes (72): profiles(), jebiga_design_reviewer, jebiga_game_designer, jebiga_system_architect, jebiga_technologist, jebiga_ui_designer, jebiga_ux_designer, jebiga_bim_coordinator (+64 more)
+
+### Community 42 - "argparse"
+Cohesion: 0.16
+Nodes (7): checksum(), main(), handle(), settings(), experiment(), independent(), main()
+
+### Community 43 - "connections.py"
+Cohesion: 0.26
+Nodes (16): builtin(), credential_state(), discover(), environment(), get_key(), local_models(), matches(), providers() (+8 more)
+
+### Community 44 - "commands"
+Cohesion: 0.17
+Nodes (15): commands(), commands(), commands(), commands(), commands(), commands(), result_options(), commands() (+7 more)
+
+### Community 45 - "service_score.py"
+Cohesion: 0.15
+Nodes (4): compare(), expenses(), grade(), load()
+
+### Community 47 - "build"
+Cohesion: 0.22
+Nodes (6): 1. Менеджер определяет работы, build(), linked(), local(), priority(), public()
+
+### Community 49 - "manifest.json"
+Cohesion: 0.15
+Nodes (12): admission.txt, calls.json, financial_controller-trial.txt, financial_controller.txt, orders.json, pricing_analyst-trial.txt, pricing_analyst.txt, protocol.md (+4 more)
+
+### Community 50 - "role_comparison.py"
+Cohesion: 0.27
+Nodes (7): briefs(), digest(), main(), observe(), prompt(), report(), seconds()
+
+### Community 51 - "monitor.py"
+Cohesion: 0.15
+Nodes (4): Document, download(), public(), Redirect
+
+### Community 53 - "adapter_catalog.py"
+Cohesion: 0.31
+Nodes (8): commands(), discover(), entry(), load(), manage(), metadata(), path_for(), commands()
+
+### Community 54 - "vault.py"
 Cohesion: 0.17
 Nodes (11): backend(), prompt(), read(), Где хранится состав, Как выбрать части сценария, Как добавить свою часть сценария, Как подключить отдельную методику, Как подключить управление (+3 more)
 
-### Community 90 - "agent_brief"
+### Community 56 - "test_analysis.py"
+Cohesion: 0.21
+Nodes (7): compare(), excerpt(), form(), integer(), load(), score(), suite_id()
+
+### Community 57 - "FinanceScoreTests"
+Cohesion: 0.22
+Nodes (3): FinanceScoreTests, independent(), part()
+
+### Community 60 - "architecture.md"
+Cohesion: 0.05
+Nodes (32): ADR-0034. Проверка изменений программного продукта, Последствия и ограничения, Причина, Решение, ADR-0035. Инженерные направления и требования к исполнителю, Границы, Причина, Решение (+24 more)
+
+### Community 65 - "ServiceReviewTests"
+Cohesion: 0.50
+Nodes (4): ServiceReviewTests, evaluate(), impact(), recommend()
+
+### Community 66 - "interface"
+Cohesion: 0.29
+Nodes (6): interface, default_prompt, display_name, short_description, policy, allow_implicit_invocation
+
+### Community 67 - "governance.py"
+Cohesion: 0.16
+Nodes (28): admission(), binding(), doc_task_keys(), order(), portfolio(), positions(), positive(), prepare() (+20 more)
+
+### Community 68 - "ollama.py"
+Cohesion: 0.27
+Nodes (3): handle(), handle(), TransportTests
+
+### Community 69 - "context"
+Cohesion: 0.09
+Nodes (27): Изменение состава, Правила формата, Пример команды из одного агента, Свои агенты, экспертизы и команды, Две области памяти, Как передать результат, Как проверить основание перед действием, Память проекта, зависимости и сообщения (+19 more)
+
+### Community 71 - "describe"
+Cohesion: 0.07
+Nodes (37): describe(), audit, backend, Проверка совместимости по контракту потребителя, Проверка постраничной выдачи, Повторяемость запроса, Ограничение длительности вызова, construction (+29 more)
+
+### Community 72 - "recruiting"
+Cohesion: 0.08
+Nodes (26): publishing, Проверка готового документа, Презентация для внешней аудитории, Структура документа для принятия решения, Проверка чисел и шкал на диаграмме, recruiting, Проверка устойчивости агентной сущности, Комплексное испытание кандидатов (+18 more)
+
+### Community 74 - "0030-model-selection.md"
+Cohesion: 0.11
+Nodes (14): ADR-0028. Совместная оценка участия исполнителя, Где применять, Причина, Решение, ADR-0031. Управление вычислительными ресурсами и жизненным циклом моделей, Открытые данные и опыт организации, Последствия, Причина (+6 more)
+
+### Community 76 - "references/staffing.md"
+Cohesion: 0.22
+Nodes (4): Как ваш ответ меняет следующий вопрос, Как проходит интервью, Что вы получите, Учебный журнал выставки
+
+### Community 77 - "README.md"
+Cohesion: 0.12
+Nodes (13): Правила сравнения до получения ответов, Испытания и затраты, Как запустить, Как работает платформа, Как скачать, Лицензия, Модели и адаптеры, От идеи до проверяемого результата (+5 more)
+
+### Community 78 - "portfolio.py"
+Cohesion: 0.15
+Nodes (14): Если основание изменилось, Исполнение, Проверка при сдаче, Проверка улучшений, Сборка, Согласование, Управление проектом, Что спрашивать у заказчика (+6 more)
+
+### Community 79 - "agent_brief"
 Cohesion: 0.21
 Nodes (22): agent_brief(), method_for(), interview, assumption_mapping, critical_incident, decision_tables, event_storming, example_mapping (+14 more)
 
-### Community 91 - "Кадровая служба команды"
+### Community 80 - "resources.py"
+Cohesion: 0.19
+Nodes (20): auto(), clock(), codex_models(), configs(), credentials(), deadline(), diff(), expired() (+12 more)
+
+### Community 81 - "test_facts.py"
+Cohesion: 0.19
+Nodes (12): Выделите время и назначьте проверку, Подготовьте документ, Проверка фактов и повторное интервью, Проверьте утверждение, Разделите высказывание на части, admit(), claim(), fact() (+4 more)
+
+### Community 82 - "revision"
+Cohesion: 0.15
+Nodes (15): Как выбрать аудитора, Как проверить квалификацию и расходы, Когда нужна проверка, Независимый аудит проекта, Что видит заказчик, 1. Соберите команду, 2. Зарегистрируйте утверждение, 3. Оформите допуски (+7 more)
+
+### Community 83 - "Работа с JEBIGA"
+Cohesion: 0.10
+Nodes (20): Агенты Codex, Выбор установки, Интервью, Интервью прежних версий, Как аналитик проверяет полноту интервью, Как команда проверяет факты, Как контролировать бюджет, Как начать и продолжить задачу (+12 more)
+
+### Community 84 - "Как собрать документы проекта"
+Cohesion: 0.25
+Nodes (8): Как добавить свой формат, Как задать главы, Как получить документ, Как собрать документы проекта, Как согласовать главу, Передача в работу, Порядок работы, Что передаёт автор
+
+### Community 85 - "editions.py"
+Cohesion: 0.22
+Nodes (11): apply(), check(), encode(), fields(), guide(), propose(), render(), resolve() (+3 more)
+
+### Community 86 - "Источники методик JEBIGA"
+Cohesion: 0.12
+Nodes (17): DevOps и надёжность, Архитектура программных систем, Базы данных, Игры для телефонов, Интервью, Источники методик JEBIGA, Кадровая служба, Клиентская разработка (+9 more)
+
+### Community 87 - "teams.py"
+Cohesion: 0.16
+Nodes (13): Team, archive(), build(), build_adapter(), build_agent(), build_catalog(), build_chat(), build_components() (+5 more)
+
+### Community 88 - "Кадровая служба команды"
 Cohesion: 0.14
 Nodes (14): 1. Зафиксировать выбор до испытания, 2. Записать первую приёмку, 3. Проверить отчёт, Актуальность, Возврат и снятие экспертизы, Запрос на подбор, Заявка и решение, Изменение полномочий (+6 more)
 
-### Community 92 - "Как работает JEBIGA"
-Cohesion: 0.14
-Nodes (14): Architecture & Design, Cross-functional services, Engineering, Product & Business, Quality & Documentation, Как работает JEBIGA, Как развивается JEBIGA, Команда для задачи (+6 more)
-
-### Community 93 - "page"
-Cohesion: 0.23
-Nodes (6): page(), seed(), TestChanges, fetch(), fetch(), fetch()
-
-### Community 94 - "Выбор объектного паттерна по причине изменения"
-Cohesion: 0.15
-Nodes (13): Выбор объектного паттерна по причине изменения, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Поведенческие, Порождающие, Порядок работы (+5 more)
-
-### Community 95 - "Разработка JEBIGA"
-Cohesion: 0.10
-Nodes (20): Как включить сверку, Как команда обновляет методики, Как поручить разбор специалистам, Как проверить изменение вручную, Как проверить несколько проектов, Как проверить сотрудников, Что поручить в чате, Как выбрать методику (+12 more)
-
-### Community 96 - "Маркетинг и управление продажами"
-Cohesion: 0.07
-Nodes (25): 2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25, 2026-12-26, Журнал изменений JEBIGA, ADR-0030. Выбор моделей по плану работ и учёт расходов (+17 more)
-
-### Community 97 - "sqlite3"
-Cohesion: 0.43
-Nodes (5): count(), experiment(), finish(), pending(), receive()
-
-### Community 98 - "Методологии"
-Cohesion: 0.18
-Nodes (11): Как добавить методологию, Как менеджер обосновывает выбор, Как проверить выбор в JEBIGA, Как проверить работу менеджера, Как разбить работу на этапы, Как распределить работу и избежать очередей, Как улучшить процесс и сохранить качество, Как управлять несколькими проектами (+3 more)
-
-### Community 99 - "Как собрать документы проекта"
-Cohesion: 0.22
-Nodes (10): Как добавить свой формат, Как задать главы, Как получить документ, Как проверить выпуск перед передачей, Как собрать документы проекта, Как согласовать главу, Передача в работу, Порядок работы (+2 more)
-
-### Community 100 - "decision"
-Cohesion: 0.09
-Nodes (26): Как вести инженерные работы, Как поручить оценку архитектуры, Независимая проверка, Основание для подбора, Передача игровой механики, Подбор, Проверка исправления, Если основание изменилось (+18 more)
-
-### Community 101 - "ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта"
-Cohesion: 0.20
-Nodes (10): ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта, Действия при дефиците, Как получить первую оценку, Контрольные случаи, Модель ресурсов, Ответственность, Порядок подбора и выдачи задания, Причина (+2 more)
-
-### Community 102 - "DDD. Инварианты и границы агрегата"
-Cohesion: 0.20
-Nodes (9): DDD. Инварианты и границы агрегата, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 103 - "ADR. Запись и пересмотр архитектурного решения"
-Cohesion: 0.20
-Nodes (9): ADR. Запись и пересмотр архитектурного решения, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 104 - "ATAM. Оценка архитектурных компромиссов"
-Cohesion: 0.20
-Nodes (9): ATAM. Оценка архитектурных компромиссов, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 105 - "ADD 2.0. Проектирование по атрибутам качества"
-Cohesion: 0.20
-Nodes (9): ADD 2.0. Проектирование по атрибутам качества, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 106 - "Cache-Aside. Давность и обновление данных"
-Cohesion: 0.20
-Nodes (9): Cache-Aside. Давность и обновление данных, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 107 - "CBAM. Экономическая оценка архитектурных вариантов"
-Cohesion: 0.20
-Nodes (9): CBAM. Экономическая оценка архитектурных вариантов, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 108 - "C4. Приложения и хранилища"
-Cohesion: 0.20
-Nodes (9): C4. Приложения и хранилища, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 109 - "C4. Системный контекст"
-Cohesion: 0.20
-Nodes (9): C4. Системный контекст, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 110 - "C4. Размещение и общие отказы"
-Cohesion: 0.20
-Nodes (9): C4. Размещение и общие отказы, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 111 - "DDD. Карта предметных контекстов"
-Cohesion: 0.20
-Nodes (9): DDD. Карта предметных контекстов, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 112 - "Event Sourcing. Восстановление состояния из событий"
-Cohesion: 0.20
-Nodes (9): Event Sourcing. Восстановление состояния из событий, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 113 - "Bulkhead. Изоляция отказов по ресурсам"
-Cohesion: 0.20
-Nodes (9): Bulkhead. Изоляция отказов по ресурсам, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 114 - "Strangler Fig. Постепенная замена системы"
-Cohesion: 0.20
-Nodes (9): Strangler Fig. Постепенная замена системы, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 115 - "C4. Динамическая схема"
-Cohesion: 0.20
-Nodes (9): C4. Динамическая схема, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 116 - "QAW. Семинар по атрибутам качества"
-Cohesion: 0.20
-Nodes (9): QAW. Семинар по атрибутам качества, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 117 - "Тайм-ауты, повторы и размыкание цепи"
-Cohesion: 0.20
-Nodes (9): Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации, Результат (+1 more)
-
-### Community 118 - "Saga. Завершение распределённой операции"
-Cohesion: 0.20
-Nodes (9): Saga. Завершение распределённой операции, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 119 - "Антикоррупционный слой. Перевод между моделями"
-Cohesion: 0.20
-Nodes (9): Антикоррупционный слой. Перевод между моделями, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 120 - "Выбор архитектурного стиля"
-Cohesion: 0.20
-Nodes (9): Выбор архитектурного стиля, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
-
-### Community 121 - "architecture"
-Cohesion: 0.09
-Nodes (23): architecture, DDD. Инварианты и границы агрегата, ADR. Запись и пересмотр архитектурного решения, ATAM. Оценка архитектурных компромиссов, ADD 2.0. Проектирование по атрибутам качества, Cache-Aside. Давность и обновление данных, CBAM. Экономическая оценка архитектурных вариантов, C4. Приложения и хранилища (+15 more)
-
-### Community 122 - "management_methods"
+### Community 89 - "management_methods"
 Cohesion: 0.09
 Nodes (23): leadership, management_methods, Agile, Hybrid, Kaizen, Kanban, Lean, Lean Six Sigma (+15 more)
 
-### Community 123 - "interview.py"
-Cohesion: 0.25
-Nodes (18): required(), field(), add_areas(), amend(), apply(), assess_domain(), expert_admission(), invalidate() (+10 more)
+### Community 90 - "Как работает JEBIGA"
+Cohesion: 0.14
+Nodes (14): Architecture & Design, Cross-functional services, Engineering, Product & Business, Quality & Documentation, Как работает JEBIGA, Как развивается JEBIGA, Команда для задачи (+6 more)
 
-### Community 124 - "read_profile"
-Cohesion: 0.11
-Nodes (18): read_profile(), automation — Требуется передать часть действий системе., commerce — Нужна продажа через электронный канал., costs — Нужно сократить затраты., creative — Нужна творческая работа., education — Нужно подготовить обучение или учебный продукт., events — Нужно провести мероприятие., game — Нужно придумать, проверить или изменить игровой процесс. (+10 more)
+### Community 91 - "Выбор объектного паттерна по причине изменения"
+Cohesion: 0.15
+Nodes (13): Выбор объектного паттерна по причине изменения, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Поведенческие, Порождающие, Порядок работы (+5 more)
 
-### Community 125 - "ADR-0002. Управление составом команды и жизненным циклом компетенций"
-Cohesion: 0.06
-Nodes (31): Основное архитектурное решение, Память проекта, Перед коммитом и отправкой, Перед началом работы, Проверка каждого общего решения, Работа с репозиторием JEBIGA, Технические описания, ADR-0002. Управление составом команды и жизненным циклом компетенций (+23 more)
+### Community 92 - "counts"
+Cohesion: 0.23
+Nodes (4): counts(), detail(), parse(), parse()
 
-### Community 126 - "finance"
-Cohesion: 0.12
-Nodes (17): finance, Безубыточность и запас прочности, Платёжный календарь и перенос остатков, Базовая смета и прогноз до завершения, Простой и дисконтированный срок окупаемости, Чистая приведённая стоимость проекта, Финансовая модель по факторам объёма и цены, План и факт при разном объёме работ (+9 more)
+### Community 93 - "ADR-0007. Выбор подключения и доступ к ключам API"
+Cohesion: 0.40
+Nodes (5): ADR-0007. Выбор подключения и доступ к ключам API, Адаптеры проекта, Последствия, Причина, Решение
 
-### Community 127 - "Гексагональная архитектура. Порты и адаптеры"
-Cohesion: 0.22
-Nodes (9): Гексагональная архитектура. Порты и адаптеры, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+### Community 94 - "Разработка JEBIGA"
+Cohesion: 0.17
+Nodes (12): Как выбрать методику, Испытания аналитика, Как добавить команду, Как добавить экспертизу, Как пополнить каталог, Локальные хуки Git, Проверка автора коммитов, Проверка источников методик (+4 more)
 
-### Community 128 - "Надёжная доставка. Outbox и идемпотентный получатель"
-Cohesion: 0.22
-Nodes (9): Границы применения, Дополнительные источники, Надёжная доставка. Outbox и идемпотентный получатель, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+### Community 95 - "Маркетинг и управление продажами"
+Cohesion: 0.17
+Nodes (12): Границы каталога, Исследование рынка и конкурентная стратегия, Как команда выбирает методику, Как подключить методики, Как проверить источники, Каналы, территории и условия сделки, Клиенты, сделки и работа отдела продаж, Маркетинг и управление продажами (+4 more)
 
-### Community 129 - "Как подключить свой модуль правил"
+### Community 96 - "Методологии"
+Cohesion: 0.18
+Nodes (11): Как добавить методологию, Как менеджер обосновывает выбор, Как проверить выбор в JEBIGA, Как проверить работу менеджера, Как разбить работу на этапы, Как распределить работу и избежать очередей, Как улучшить процесс и сохранить качество, Как управлять несколькими проектами (+3 more)
+
+### Community 97 - "ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта"
+Cohesion: 0.20
+Nodes (10): ADR-0004. Управление ресурсами, стоимостью и бюджетом проекта, Действия при дефиците, Как получить первую оценку, Контрольные случаи, Модель ресурсов, Ответственность, Порядок подбора и выдачи задания, Причина (+2 more)
+
+### Community 98 - "DDD. Инварианты и границы агрегата"
+Cohesion: 0.20
+Nodes (9): DDD. Инварианты и границы агрегата, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 99 - "ADR. Запись и пересмотр архитектурного решения"
+Cohesion: 0.20
+Nodes (9): ADR. Запись и пересмотр архитектурного решения, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 100 - "ATAM. Оценка архитектурных компромиссов"
+Cohesion: 0.20
+Nodes (9): ATAM. Оценка архитектурных компромиссов, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 101 - "ADD 2.0. Проектирование по атрибутам качества"
+Cohesion: 0.20
+Nodes (9): ADD 2.0. Проектирование по атрибутам качества, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 102 - "Cache-Aside. Давность и обновление данных"
+Cohesion: 0.20
+Nodes (9): Cache-Aside. Давность и обновление данных, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 103 - "CBAM. Экономическая оценка архитектурных вариантов"
+Cohesion: 0.20
+Nodes (9): CBAM. Экономическая оценка архитектурных вариантов, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 104 - "C4. Приложения и хранилища"
+Cohesion: 0.20
+Nodes (9): C4. Приложения и хранилища, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 105 - "C4. Системный контекст"
+Cohesion: 0.20
+Nodes (9): C4. Системный контекст, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 106 - "C4. Размещение и общие отказы"
+Cohesion: 0.20
+Nodes (9): C4. Размещение и общие отказы, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 107 - "DDD. Карта предметных контекстов"
+Cohesion: 0.20
+Nodes (9): DDD. Карта предметных контекстов, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 108 - "Event Sourcing. Восстановление состояния из событий"
+Cohesion: 0.20
+Nodes (9): Event Sourcing. Восстановление состояния из событий, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 109 - "Bulkhead. Изоляция отказов по ресурсам"
+Cohesion: 0.20
+Nodes (9): Bulkhead. Изоляция отказов по ресурсам, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 110 - "Strangler Fig. Постепенная замена системы"
+Cohesion: 0.20
+Nodes (9): Strangler Fig. Постепенная замена системы, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 111 - "C4. Динамическая схема"
+Cohesion: 0.20
+Nodes (9): C4. Динамическая схема, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 112 - "QAW. Семинар по атрибутам качества"
+Cohesion: 0.20
+Nodes (9): QAW. Семинар по атрибутам качества, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 113 - "Тайм-ауты, повторы и размыкание цепи"
+Cohesion: 0.20
+Nodes (9): Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации, Результат (+1 more)
+
+### Community 114 - "Saga. Завершение распределённой операции"
+Cohesion: 0.20
+Nodes (9): Saga. Завершение распределённой операции, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 115 - "Антикоррупционный слой. Перевод между моделями"
+Cohesion: 0.20
+Nodes (9): Антикоррупционный слой. Перевод между моделями, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 116 - "Выбор архитектурного стиля"
+Cohesion: 0.20
+Nodes (9): Выбор архитектурного стиля, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 117 - "Как подключить свой модуль правил"
 Cohesion: 0.20
 Nodes (10): Интерфейс 1, Как подключить документы, Как подключить независимый аудит, Как подключить свой модуль правил, Как проверить актуальность записи, Как проверить результат до записи, Как связать решение с памятью, Проверка в отдельном проекте (+2 more)
 
-### Community 130 - "programming"
-Cohesion: 0.15
-Nodes (13): programming, C. Контроль границ и размеров, C. Владение памятью, Независимый разбор изменения кода, Go. Завершение конвейера, Go. Проверка конкурентного состояния, JavaScript. Конкурирующие запросы, JavaScript. Время жизни подписки (+5 more)
+### Community 118 - "Как включить сверку"
+Cohesion: 0.25
+Nodes (8): Как включить сверку, Как команда обновляет методики, Как поручить разбор специалистам, Как проверить изменение вручную, Как проверить несколько проектов, Как проверить сотрудников, Что поручить в чате, affected()
 
-### Community 131 - "Сотрудники проекта и назначения в команду"
+### Community 119 - "ADR-0002. Управление составом команды и жизненным циклом компетенций"
+Cohesion: 0.22
+Nodes (9): ADR-0002. Управление составом команды и жизненным циклом компетенций, Жизненный цикл компетенции, Как служба выбирает решение, Полномочия, Последствия и границы, Причина, Приёмка, Проверка компетенции (+1 more)
+
+### Community 120 - "ADR-0003. Модель компетенций и квалификационных требований"
+Cohesion: 0.22
+Nodes (9): ADR-0003. Модель компетенций и квалификационных требований, Алгоритм подбора, Зависимости, Как получить требования из замысла, Причина, Решение, Совместимость и приёмка, Состав модели (+1 more)
+
+### Community 121 - "Гексагональная архитектура. Порты и адаптеры"
+Cohesion: 0.22
+Nodes (9): Гексагональная архитектура. Порты и адаптеры, Границы применения, Дополнительные источники, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 122 - "Надёжная доставка. Outbox и идемпотентный получатель"
+Cohesion: 0.22
+Nodes (9): Границы применения, Дополнительные источники, Надёжная доставка. Outbox и идемпотентный получатель, Независимая проверка, Ошибка, Порядок работы, Пример, Проверка квалификации (+1 more)
+
+### Community 123 - "Бюджет проекта"
+Cohesion: 0.25
+Nodes (8): Бюджет проекта, Действия при дефиците, Подготовьте смету, Примеры смет, Проведите испытание, Сравните кандидатов и откройте резерв, Установите лимиты, Учтите фактические расходы
+
+### Community 124 - "Сотрудники проекта и назначения в команду"
 Cohesion: 0.25
 Nodes (8): 1. Найдите сотрудника, 2. Зарегистрируйте профиль, 3. Назначьте сотрудника, 4. Проверьте квалификацию для задания, 5. Выдайте работу, Изменение профиля и завершение назначения, Несколько сотрудников одной роли, Сотрудники проекта и назначения в команду
 
-### Community 132 - "blocked"
-Cohesion: 0.11
-Nodes (17): Как назначить финансовое задание, Как принять расчёт, От вопроса к заданию, Пример подбора для расчёта цены, Как выполнить задание, Как подключить Ollama или Codex CLI, Как узнать, что доступно, Когда нужен ключ API (+9 more)
+### Community 125 - "Справочник подключений JEBIGA"
+Cohesion: 0.25
+Nodes (8): Как выполнить задание, Как подключить Ollama или Codex CLI, Как узнать, что доступно, Когда нужен ключ API, Проверка профиля, Режим рассуждений, Справочник подключений JEBIGA, Счётчики токенов
 
-### Community 133 - "fact_checking"
-Cohesion: 0.18
-Nodes (11): fact_checking, Проверка причинного вывода, Проверка ответа модели и ссылок, Оценка уверенности в выводе, Поиск опровержений, Актуальность и отзыв публикации, Происхождение сведений, Дословность цитаты и контекст (+3 more)
+### Community 126 - "platform"
+Cohesion: 0.25
+Nodes (7): platform(), ADR-0020. Уведомления об изменении методик и оценка влияния на проекты, Границы проектов, Отказы и восстановление, Причина, Проверка границ, Решение
 
-### Community 134 - "ADR-0006. Независимость JEBIGA от модели и среды исполнения"
+### Community 127 - "Журнал изменений JEBIGA"
+Cohesion: 0.25
+Nodes (8): 2026-12-21, 2026-12-22, 2026-12-23, 2026-12-24, 2026-12-25, 2026-12-26, До переименования, Журнал изменений JEBIGA
+
+### Community 128 - "ADR-0006. Независимость JEBIGA от модели и среды исполнения"
 Cohesion: 0.25
 Nodes (8): ADR-0006. Независимость JEBIGA от модели и среды исполнения, Два способа выдачи, Первые адаптеры, Причина, Проверка конфигурации, Проверка решения, Результаты и границы доверия, Решение
 
-### Community 135 - "Что получилось на каждом этапе"
+### Community 129 - "Что получилось на каждом этапе"
 Cohesion: 0.25
 Nodes (8): Время и расход токенов, Все даты, До исполнения, Если условия изменились перед исполнением, Карты зависимостей, Сколько стоила проверка вторым сеансом, Технический контроль, Что получилось на каждом этапе
 
-### Community 136 - "Как команда выбирает способ работы"
+### Community 130 - "Как команда выбирает способ работы"
 Cohesion: 0.25
 Nodes (8): Взаимодействие и отказы, Границы программы и данных, Как команда выбирает способ работы, Как показать и сохранить решение, Методы проектирования и оценки, Паттерны объектов, Системный архитектор, Что получает менеджер
 
-### Community 137 - "Как проверить универсальность решения JEBIGA"
+### Community 131 - "Как проверить универсальность решения JEBIGA"
 Cohesion: 0.25
 Nodes (8): Знакомая проблема, неизвестная причина, Известная задача без исследования, Как проверить оба профиля, Как проверить универсальность решения JEBIGA, Одна фраза, разные цели, Ответ А. «Хочу, чтобы посетители выставки почувствовали себя экипажем», Ответ Б. «Хочу понять, осуществима ли доставка груза к исследовательской станции», Разработка как частный случай
 
-### Community 138 - "Закупки и поддержка клиентов в сравнении с Codex"
+### Community 132 - "Закупки и поддержка клиентов в сравнении с Codex"
 Cohesion: 0.25
 Nodes (8): Закупки и поддержка клиентов в сравнении с Codex, Как изменились решения, Как проверить, Куда ушли токены повторной серии, Сколько стоил весь процесс, Условия сравнения, Что делают службы, Что пришлось исправить
 
-### Community 139 - "Методики кадровой службы"
+### Community 133 - "Методики кадровой службы"
 Cohesion: 0.25
 Nodes (8): Если в команде появятся люди, Если рекомендации расходятся, Как проверить качество подбора, Как служба использует источники, Какие решения принимает служба, Методики кадровой службы, Что меняет решение службы, Что служба вправе делать
 
-### Community 140 - "Как JEBIGA подбирает команду"
+### Community 134 - "Как JEBIGA подбирает команду"
 Cohesion: 0.25
 Nodes (8): Два примера, Зачем нужен ещё один участник, Как JEBIGA подбирает команду, Маркетинг. Можно ли перенести вывод на другие города, На что опираются процедуры, Финансы. Когда выгодно печатать на месте, Что видит заказчик, Что можно подключить
 
-### Community 143 - "techniques.py"
+### Community 135 - "install.py"
 Cohesion: 0.36
-Nodes (8): catalog(), check(), focus_keys(), known(), read(), recommend(), text(), words()
+Nodes (4): claude_entry(), install(), module_payload(), payload()
 
-### Community 144 - "Реестр моделей и тарифов"
+### Community 137 - "Как создать и подключить свой адаптер"
+Cohesion: 0.12
+Nodes (17): Если подключение не работает, Как создать и подключить свой адаптер, Обновление и удаление, Подключение модели, Подключение своего API, Пробное задание, Протокол адаптера, Создание (+9 more)
+
+### Community 138 - "Реестр моделей и тарифов"
 Cohesion: 0.29
 Nodes (7): Как читать результат, Обновление и отключение, Одно подключение через OpenRouter, Первый запуск, Подбор команды и стоимость, Прямые подключения, Реестр моделей и тарифов
 
-### Community 145 - "Как проверить утверждение"
-Cohesion: 0.22
-Nodes (9): 1. Соберите команду, 2. Зарегистрируйте утверждение, 3. Оформите допуски, 4. Передайте результаты исследования, 5. Получите независимую рецензию, 6. Свяжите вывод с решением, Как проверить утверждение, 3. Получите заключение (+1 more)
+### Community 139 - "team_catalog"
+Cohesion: 0.43
+Nodes (6): git(), team_catalog(), local(), read(), register(), from_folder()
 
-### Community 146 - "template"
-Cohesion: 0.22
-Nodes (3): catalog(), register(), template()
+### Community 140 - "Работа с репозиторием JEBIGA"
+Cohesion: 0.29
+Nodes (7): Основное архитектурное решение, Память проекта, Перед коммитом и отправкой, Перед началом работы, Проверка каждого общего решения, Работа с репозиторием JEBIGA, Технические описания
 
-### Community 147 - "ADR-0025. Проверка фактов, управление доказательствами и достоверностью решений"
+### Community 141 - "ADR-0025. Проверка фактов, управление доказательствами и достоверностью решений"
 Cohesion: 0.29
 Nodes (7): ADR-0025. Проверка фактов, управление доказательствами и достоверностью решений, Где проходит граница автоматизации, Кто принимает решение, Последствия и ограничения, Причина, Решение, Что считается доказательством
 
-### Community 148 - "Методики интервью и проверка работы аналитика"
+### Community 142 - "Методики интервью и проверка работы аналитика"
 Cohesion: 0.29
 Nodes (7): Как добавить профиль, Как проверяют актуальность, Как работает проверка, Как сравнить аналитиков, Методики, Методики интервью и проверка работы аналитика, Профили интервью
 
-### Community 149 - "Все 75 сценариев"
+### Community 143 - "Все 75 сценариев"
 Cohesion: 0.29
 Nodes (7): Все 75 сценариев, Вход на выставку перенесли. Можно печатать билеты?, Выставка, Планетарий, Пункт выдачи, Что будет в других проектах, Что показали три учебных проекта
 
-### Community 150 - "Как команда управляет проектом"
+### Community 144 - "Как команда управляет проектом"
 Cohesion: 0.29
 Nodes (7): Как команда проверяет решения, Как команда управляет проектом, Как менеджер выбирает подход, Как менеджер разбирает карточку, Как меняется план, Какие решения остаются за вами, С кем вы общаетесь
 
-### Community 151 - "JEBIGA-NNN"
+### Community 146 - "JEBIGA-NNN"
 Cohesion: 0.33
 Nodes (5): JEBIGA-NNN, Запрос и границы задачи, Проверки и результаты, Состав команды и назначения, Состояние, решения и следующие действия
 
-### Community 152 - "Модуль управления"
-Cohesion: 0.22
-Nodes (9): Протокол адаптера, Как вести задачу, Как выбрать объём проверки, Как измерить вклад участников, Как менеджер и кадровая служба оценивают участие, Как разобрать карточку из системы управления проектами, Когда подключать управление проектом, Модуль управления (+1 more)
-
-### Community 153 - "Как подключить модель сотруднику"
+### Community 147 - "Как подключить модель сотруднику"
 Cohesion: 0.33
 Nodes (6): Где сохранить ключ, Как подключить модель сотруднику, Назначение и допуск, Перед началом, Тестировщик на DeepSeek, Технический писатель на Grok
 
-### Community 154 - "ADR-0001. Независимость JEBIGA Core от состава команды"
+### Community 148 - "ADR-0001. Независимость JEBIGA Core от состава команды"
 Cohesion: 0.33
 Nodes (6): ADR-0001. Независимость JEBIGA Core от состава команды, Границы ответственности, Критерии приёмки, Последствия для JEBIGA, Причина, Решение
 
-### Community 155 - "ADR-0005. Границы Core, общая память и обмен данными"
-Cohesion: 0.29
-Nodes (7): ADR-0005. Границы Core, общая память и обмен данными, Независимая поставка, Общие данные, Причина, Проверка, Решение, Существующие данные и ограничения
+### Community 149 - "database"
+Cohesion: 0.10
+Nodes (21): database, Выбор порядка полей индекса, Конкурентная вставка по ключу, Оценка покрывающего индекса, Анализ плана выполнения, Проектирование ограничений целостности, Анализ уровней изоляции, Анализ взаимных блокировок (+13 more)
 
-### Community 156 - "ADR-0010. Общий документ проекта и документы по запросу"
+### Community 150 - "ADR-0010. Общий документ проекта и документы по запросу"
 Cohesion: 0.33
 Nodes (6): ADR-0010. Общий документ проекта и документы по запросу, Границы, Кто что получает, Причина, Проверка выпуска, Решение
 
-### Community 157 - "main"
-Cohesion: 0.33
-Nodes (9): encode(), main(), method(), method_file(), profile_catalog(), references(), run(), used_methods() (+1 more)
-
-### Community 158 - "ADR-0027. Как выбрать объём проверки и оценить вклад участников"
+### Community 151 - "ADR-0027. Как выбрать объём проверки и оценить вклад участников"
 Cohesion: 0.33
 Nodes (6): ADR-0027. Как выбрать объём проверки и оценить вклад участников, Границы автоматической приёмки, Примеры, Причина, Решение, Учёт затрат
 
-### Community 159 - "Как создать и подключить свой адаптер"
-Cohesion: 0.25
-Nodes (8): Если подключение не работает, Как создать и подключить свой адаптер, Обновление и удаление, Подключение модели, Подключение своего API, Пробное задание, Создание, Установка
+### Community 152 - "ADR-0030. Выбор моделей по плану работ и учёт расходов"
+Cohesion: 0.33
+Nodes (6): ADR-0030. Выбор моделей по плану работ и учёт расходов, Границы решения, Материалы, Причина, Решение, Учёт расходов
 
-### Community 160 - "Помогает ли постоянная финансовая команда точнее считать цены?"
-Cohesion: 0.25
-Nodes (6): Правила сравнения до получения ответов, Помогает ли постоянная финансовая команда точнее считать цены?, Почему в заказе P28 выбрали 1554 при лимите 1555, Проверка по заказам, Расход токенов и время вызовов, Сколько заказов рассчитали верно
+### Community 153 - "Свои агенты и компетенции"
+Cohesion: 0.33
+Nodes (6): Где искать готовые решения, Как добавить методику, Как назначить экспертизу, Как определить и проверить компетенцию, Как создать агента, Свои агенты и компетенции
 
-### Community 161 - "Как JEBIGA проверяет факты"
-Cohesion: 0.40
-Nodes (5): Как JEBIGA проверяет факты, Как работает команда, Как читать список источников, Справочник методик, Что вы получите
+### Community 158 - "devops"
+Cohesion: 0.10
+Nodes (21): devops, Разбор инцидента без поиска виноватых, Прослеживаемость сборки, Сигнал по скорости расхода бюджета, План ограниченного выпуска и возврата, Построение кривой ёмкости, Моделирование каскадного отказа, Непрерывная интеграция (+13 more)
 
-### Community 164 - "ADR-0007. Выбор подключения и доступ к ключам API"
-Cohesion: 0.19
-Nodes (9): Если основной чат работает в Claude или Codex, Как выполнить задание, Как сотрудник получает модель, Когда подключать модель к JEBIGA, ADR-0007. Выбор подключения и доступ к ключам API, Адаптеры проекта, Последствия, Причина (+1 more)
-
-### Community 165 - "ADR-0009. Независимый аудит проекта и решение заказчика"
+### Community 159 - "ADR-0009. Независимый аудит проекта и решение заказчика"
 Cohesion: 0.40
 Nodes (5): ADR-0009. Независимый аудит проекта и решение заказчика, Границы проверки, Полномочия, Причина, Решение
 
-### Community 166 - "ADR-0016. Проверка оснований, расчётов и полномочий"
+### Community 160 - "ADR-0016. Проверка оснований, расчётов и полномочий"
 Cohesion: 0.40
 Nodes (5): ADR-0016. Проверка оснований, расчётов и полномочий, Последствия, Причина, Проверка, Решение
 
-### Community 167 - "ADR-0017. Актуальность решений и границы вопросов заказчику"
+### Community 161 - "ADR-0017. Актуальность решений и границы вопросов заказчику"
 Cohesion: 0.40
 Nodes (5): ADR-0017. Актуальность решений и границы вопросов заказчику, Последствия, Причина, Проверка, Решение
 
-### Community 168 - "ADR-0018. Пакеты методик и проверка результатов"
+### Community 162 - "ADR-0018. Пакеты методик и проверка результатов"
 Cohesion: 0.40
 Nodes (5): ADR-0018. Пакеты методик и проверка результатов, Последствия, Причина, Проверка границ, Решение
 
-### Community 169 - "ADR-0019. Обновление методик и повторная проверка сотрудников"
+### Community 163 - "ADR-0019. Обновление методик и повторная проверка сотрудников"
 Cohesion: 0.40
 Nodes (5): ADR-0019. Обновление методик и повторная проверка сотрудников, Границы применения, Последствия, Причина, Решение
 
-### Community 170 - "ADR-0021. Подбор сотрудников для связанных работ"
+### Community 164 - "ADR-0021. Подбор сотрудников для связанных работ"
 Cohesion: 0.40
 Nodes (5): ADR-0021. Подбор сотрудников для связанных работ, Границы, Причина, Проверка, Решение
 
-### Community 171 - "ADR-0026. Когда можно использовать прежние оценки"
-Cohesion: 0.19
-Nodes (9): ADR-0026. Когда можно использовать прежние оценки, Как действовать при изменениях, Примеры, Причина, Решение, ADR-0028. Совместная оценка участия исполнителя, Где применять, Причина (+1 more)
-
-### Community 172 - "ADR-0031. Управление вычислительными ресурсами и жизненным циклом моделей"
+### Community 165 - "ADR-0026. Когда можно использовать прежние оценки"
 Cohesion: 0.40
-Nodes (5): ADR-0031. Управление вычислительными ресурсами и жизненным циклом моделей, Открытые данные и опыт организации, Последствия, Причина, Решение
+Nodes (5): ADR-0026. Когда можно использовать прежние оценки, Как действовать при изменениях, Примеры, Причина, Решение
 
-### Community 173 - "team_catalog"
-Cohesion: 0.47
-Nodes (5): team_catalog(), local(), read(), register(), from_folder()
+### Community 167 - "Как подготовить подбор"
+Cohesion: 0.12
+Nodes (16): Как добавить методологию, 2. Кадровая служба находит доступные модели, 3. Служба закрепляет тарифы и контрольные случаи, 4. Служба получает разрешение и сравнивает варианты, 5. Служба объясняет выбор и оформляет назначения, 6. Ведущий сверяет расходы, Где посмотреть обоснование и расходы, Как кадровая служба выбирает модели для команды (+8 more)
 
-### Community 174 - "Независимый аудит проекта"
+### Community 168 - "Как запустить JEBIGA в своём чате"
 Cohesion: 0.40
-Nodes (5): Как выбрать аудитора, Как проверить квалификацию и расходы, Когда нужна проверка, Независимый аудит проекта, Что видит заказчик
+Nodes (5): Если чат открывает локальный проект, Если чат принимает ZIP и выполняет Python, Если чат принимает только текст, Как запустить JEBIGA в своём чате, Когда нужен отдельный ключ
 
-### Community 175 - "Как финансовая команда проверяет решение"
+### Community 169 - "fact-checking.md"
+Cohesion: 0.33
+Nodes (5): Как JEBIGA проверяет факты, Как работает команда, Как читать список источников, Справочник методик, Что вы получите
+
+### Community 170 - "Как финансовая команда проверяет решение"
 Cohesion: 0.40
 Nodes (5): Как проверить повторяемость, Как проходит проверка, Как финансовая команда проверяет решение, Кто входит в команду, Справочник методик
 
-### Community 176 - "Как команда готовит документы"
+### Community 171 - "Как команда готовит документы"
 Cohesion: 0.40
 Nodes (5): Если редактор нашёл ошибку, Как команда готовит документы, Как распределяется работа, Справочник методик, Что означает проверка выпуска
 
-### Community 177 - "workshop/README.md"
+### Community 172 - "workshop/README.md"
 Cohesion: 0.33
 Nodes (5): Как оценивали ответ, Как проверить цифры, Стоит ли проводить мастерскую на фестивале, Что изменилось благодаря проверкам, Что получили участники
 
-### Community 178 - "engineering/README.md"
+### Community 173 - "engineering/README.md"
 Cohesion: 0.40
 Nodes (3): Как проверить подбор и приёмку, Проверка записи группы, Запись группы
 
-### Community 179 - "Учебный пример. Как сократить очередь на выставку"
+### Community 174 - "Учебный пример. Как сократить очередь на выставку"
 Cohesion: 0.40
 Nodes (5): Как воспроизвести проверку, Как посмотреть документы, Как специалисты собирают план, Учебный пример. Как сократить очередь на выставку, Что увидит заказчик
 
-### Community 180 - "Независимая проверка расчётов"
-Cohesion: 0.40
-Nodes (5): Где нужен протокол, Границы проверки, Зачем нужны два сотрудника, Как проверить одну операцию, Независимая проверка расчётов
-
-### Community 181 - "ADR-0008. Сотрудник проекта, назначение в команду и допуск к заданию"
+### Community 175 - "Как назначить финансовое задание"
 Cohesion: 0.50
-Nodes (4): ADR-0008. Сотрудник проекта, назначение в команду и допуск к заданию, Последствия, Причина, Решение
+Nodes (4): Как назначить финансовое задание, Как принять расчёт, От вопроса к заданию, Пример подбора для расчёта цены
 
-### Community 182 - "ADR-0011. Сборка команды под задачу"
+### Community 176 - "Когда подключать модель к JEBIGA"
 Cohesion: 0.50
-Nodes (4): ADR-0011. Сборка команды под задачу, Причина, Проверка, Решение
+Nodes (4): Если основной чат работает в Claude или Codex, Как выполнить задание, Как сотрудник получает модель, Когда подключать модель к JEBIGA
 
-### Community 183 - "ADR-0012. Уровни управления и полномочия"
+### Community 177 - "ADR-0012. Уровни управления и полномочия"
 Cohesion: 0.50
 Nodes (4): ADR-0012. Уровни управления и полномочия, Последствия и проверка, Причина, Решение
 
-### Community 184 - "ADR-0013. Подключаемые методологии управления"
-Cohesion: 0.50
-Nodes (4): ADR-0013. Подключаемые методологии управления, Последствия и проверка, Причина, Решение
-
-### Community 185 - "ADR-0014. Управление исполнением и отклонениями"
+### Community 178 - "ADR-0014. Управление исполнением и отклонениями"
 Cohesion: 0.50
 Nodes (4): ADR-0014. Управление исполнением и отклонениями, Последствия и проверка, Причина, Решение
 
-### Community 186 - "ADR-0015. Оценка эффективности и улучшение работы"
+### Community 179 - "ADR-0015. Оценка эффективности и улучшение работы"
 Cohesion: 0.50
 Nodes (4): ADR-0015. Оценка эффективности и улучшение работы, Последствия и проверка, Причина, Решение
 
-### Community 188 - "ADR-0023. Оценка решений кадровой службы"
+### Community 180 - "ADR-0023. Оценка решений кадровой службы"
 Cohesion: 0.50
 Nodes (4): ADR-0023. Оценка решений кадровой службы, Последствия, Причина, Решение
 
-### Community 190 - "ADR-0029. Обязательные методики профиля и проверка финансовых решений"
+### Community 181 - "interview.py"
+Cohesion: 0.22
+Nodes (14): diagram(), encode(), expert_admission(), main(), method(), method_context(), method_file(), profile_catalog() (+6 more)
+
+### Community 182 - "ADR-0029. Обязательные методики профиля и проверка финансовых решений"
 Cohesion: 0.50
 Nodes (4): ADR-0029. Обязательные методики профиля и проверка финансовых решений, Последствия, Причина, Решение
 
-### Community 191 - "ADR-0033. Выбор методик маркетинга и управления продажами"
+### Community 183 - "Протокол сравнения на проектах с изменениями"
 Cohesion: 0.50
-Nodes (4): ADR-0033. Выбор методик маркетинга и управления продажами, Причина, Решение, Следствия и проверка
+Nodes (4): Если решение устарело после проверки, Протокол сравнения на проектах с изменениями, Условия, Что считаем успехом
 
-### Community 192 - "Пакеты методик"
-Cohesion: 0.50
-Nodes (4): Как подключить свою методику, Как принять результат, Как проверить исполнителя, Пакеты методик
+### Community 184 - "main"
+Cohesion: 0.20
+Nodes (10): assignment_lock(), execute(), InvalidLanguageCode, language_tag(), legacy_context(), main(), open_task(), project_language() (+2 more)
 
-### Community 193 - "Выполнение"
-Cohesion: 0.67
-Nodes (3): Выбор команды, Выполнение, Работа с задачей в чате
+### Community 185 - "fact_checks.py"
+Cohesion: 0.19
+Nodes (16): active(), attachments(), changed_files(), citation(), evidence(), inline(), replace(), local_digest() (+8 more)
 
-### Community 195 - "Как испытать независимого аудитора"
+### Community 186 - "Как испытать независимого аудитора"
 Cohesion: 0.67
 Nodes (3): Выбор среды, Как испытать независимого аудитора, Критерии для проверяющего
 
+### Community 189 - "Benchmarks"
+Cohesion: 0.13
+Nodes (10): Как закрыть независимую проверку, Как получить недостающую экспертизу, Как поступить по результатам подбора, Как указать область поиска, От задания к составу, Подбор нескольких сотрудников, Benchmarks, read() (+2 more)
+
+### Community 190 - "read_profile"
+Cohesion: 0.11
+Nodes (18): read_profile(), automation — Требуется передать часть действий системе., commerce — Нужна продажа через электронный канал., costs — Нужно сократить затраты., creative — Нужна творческая работа., education — Нужно подготовить обучение или учебный продукт., events — Нужно провести мероприятие., game — Нужно придумать, проверить или изменить игровой процесс. (+10 more)
+
+### Community 191 - "finance"
+Cohesion: 0.12
+Nodes (17): finance, Безубыточность и запас прочности, Платёжный календарь и перенос остатков, Базовая смета и прогноз до завершения, Простой и дисконтированный срок окупаемости, Чистая приведённая стоимость проекта, Финансовая модель по факторам объёма и цены, План и факт при разном объёме работ (+9 more)
+
+### Community 192 - "amend"
+Cohesion: 0.28
+Nodes (15): required(), classify(), field(), add_areas(), amend(), apply(), assess_domain(), invalidate() (+7 more)
+
+### Community 193 - "page"
+Cohesion: 0.23
+Nodes (6): page(), seed(), TestChanges, fetch(), fetch(), fetch()
+
+### Community 194 - "programming"
+Cohesion: 0.15
+Nodes (13): programming, C. Контроль границ и размеров, C. Владение памятью, Независимый разбор изменения кода, Go. Завершение конвейера, Go. Проверка конкурентного состояния, JavaScript. Конкурирующие запросы, JavaScript. Время жизни подписки (+5 more)
+
+### Community 196 - "scope"
+Cohesion: 0.20
+Nodes (11): Как проверить выпуск перед передачей, Где нужен протокол, Границы проверки, Зачем нужны два сотрудника, Как проверить одну операцию, Независимая проверка расчётов, scope(), ADR-0024. Полномочия и приёмка работ (+3 more)
+
+### Community 197 - "decision"
+Cohesion: 0.24
+Nodes (10): 1. Опишите задание, 2. Проведите проверку, 3. Выберите исполнителя, 4. Проверьте изменения, Испытание и допуск, Как привязать разрешение к допуску, Как проверить квалификацию исполнителя, Как снять задание с плана (+2 more)
+
+### Community 198 - "techniques.py"
+Cohesion: 0.36
+Nodes (8): catalog(), check(), focus_keys(), known(), read(), recommend(), text(), words()
+
+### Community 200 - "continuity/README.md"
+Cohesion: 0.39
+Nodes (4): Как это использовать, Помогает ли JEBIGA, когда условия проекта меняются, Что проверили, Что произошло после ответа
+
+### Community 202 - "sqlite3"
+Cohesion: 0.43
+Nodes (5): count(), experiment(), finish(), pending(), receive()
+
+### Community 203 - "Как вести инженерные работы"
+Cohesion: 0.29
+Nodes (7): Как вести инженерные работы, Как поручить оценку архитектуры, Независимая проверка, Основание для подбора, Передача игровой механики, Подбор, Проверка исправления
+
+### Community 205 - "Пакеты методик"
+Cohesion: 0.33
+Nodes (6): Как подключить свою методику, Как получить инструкцию, Как принять результат, Как проверить исполнителя, Как указать назначение источника, Пакеты методик
+
+### Community 206 - "registry"
+Cohesion: 0.40
+Nodes (5): registry(), identity(), topics(), resolve_run(), roster()
+
+### Community 207 - "Что меняют инструкции специалиста JEBIGA"
+Cohesion: 0.33
+Nodes (6): Где ответы разошлись, Как проверить результаты, Как считали токены и время, Сравнение по функциям, Условия и ограничения, Что меняют инструкции специалиста JEBIGA
+
+### Community 208 - "Как проверить опыт"
+Cohesion: 0.33
+Nodes (6): Как проверить опыт, Как провести новый опыт с Codex, Как устроены задания, Откуда берётся правильный ответ, Повторный расчёт без обращения к модели, Почему проверяем ещё раз
+
+### Community 209 - "Помогает ли постоянная финансовая команда точнее считать цены?"
+Cohesion: 0.40
+Nodes (5): Помогает ли постоянная финансовая команда точнее считать цены?, Почему в заказе P28 выбрали 1554 при лимите 1555, Проверка по заказам, Расход токенов и время вызовов, Сколько заказов рассчитали верно
+
+### Community 213 - "ADR-0008. Сотрудник проекта, назначение в команду и допуск к заданию"
+Cohesion: 0.50
+Nodes (4): ADR-0008. Сотрудник проекта, назначение в команду и допуск к заданию, Последствия, Причина, Решение
+
+### Community 214 - "ADR-0011. Сборка команды под задачу"
+Cohesion: 0.50
+Nodes (4): ADR-0011. Сборка команды под задачу, Причина, Проверка, Решение
+
+### Community 215 - "ADR-0013. Подключаемые методологии управления"
+Cohesion: 0.50
+Nodes (4): ADR-0013. Подключаемые методологии управления, Последствия и проверка, Причина, Решение
+
+### Community 216 - "ADR-0033. Выбор методик маркетинга и управления продажами"
+Cohesion: 0.50
+Nodes (4): ADR-0033. Выбор методик маркетинга и управления продажами, Причина, Решение, Следствия и проверка
+
 ## Knowledge Gaps
 - **89 isolated node(s):** `jebiga_design_reviewer`, `jebiga_game_designer`, `jebiga_system_architect`, `jebiga_technologist`, `jebiga_ui_designer` (+84 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1081 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **35 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1082 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **36 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `method()` connect `method` to `programming`, `knowledge.py`, `effectiveness.py`, `fact_checking`, `qualification.py`, `text`, `describe`, `recruiting`, `construction`, `tomllib`, `marketing`, `architecture`, `management_methods`, `finance`, `governance.py`?**
-  _High betweenness centrality (0.093) - this node is a cross-community bridge._
+- **Why does `method()` connect `method` to `digest`, `programming`, `governance.py`, `describe`, `recruiting`, `strings`, `proof`, `editions.py`, `database`, `management_methods`, `text`, `devops`, `finance`?**
+  _High betweenness centrality (0.092) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `checked()` (e.g. with `Как добавить методологию` and `Перед каждым содержательным вопросом`) actually correct?**
   _`checked()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `jebiga_design_reviewer`, `jebiga_game_designer`, `jebiga_system_architect` to the rest of the system?**
   _89 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `TestReleases` be split into smaller, more focused modules?**
-  _Cohesion score 0.10273224043715846 - nodes in this community are weakly interconnected._
-- **Why does `checked()` connect `checked` to `jebiga.py`, `knowledge.py`, `effectiveness.py`, `blocked`, `qualification.py`, `text`, `__init__.py`, `describe`, `workspace.py`, `template`, `amount`, `digest`, `Модуль управления`, `resources.py`, `governance.py`, `subprocess`, `runtime.py`, `read_profile`, `team_catalog`, `model_knowledge.py`, `audit.py`, `Как подготовить подбор`, `adapter_catalog.py`, `question`, `manage_staff`, `agent_brief`, `Как собрать документы проекта`?**
-  _High betweenness centrality (0.054) - this node is a cross-community bridge._
-- **Should `fact_checks.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.14624505928853754 - nodes in this community are weakly interconnected._
-- **Why does `brief()` connect `knowledge.py` to `README.md`, `decision`, `ADR-0007. Выбор подключения и доступ к ключам API`, `blocked`, `TestWorkspace`, `ADR-0006. Независимость JEBIGA от модели и среды исполнения`, `timeline`, `text`, `Закупки и поддержка клиентов в сравнении с Codex`, `Работа с JEBIGA`, `context`, `Как проверить утверждение`, `continuity/README.md`, `Benchmarks`, `Кадровая служба команды`, `Разработка JEBIGA`?**
-  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+- **Should `.run_cli` be split into smaller, more focused modules?**
+  _Cohesion score 0.1383399209486166 - nodes in this community are weakly interconnected._
+- **Why does `calculations()` connect `re` to `governance.py`, `finance_score.py`, `Как вести инженерные работы`, `Пакеты методик`, `__init__.py`, `Как назначить финансовое задание`, `text`?**
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+- **Should `method_sources.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.11594202898550725 - nodes in this community are weakly interconnected._
+- **Why does `Пакеты методик` connect `Пакеты методик` to `re`, `references/staffing.md`?**
+  _High betweenness centrality (0.058) - this node is a cross-community bridge._
