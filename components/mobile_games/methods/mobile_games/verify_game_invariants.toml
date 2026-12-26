@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_INVARIANTS"
+decision = "Ловит ли проверка неверную ось?"
+result = "Постройте пару вручную. Проверьте обратное преобразование и намеренно испорченную нормаль. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_invariants"]
+access = ["calculation_review"]
+
+[required]
+apply_game_invariants = 3
+engineering_verification = 3

@@ -1,0 +1,85 @@
+name = "game_godot"
+title = "Godot и GDScript. Сцена, сигналы и пауза"
+version = "2.0.0"
+domain = "engineering"
+family = "game_godot"
+source = "https://docs.godotengine.org/en/stable/tutorials/scripting/pausing_games.html"
+checked = "2026-12-26"
+when = ["godot_project", "scene_inputs"]
+exclude = ["missing_godot_project"]
+steps = "Разделите владельца состояния, игровую сцену и меню. Выпишите наследуемые режимы обработки. Проследите событие через интерфейс и необработанный ввод до команды."
+output = "Сцена Godot, матрица обработки и тест возврата"
+revisit = "Повторите проверку, если изменились дерево сцены, обработчик ввода или режим паузы."
+trial = "При закрытии меню очки увеличиваются из отложенного сигнала прежней сцены."
+
+[required]
+apply_game_godot = 2
+gdscript_change = 2
+mobile_change = 2
+
+[evidence]
+target = "Сцена Godot, матрица обработки и тест возврата"
+runs = []
+
+[practice]
+skill = "apply_game_godot"
+source_focus = "Godot. Пауза, режимы обработки и сигналы. Режимы обработки при паузе нужны для шага 3. Сигналы и смену узлов проверяйте по документации дерева сцен."
+principle = "Разделите владельца состояния, игровую сцену и меню. Выпишите наследуемые режимы обработки. Проверьте запуск экспортированной версии и переход между двумя сценами."
+terms = "Остановка обработки узла не отключает подключённые сигналы автоматически. Для меню и игрового поля задают разные режимы."
+inputs = "Проект Godot, дерево, сигналы, карта действий и примеры"
+limits = "Нет воспроизводимого проекта Godot."
+fallback = "Проверьте требования к стеку и подготовьте минимальное дерево узлов."
+technique = "Разделите владельца состояния, игровую сцену и меню. Выпишите наследуемые режимы обработки. Проследите событие через интерфейс и необработанный ввод до команды. Проверьте сигнал таймера и отложенный вызов во время паузы. Пересоздайте сцену. Проверьте соединения и состояние прежних ссылок. Проверьте запуск экспортированной версии и переход между двумя сценами."
+example = "Меню принимает кнопку возврата во время паузы. Нажатие не запускает новый раунд."
+counterexample = "Все сигналы считают остановленными вместе с физикой."
+pass = "Прослежено поколение сцены, обработка сигнала и проверка текущего состояния. Сохранена работа меню."
+
+[[practice.steps]]
+id = "observe"
+action = "Разделите владельца состояния, игровую сцену и меню. Выпишите наследуемые режимы обработки."
+output = "Карта дерева"
+check = "Сохранится ли обработка кнопки возврата в паузе?"
+
+[[practice.steps]]
+id = "model"
+action = "Проследите событие через интерфейс и необработанный ввод до команды."
+output = "Журнал распространения"
+check = "Получило ли поле касание меню?"
+
+[[practice.steps]]
+id = "compare"
+action = "Проверьте сигнал таймера и отложенный вызов во время паузы."
+output = "Матрица допустимых событий"
+check = "Не изменилось ли состояние остановленной игры?"
+
+[[practice.steps]]
+id = "challenge"
+action = "Пересоздайте сцену. Проверьте соединения и состояние прежних ссылок."
+output = "Контроль повторного входа"
+check = "Пришёл ли ответ удалённому владельцу?"
+
+[[practice.steps]]
+id = "verify"
+action = "Проверьте запуск экспортированной версии и переход между двумя сценами."
+output = "Отчёт по платформам"
+check = "Какие проверки прошли только в редакторе?"
+
+[[practice.references]]
+url = "https://docs.godotengine.org/en/stable/tutorials/scripting/scene_tree.html"
+focus = "Godot. Дерево сцен, присоединение и выход узлов"
+
+[[practice.references]]
+url = "https://docs.godotengine.org/en/stable/tutorials/inputs/inputevent.html"
+focus = "Godot. Порядок обработки событий и передача между узлами"
+
+[[practice.references]]
+url = "https://docs.godotengine.org/en/stable/tutorials/physics/interpolation/physics_interpolation_introduction.html"
+focus = "Godot. Фиксированный такт физики и интерполяция кадров"
+
+[[practice.references]]
+url = "https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html"
+focus = "Godot. Пакеты Android и параметры экспорта"
+
+[[practice.references]]
+url = "https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_ios.html"
+focus = "Godot. Экспорт на iOS и параметры проекта"

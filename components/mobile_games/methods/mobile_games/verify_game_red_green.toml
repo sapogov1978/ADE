@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_RED_GREEN"
+decision = "Что можно доказать только на устройстве?"
+result = "Верните ошибку в копии. Убедитесь, что падает нужное утверждение и сохраняется запуск остальных тестов."
+methods = ["game_red_green"]
+
+[required]
+apply_game_red_green = 3
+engineering_verification = 3

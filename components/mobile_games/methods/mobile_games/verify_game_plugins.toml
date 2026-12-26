@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_PLUGINS"
+decision = "Сохранился ли статус незавершённой операции?"
+result = "Искусственно задержите ответ до следующей сцены. Проверьте число подписчиков и эффектов."
+methods = ["game_plugins"]
+
+[required]
+apply_game_plugins = 3
+mobile_change = 2
+engineering_verification = 3

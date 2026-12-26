@@ -1,0 +1,9 @@
+task = "GAME_PIPELINE"
+decision = "Где накапливается незавершённая работа?"
+result = "Очередь с ограничениями, зависимостями и стоимостью повторной сборки. Выберите короткий период и повторите замер."
+review_work = "VERIFY_GAME_PIPELINE"
+methods = ["game_pipeline"]
+
+[required]
+apply_game_pipeline = 2
+game_output_producer = 2

@@ -1,0 +1,9 @@
+task = "GAME_COST_CURVE"
+decision = "Когда улучшение вытесняет все альтернативы?"
+result = "Кривая цены и полезности с границами применимости. Измените одну цену. Проиграйте повторное накопление."
+review_work = "VERIFY_GAME_COST_CURVE"
+methods = ["game_cost_curve"]
+
+[required]
+apply_game_cost_curve = 2
+game_output_systems = 2

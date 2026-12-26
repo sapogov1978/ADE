@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_FINDINGS"
+decision = "Как отличить эффект обучения?"
+result = "Независимо закодируйте спорные наблюдения и объясните различия до объединения выводов."
+methods = ["game_findings"]
+
+[required]
+apply_game_findings = 3
+engineering_verification = 3

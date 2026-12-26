@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_SPEC"
+decision = "Есть ли отдельное разрешение на реализацию?"
+result = "Пройдите от спорного кадра назад до решения заказчика и проверьте версии всех приложений."
+methods = ["game_spec"]
+
+[required]
+apply_game_spec = 3
+engineering_verification = 3

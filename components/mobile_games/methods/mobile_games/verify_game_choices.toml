@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_CHOICES"
+decision = "Исключено ли простое угадывание?"
+result = "Постройте контрпример с другим горизонтом партии и прежними правилами."
+methods = ["game_choices"]
+
+[required]
+apply_game_choices = 3
+engineering_verification = 3

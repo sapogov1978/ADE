@@ -1,0 +1,10 @@
+task = "VERIFY_GAME_SWEEP"
+decision = "Отмечены ли неразрешённые случаи?"
+result = "Пересчитайте двухударный случай вручную и сравните с полным перебором при увеличенном такте. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_sweep"]
+access = ["calculation_review"]
+
+[required]
+apply_game_sweep = 3
+mobile_change = 2
+engineering_verification = 3

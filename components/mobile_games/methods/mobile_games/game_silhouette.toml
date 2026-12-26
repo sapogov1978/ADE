@@ -1,0 +1,9 @@
+task = "GAME_SILHOUETTE"
+decision = "Какая форма передаёт функцию при малом размере?"
+result = "Лист вариантов с причиной выбора и отбраковки. Проведите распознавание без названий и цвета. Запишите путаницу."
+review_work = "VERIFY_GAME_SILHOUETTE"
+methods = ["game_silhouette"]
+
+[required]
+apply_game_silhouette = 2
+game_output_concept = 2

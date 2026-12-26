@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_PERF_COMPARE"
+decision = "Отделено ли влияние инструмента?"
+result = "Пересчитайте пары по исходным меткам. Разберите самую медленную пару и порядок исполнения. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_perf_compare"]
+access = ["calculation_review"]
+
+[required]
+apply_game_perf_compare = 3
+engineering_verification = 3

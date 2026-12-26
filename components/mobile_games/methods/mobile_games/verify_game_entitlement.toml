@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_ENTITLEMENT"
+decision = "Проходит ли проверка после переустановки?"
+result = "Постройте независимую последовательность выдачи и отзыва. Сверьте текст с поведением на каждой платформе."
+methods = ["game_entitlement"]
+
+[required]
+apply_game_entitlement = 3
+engineering_verification = 3

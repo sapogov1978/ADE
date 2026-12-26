@@ -1,0 +1,9 @@
+task = "GAME_ONBOARDING"
+decision = "Как игрок узнаёт первое полезное действие?"
+result = "Карта затруднений при первом запуске. Сравните варианты на новых участниках и зафиксируйте альтернативные причины."
+review_work = "VERIFY_GAME_ONBOARDING"
+methods = ["game_onboarding"]
+
+[required]
+apply_game_onboarding = 2
+game_output_ux = 2

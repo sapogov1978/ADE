@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_STYLE_SPEC"
+decision = "Потребовалась ли устная инструкция автора?"
+result = "Соберите сцену при фиксированной камере и подмените один параметр. Укажите источник различия."
+methods = ["game_style_spec"]
+
+[required]
+apply_game_style_spec = 3
+engineering_verification = 3

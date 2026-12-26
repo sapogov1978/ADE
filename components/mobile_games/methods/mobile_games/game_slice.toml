@@ -1,0 +1,9 @@
+task = "GAME_SLICE"
+decision = "Какая короткая партия проверит главный риск производства?"
+result = "План среза с выходными материалами и условием остановки. Покажите одну и ту же сборку заказчику и проверяющему."
+review_work = "VERIFY_GAME_SLICE"
+methods = ["game_slice"]
+
+[required]
+apply_game_slice = 2
+game_output_producer = 2

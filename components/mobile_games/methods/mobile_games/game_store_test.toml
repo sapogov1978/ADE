@@ -1,0 +1,9 @@
+task = "GAME_STORE_TEST"
+decision = "Изменился ли выбор посетителя при смене первого кадра?"
+result = "План опыта, проверка распределения и решение с ограничениями. Сопоставьте вывод с охватом и условиями остановки. Отметьте неизвестное качество последующих установок."
+review_work = "VERIFY_GAME_STORE_TEST"
+methods = ["game_store_test"]
+
+[required]
+apply_game_store_test = 2
+game_output_aso = 2

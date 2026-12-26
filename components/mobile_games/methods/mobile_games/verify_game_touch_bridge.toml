@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_TOUCH_BRIDGE"
+decision = "Введено ли действие ровно один раз?"
+result = "Повторите один журнал с другой группировкой пакетов. Сравните команды по тактам."
+methods = ["game_touch_bridge"]
+
+[required]
+apply_game_touch_bridge = 3
+mobile_change = 2
+engineering_verification = 3

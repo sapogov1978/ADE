@@ -1,0 +1,10 @@
+task = "VERIFY_GAME_UNITY"
+decision = "Совпадает ли история с одобренными случаями?"
+result = "Отключите и включите объект между получением и обработкой команды. Сверьте номера входов и эффектов."
+methods = ["game_unity"]
+
+[required]
+apply_game_unity = 3
+csharp_change = 2
+mobile_change = 2
+engineering_verification = 3

@@ -1,0 +1,10 @@
+task = "GAME_PHYSICS_STEP"
+decision = "Что происходит с игровым временем при медленном кадре?"
+result = "Журнал накопителя, тактов, остатка и политики перегрузки. Проверьте отображение между снимками и сброс при переносе объекта."
+review_work = "VERIFY_GAME_PHYSICS_STEP"
+methods = ["game_physics_step"]
+
+[required]
+apply_game_physics_step = 2
+mobile_change = 2
+game_output_physics = 2

@@ -1,0 +1,9 @@
+task = "GAME_SURFACE"
+decision = "Где останется след удара после перемещения поверхности?"
+result = "Функция поверхности, нормали и допустимые комбинации деформаций. Проверьте пересечение частей, минимальный просвет и отклонение сетки от расчётной формы."
+review_work = "VERIFY_GAME_SURFACE"
+methods = ["game_surface"]
+
+[required]
+apply_game_surface = 2
+game_output_math = 2

@@ -1,0 +1,10 @@
+task = "GAME_OVERDRAW"
+decision = "Ограничивает ли сцену повторная обработка одних пикселей?"
+result = "Сравнение проходов, разрешений и времени графического процессора. Верните обязательные сигналы и переснимите профиль."
+review_work = "VERIFY_GAME_OVERDRAW"
+methods = ["game_overdraw"]
+
+[required]
+apply_game_overdraw = 2
+mobile_change = 2
+game_output_graphics = 2

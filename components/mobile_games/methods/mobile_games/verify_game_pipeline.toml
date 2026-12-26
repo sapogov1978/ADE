@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_PIPELINE"
+decision = "Не выросли ли дефекты после ускорения?"
+result = "Восстановите очередь из журнала переходов. Сверьте каждый расход с квитанцией и единицей тарифа. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_pipeline"]
+access = ["calculation_review"]
+
+[required]
+apply_game_pipeline = 3
+engineering_verification = 3

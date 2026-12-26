@@ -1,0 +1,10 @@
+task = "VERIFY_GAME_GODOT"
+decision = "Какие проверки прошли только в редакторе?"
+result = "Вызовите сигнал в паузе и сразу после смены сцены. Запишите получателей и изменения модели."
+methods = ["game_godot"]
+
+[required]
+apply_game_godot = 3
+gdscript_change = 2
+mobile_change = 2
+engineering_verification = 3

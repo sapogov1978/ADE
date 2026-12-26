@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_FUNNEL"
+decision = "Не названо ли совпадение причиной?"
+result = "Восстановите включение по каждой истории на границе суток. Независимо пересчитайте итог без незрелой группы. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_funnel"]
+access = ["calculation_review"]
+
+[required]
+apply_game_funnel = 3
+engineering_verification = 3

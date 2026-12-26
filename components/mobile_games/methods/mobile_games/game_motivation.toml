@@ -1,0 +1,9 @@
+task = "GAME_MOTIVATION"
+decision = "Что даёт игроку основание повторить попытку?"
+result = "Гипотезы о причинах повторной игры и план проверки. Предложите изменение и признак, который опровергнет объяснение."
+review_work = "VERIFY_GAME_MOTIVATION"
+methods = ["game_motivation"]
+
+[required]
+apply_game_motivation = 2
+game_output_design = 2

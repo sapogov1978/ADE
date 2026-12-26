@@ -1,0 +1,9 @@
+task = "GAME_BLIND"
+decision = "Что игрок делает самостоятельно до вмешательства ведущего?"
+result = "Обезличенный журнал попыток, наблюдений и моментов подсказки. Сопоставьте случаи с версией игры и контекстом. Укажите, что не проверено."
+review_work = "VERIFY_GAME_BLIND"
+methods = ["game_blind"]
+
+[required]
+apply_game_blind = 2
+game_output_research = 2

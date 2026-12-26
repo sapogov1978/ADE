@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_MATERIAL_PASS"
+decision = "Сохранились ли контур и направление движения?"
+result = "Заставьте слабый профиль загрузить сцену первым. Проверьте доступность резервного материала без кеша."
+methods = ["game_material_pass"]
+
+[required]
+apply_game_material_pass = 3
+engineering_verification = 3

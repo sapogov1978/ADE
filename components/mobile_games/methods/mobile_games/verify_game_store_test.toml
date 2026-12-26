@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_STORE_TEST"
+decision = "Подтверждает ли опыт долгосрочную пользу?"
+result = "Пересчитайте эффект и проверьте, не менялся ли знаменатель. Выделите данные, недоступные в отчёте магазина. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_store_test"]
+access = ["calculation_review"]
+
+[required]
+apply_game_store_test = 3
+engineering_verification = 3

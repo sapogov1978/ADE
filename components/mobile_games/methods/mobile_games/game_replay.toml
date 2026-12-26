@@ -1,0 +1,10 @@
+task = "GAME_REPLAY"
+decision = "В какой момент две попытки перестают совпадать?"
+result = "Минимальная запись, первый расходящийся такт и граница воспроизводимости. Повторите на целевых сборках и укажите границу переноса."
+review_work = "VERIFY_GAME_REPLAY"
+methods = ["game_replay"]
+
+[required]
+apply_game_replay = 2
+mobile_change = 2
+game_output_gameplay = 2

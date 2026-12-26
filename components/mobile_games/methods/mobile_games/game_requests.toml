@@ -1,0 +1,9 @@
+task = "GAME_REQUESTS"
+decision = "Как различить повтор, новое намерение и конфликт?"
+result = "Контракт операции и тесты отказов между записью и ответом. Потеряйте ответ и повторите запрос до и после срока хранения ключа."
+review_work = "VERIFY_GAME_REQUESTS"
+methods = ["game_requests"]
+
+[required]
+apply_game_requests = 2
+game_output_backend = 2

@@ -1,0 +1,9 @@
+task = "GAME_DEFORM"
+decision = "Когда изображение перестаёт соответствовать модели?"
+result = "Контрольные сечения, предел отклонения и режим упрощения. Упростите сетку и повторите на краю зоны контакта."
+review_work = "VERIFY_GAME_DEFORM"
+methods = ["game_deform"]
+
+[required]
+apply_game_deform = 2
+game_output_tech = 2

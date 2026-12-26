@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_FX_BUDGET"
+decision = "Сброшен ли таймер предыдущего эффекта?"
+result = "Постройте временную шкалу включений и удалений. Сверьте с пиком профилировщика. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_fx_budget"]
+access = ["calculation_review"]
+
+[required]
+apply_game_fx_budget = 3
+engineering_verification = 3

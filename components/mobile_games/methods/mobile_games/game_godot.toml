@@ -1,0 +1,11 @@
+task = "GAME_GODOT"
+decision = "Какие узлы должны обрабатывать ввод во время остановки сцены?"
+result = "Сцена Godot, матрица обработки и тест возврата. Проверьте запуск экспортированной версии и переход между двумя сценами."
+review_work = "VERIFY_GAME_GODOT"
+methods = ["game_godot"]
+
+[required]
+apply_game_godot = 2
+gdscript_change = 2
+mobile_change = 2
+game_output_gameplay = 2

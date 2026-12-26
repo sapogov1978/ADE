@@ -22,3 +22,5 @@ python3 examples/mobile_games/check.py
 [Испытание подбора](../../tests/test_engineering.py) использует эти файлы в отдельном проекте. Сначала доступен только кандидат на Unity. После добавления профиля Godot появляется подходящий исполнитель. Замена материала делает прежнее основание недействительным.
 
 [Справочник мобильных игр](../../docs/engineering/mobile_games.md) · [Инструкция для команды](../../.agents/skills/jebiga/references/engineering.md)
+
+[Подбор команды, достижимость и проверка времени](scenarios.md) · [Справочник разработки игр](../../docs/engineering/mobile_games.md)

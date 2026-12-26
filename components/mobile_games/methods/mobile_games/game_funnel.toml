@@ -1,0 +1,9 @@
+task = "GAME_FUNNEL"
+decision = "На каком шаге прерывается первая партия и кто возвращается?"
+result = "Определение воронки, зрелые когорты, расчёт и предел вывода. Проверьте влияние версии, источника и режима. Укажите альтернативные причины."
+review_work = "VERIFY_GAME_FUNNEL"
+methods = ["game_funnel"]
+
+[required]
+apply_game_funnel = 2
+game_output_analytics = 2

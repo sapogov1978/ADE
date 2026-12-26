@@ -1,0 +1,9 @@
+task = "GAME_MATERIAL_PASS"
+decision = "Как упростить материал без потери игрового признака?"
+result = "Матрица вариантов с исходными кадрами и профилем устройства. Проверьте отсутствие функции и принудительный выбор упрощения."
+review_work = "VERIFY_GAME_MATERIAL_PASS"
+methods = ["game_material_pass"]
+
+[required]
+apply_game_material_pass = 2
+game_output_tech = 2

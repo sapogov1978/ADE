@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_LISTING"
+decision = "Отделена ли проверка от публикации?"
+result = "Пройдите путь от каждого утверждения до сборки. Найдите кадр, который невозможно воспроизвести."
+methods = ["game_listing"]
+
+[required]
+apply_game_listing = 3
+engineering_verification = 3

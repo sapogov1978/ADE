@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_COST_CURVE"
+decision = "Не исчез ли доступный путь новичка?"
+result = "Пересчитайте порог выживания при другом здоровье и проверьте ранжирование. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_cost_curve"]
+access = ["calculation_review"]
+
+[required]
+apply_game_cost_curve = 3
+engineering_verification = 3

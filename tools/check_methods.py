@@ -117,8 +117,16 @@ def render(library):
 
 
 def architecture_guides(library):
+    yield from engineering_guides(library, "architecture", "Системный архитектор")
+
+
+def game_guides(library):
+    yield from engineering_guides(library, "mobile_games", "Разработка игр")
+
+
+def engineering_guides(library, section, heading):
     """Собрать страницы из процедур и обоих профилей той же редакции."""
-    folder = ROOT / "components/architecture/methods/architecture"
+    folder = ROOT / "components" / section / "methods" / section
     for file in sorted(folder.glob("*.methodology")):
         name = file.stem
         row = library[name]
@@ -129,13 +137,13 @@ def architecture_guides(library):
         prefix = "../../../" + folder.relative_to(ROOT).as_posix()
         lines = [
             f'# {row["title"]}', "",
-            f'[Системный архитектор](../architecture.md) · Редакция {row["version"]} от {row["checked"]}', "",
+            f'[{heading}](../{section}.md) · Редакция {row["version"]} от {row["checked"]}', "",
             f'**{author["decision"]}**', "", proc["principle"], "",
             f'[Основной источник]({row["source"]}) · {proc["source_focus"]}', "",
             "## Границы применения", "", proc["terms"], "",
             "**Исходные данные**", "", proc["inputs"], "",
             "**Ограничения и другой способ работы**", "", proc["limits"], "", proc["fallback"], "",
-            "## Порядок работы", "",
+            "## Порядок работы в JEBIGA" if section == "mobile_games" else "## Порядок работы", "",
             "| Шаг | Действие | Что сохранить | Как проверить |", "| ---: | --- | --- | --- |",
         ]
         for number, step in enumerate(proc["steps"], 1):
@@ -161,9 +169,23 @@ def architecture_guides(library):
                       row["trial"], "", "**Критерий зачёта**", "", proc["pass"], "",
                       "## Дополнительные источники", ""])
         lines.extend(f'- [{ref["focus"]}]({ref["url"]})' for ref in links[1:])
+        if section == "mobile_games":
+            conditions = ", ".join(f"`{key}`" for key in row["when"])
+            exclusions = ", ".join(f"`{key}`" for key in row["exclude"])
+            lines.extend(["", "## Подбор по материалам проекта", "",
+                          f'В режиме `--facts` команда подтверждает все условия {conditions}. '
+                          f'Препятствия для выбора — {exclusions}.', "",
+                          f'Для сборки укажите `--pick {section}.{name}`. '
+                          f'Задания автора и проверяющего — `{author["task"]}` и `{reviewer["task"]}`.'])
+            if row.get("calculation_required"):
+                lines.extend(["", "Для независимого пересчёта нужен доступ `calculation_review`."])
+            if "specialization" in row["evidence"]:
+                lines.extend(["", "Для обоих заданий приложите решение о технологии через `--specialization`."])
+                if row["evidence"].get("inputs"):
+                    lines.extend(["", "Свяжите с решением отдельные файлы правил, модели и контрольных случаев."])
         lines.extend(["", f'[Пакет]({prefix}/{file.name}) · [Задание автора]({prefix}/{name}.toml) · '
                           f'[Задание проверяющего]({prefix}/verify_{name}.toml)'])
-        yield ROOT / "docs/engineering/architecture" / (name + ".md"), "\n".join(lines) + "\n"
+        yield ROOT / "docs/engineering" / section / (name + ".md"), "\n".join(lines) + "\n"
 
 
 def main():
@@ -172,7 +194,7 @@ def main():
     parser.add_argument("--online", action="store_true", help="Сверить страницы из проверенного репозитория")
     args = parser.parse_args()
     library = packages()
-    guides = {GUIDE: render(library), **dict(architecture_guides(library))}
+    guides = {GUIDE: render(library), **dict(architecture_guides(library)), **dict(game_guides(library))}
     for path, guide in guides.items():
         if args.write:
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,9 @@
+task = "GAME_FINDINGS"
+decision = "Какое изменение оправдывают наблюдения?"
+result = "Карта фактов, альтернативных объяснений и повторной проверки. Измените одно условие и подготовьте проверку на новой группе."
+review_work = "VERIFY_GAME_FINDINGS"
+methods = ["game_findings"]
+
+[required]
+apply_game_findings = 2
+game_output_research = 2

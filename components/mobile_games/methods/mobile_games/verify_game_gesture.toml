@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_GESTURE"
+decision = "Повторяется ли проблема на другом хвате?"
+result = "Повторите жест вдоль границы с другой рукой. Зафиксируйте кадр перекрытия."
+methods = ["game_gesture"]
+
+[required]
+apply_game_gesture = 3
+engineering_verification = 3

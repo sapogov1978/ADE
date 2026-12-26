@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_MESH"
+decision = "Включены ли все зависимости?"
+result = "Выполните чистый импорт и наложите контуры разных уровней из игровой камеры."
+methods = ["game_mesh"]
+
+[required]
+apply_game_mesh = 3
+engineering_verification = 3

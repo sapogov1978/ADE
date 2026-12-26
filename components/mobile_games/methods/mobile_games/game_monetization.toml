@@ -1,0 +1,9 @@
+task = "GAME_MONETIZATION"
+decision = "Как изменяется доход при разной частоте показов и доле покупок?"
+result = "Сравнение сценариев с чувствительностью к удержанию и неизвестным величинам. Задайте границы ухудшения опыта и план проверки без живых платежей."
+review_work = "VERIFY_GAME_MONETIZATION"
+methods = ["game_monetization"]
+
+[required]
+apply_game_monetization = 2
+game_output_economy = 2

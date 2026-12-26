@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_RUNTIME"
+decision = "Подтверждён ли выигрыш от отдельного потока?"
+result = "Приостановите один потребитель на целый такт. Сравните состояние модели до его восстановления и после."
+methods = ["game_runtime"]
+
+[required]
+apply_game_runtime = 3
+engineering_verification = 3

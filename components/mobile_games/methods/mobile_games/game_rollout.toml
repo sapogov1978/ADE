@@ -1,0 +1,9 @@
+task = "GAME_ROLLOUT"
+decision = "Когда остановить увеличение аудитории и как помочь уже обновившимся?"
+result = "План этапов, наблюдения, остановки и исправления. Передайте владельцу решения отчёт. Сохраните отдельно полномочия на внешнее действие."
+review_work = "VERIFY_GAME_ROLLOUT"
+methods = ["game_rollout"]
+
+[required]
+apply_game_rollout = 2
+game_output_release = 2

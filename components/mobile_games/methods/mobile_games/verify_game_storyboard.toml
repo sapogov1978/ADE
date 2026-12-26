@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_STORYBOARD"
+decision = "Сохранилась ли связь действия и итога?"
+result = "Скройте промежуточный кадр. Установите, различимы ли причина и следствие."
+methods = ["game_storyboard"]
+
+[required]
+apply_game_storyboard = 3
+engineering_verification = 3

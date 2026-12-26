@@ -1,0 +1,9 @@
+task = "GAME_STYLE_SPEC"
+decision = "Может ли другой художник собрать согласованный кадр?"
+result = "Руководство по стилю с контрольной сценой и происхождением материалов. Передайте описание второму исполнителю. Восстановите сцену из чистого проекта."
+review_work = "VERIFY_GAME_STYLE_SPEC"
+methods = ["game_style_spec"]
+
+[required]
+apply_game_style_spec = 2
+game_output_director = 2

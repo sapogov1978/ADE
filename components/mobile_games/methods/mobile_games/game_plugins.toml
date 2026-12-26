@@ -1,0 +1,10 @@
+task = "GAME_PLUGINS"
+decision = "Как безопасно принять ответ после закрытия сцены?"
+result = "Схема подписок, версий и поздних ответов. Проверьте отключение и повторную инициализацию."
+review_work = "VERIFY_GAME_PLUGINS"
+methods = ["game_plugins"]
+
+[required]
+apply_game_plugins = 2
+mobile_change = 2
+game_output_integration = 2

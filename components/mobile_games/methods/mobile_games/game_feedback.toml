@@ -1,0 +1,9 @@
+task = "GAME_FEEDBACK"
+decision = "Увеличивается ли отрыв без нового успешного действия?"
+result = "Схема потоков и пределы накопления. Отключите одну связь и повторите расчёт."
+review_work = "VERIFY_GAME_FEEDBACK"
+methods = ["game_feedback"]
+
+[required]
+apply_game_feedback = 2
+game_output_systems = 2

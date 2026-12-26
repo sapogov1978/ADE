@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_SOAK"
+decision = "Можно ли перенести вывод на другое устройство?"
+result = "Сравните счётчики живых объектов и память в одинаковой точке. Независимо пересчитайте рост. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_soak"]
+access = ["calculation_review"]
+
+[required]
+apply_game_soak = 3
+engineering_verification = 3

@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_ORACLE"
+decision = "Не маскирует ли допуск пропуск события?"
+result = "Вычислите через относительную скорость. Проверьте, что смена знака касательной компоненты обнаруживается. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_oracle"]
+access = ["calculation_review"]
+
+[required]
+apply_game_oracle = 3
+engineering_verification = 3

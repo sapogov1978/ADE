@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_RANDOM"
+decision = "Останется ли полезное действие?"
+result = "Переберите короткие истории и сравните с журналом. Измените число кадров между выборами. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_random"]
+access = ["calculation_review"]
+
+[required]
+apply_game_random = 3
+engineering_verification = 3

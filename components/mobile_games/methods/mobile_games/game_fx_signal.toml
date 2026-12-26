@@ -1,0 +1,9 @@
+task = "GAME_FX_SIGNAL"
+decision = "Как отличить эффект от следующей цели?"
+result = "Шкала запуска и завершения эффектов с вариантами снижения движения. Приостановите игру и отключите движение экрана."
+review_work = "VERIFY_GAME_FX_SIGNAL"
+methods = ["game_fx_signal"]
+
+[required]
+apply_game_fx_signal = 2
+game_output_vfx = 2

@@ -1,0 +1,10 @@
+task = "GAME_TOUCH_BRIDGE"
+decision = "Где теряется команда между платформой и игровым тактом?"
+result = "Сверка сырых событий, преобразований и команд движка. Проверьте границы кадра и потерю фокуса под нагрузкой."
+review_work = "VERIFY_GAME_TOUCH_BRIDGE"
+methods = ["game_touch_bridge"]
+
+[required]
+apply_game_touch_bridge = 2
+mobile_change = 2
+game_output_mobile = 2

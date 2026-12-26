@@ -81,6 +81,9 @@ class ChatTests(unittest.TestCase):
         with ZipFile(package) as z:
             self.assertEqual(z.read("JEBIGA/LICENSE"), (ROOT / "LICENSE").read_bytes())
             self.assertIn("JEBIGA/START.md", z.namelist())
+            for name in ("selection/tube.json", "selection/brief.md", "rules.md", "trials.py"):
+                example = Path("examples/mobile_games") / name
+                self.assertEqual(z.read("JEBIGA/" + example.as_posix()), (ROOT / example).read_bytes())
             for name in z.namelist():
                 self.assertTrue(name.startswith("JEBIGA/"))
                 self.assertNotIn("..", Path(name).parts)

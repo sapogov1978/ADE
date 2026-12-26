@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_FEEDBACK"
+decision = "Сохранилась ли ценность мастерства?"
+result = "Сдвиньте начисление на один ход. Сверьте две траектории вручную и найдите расхождение. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_feedback"]
+access = ["calculation_review"]
+
+[required]
+apply_game_feedback = 3
+engineering_verification = 3

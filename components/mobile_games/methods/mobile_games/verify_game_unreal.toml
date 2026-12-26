@@ -1,0 +1,10 @@
+task = "VERIFY_GAME_UNREAL"
+decision = "Не описан ли результат редактора как измерение телефона?"
+result = "Сравните игровой и визуальный следы в быстрых кадрах и после смены контекста. Найдите первое несовпадение."
+methods = ["game_unreal"]
+
+[required]
+apply_game_unreal = 3
+cpp_change = 2
+mobile_change = 2
+engineering_verification = 3

@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_REPLAY"
+decision = "Не обещана ли побитовая идентичность разных реализаций?"
+result = "Включите лишний декоративный эффект. Проверьте неизменность игровых команд и снимков."
+methods = ["game_replay"]
+
+[required]
+apply_game_replay = 3
+mobile_change = 2
+engineering_verification = 3

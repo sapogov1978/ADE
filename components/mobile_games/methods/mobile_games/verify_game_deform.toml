@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_DEFORM"
+decision = "Изменился ли видимый исход удара?"
+result = "Снимите независимые сечения между узлами при сильнейшем изгибе. Сравните с аналитическим эталоном. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_deform"]
+access = ["calculation_review"]
+
+[required]
+apply_game_deform = 3
+engineering_verification = 3

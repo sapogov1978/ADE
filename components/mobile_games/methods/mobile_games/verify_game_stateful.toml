@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_STATEFUL"
+decision = "Есть ли зависимость от порядка тестов?"
+result = "Поменяйте очередность тестов, время и начальное состояние. Отделите нарушение инварианта от ошибки среды."
+methods = ["game_stateful"]
+
+[required]
+apply_game_stateful = 3
+engineering_verification = 3

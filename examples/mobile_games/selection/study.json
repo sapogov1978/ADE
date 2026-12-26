@@ -1,0 +1,17 @@
+{
+  "study_question": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Проверяем, понимает ли участник первый жест без подсказки."
+  },
+  "fresh_players": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Для проверки рассматриваем участников без опыта этой версии."
+  },
+  "no_consent": {
+    "status": "unknown",
+    "source": "brief.md",
+    "quote": "Разрешение на сессии ожидает решения владельца проекта."
+  }
+}

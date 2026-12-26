@@ -1,0 +1,9 @@
+task = "GAME_CHOICES"
+decision = "Когда игроку выгодно изменить стратегию?"
+result = "Матрица решения, риска и наблюдаемой обратной связи. Измените один сигнал или цену. Сыграйте прежнюю стратегию."
+review_work = "VERIFY_GAME_CHOICES"
+methods = ["game_choices"]
+
+[required]
+apply_game_choices = 2
+game_output_design = 2

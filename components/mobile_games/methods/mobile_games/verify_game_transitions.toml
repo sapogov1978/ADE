@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_TRANSITIONS"
+decision = "Можно ли повторить дефект без предыстории автора?"
+result = "Удалите один переход в копии модели. Убедитесь, что набор выявляет его отсутствие."
+methods = ["game_transitions"]
+
+[required]
+apply_game_transitions = 3
+engineering_verification = 3

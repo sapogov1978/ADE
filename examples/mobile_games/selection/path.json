@@ -1,0 +1,12 @@
+{
+  "generated_scenarios": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "На каждом такте игра выдаёт допустимый диапазон клеток."
+  },
+  "movement_limits": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "За один такт игрок перемещается не более чем на три клетки."
+  }
+}

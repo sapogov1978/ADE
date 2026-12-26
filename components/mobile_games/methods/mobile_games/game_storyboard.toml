@@ -1,0 +1,9 @@
+task = "GAME_STORYBOARD"
+decision = "Как сохранить причинность от предупреждения до результата?"
+result = "Ключевые кадры, видимые сигналы и границы движения. Прокрутите без звука и с отключёнными декоративными слоями."
+review_work = "VERIFY_GAME_STORYBOARD"
+methods = ["game_storyboard"]
+
+[required]
+apply_game_storyboard = 2
+game_output_concept = 2

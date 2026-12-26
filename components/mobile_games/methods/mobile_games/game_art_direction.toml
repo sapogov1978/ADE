@@ -1,0 +1,9 @@
+task = "GAME_ART_DIRECTION"
+decision = "Что игрок должен увидеть первым и в каких условиях?"
+result = "Визуальная спецификация сцены и эталонные кадры. Задайте критерии приёмки для художника и интерфейса."
+review_work = "VERIFY_GAME_ART_DIRECTION"
+methods = ["game_art_direction"]
+
+[required]
+apply_game_art_direction = 2
+game_output_director = 2

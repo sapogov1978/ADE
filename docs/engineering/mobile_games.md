@@ -1,59 +1,135 @@
-# Игры для телефонов
+# Game Development. Разработка игр
 
-## От замысла до проверки на телефоне
+Какая команда нужна, чтобы мяч возвращался из вращающейся трубы, а проигрыш зависел от действий игрока? Геймдизайнер задаёт правило. Математик рассчитывает удар. Специалист по балансу ищет ситуации без выполнимого ответа. Независимый тестировщик проверяет расчёт. Только после согласования механики программист переносит её в игру.
 
-Возьмём игру с мячом и изменяющейся трубой. Геймдизайнер описывает подачу, управление, промах и развитие сложности. Специалист по игровой математике определяет формулы и границы применимости. Проверяющий отдельно пересчитывает контрольные случаи. Менеджер передаёт согласованные материалы разработчику. Выбор процедур и исполнителей зависит от задачи.
+В направлении 30 специализаций. Для программирования есть три профиля движков. Для независимой проверки предусмотрен отдельный рецензент. Кадровая служба подбирает исполнителей под конкретное решение. Наличие профиля в каталоге ещё не подтверждает квалификацию.
 
-| Этап | Ответственность | Что проверить |
+[Подбор на трёх заданиях](../../examples/mobile_games/scenarios.md) · [Проверка отскока](../../examples/mobile_games/README.md) · [Команды сборки](../../.agents/skills/jebiga/references/engineering.md#разработка-игр) · [Инженерная служба](../engineering-guide.md)
+
+## Как меняется состав команды
+
+| Задача | Кого привлечь в начале | Что изменит план |
 | --- | --- | --- |
-| Правила и баланс | [Геймдизайнер](../../roles/architecture/jebiga_game_designer.toml) | После отпускания пальца ракетка остаётся активной. Первый промах завершает раунд один раз |
-| Движение | [Игровая математика](../../roles/games/jebiga_game_math.toml) | Меняет ли вращение скорость точки удара. Нет ли второго удара при удалении мяча |
-| Движок | Технолог, [Godot](../../roles/games/jebiga_godot.toml) или [Unity](../../roles/games/jebiga_unity.toml) | Воспроизводится ли одинаковый ввод при разной частоте кадров |
-| Изображение и звук | [Художник](../../roles/games/jebiga_game_artist.toml) и [звукорежиссёр](../../roles/games/jebiga_game_audio.toml) | Остаётся ли время на реакцию после появления мяча. Совпадают ли удар и сигнал |
-| Рейтинги | [Игровые сервисы](../../roles/games/jebiga_game_services.toml) | Одна попытка даёт одну запись. Для разных режимов управления действуют разные группы сравнения |
-| Реклама и покупки | [Игровая экономика](../../roles/games/jebiga_game_economy.toml) | Сохраняется ли право отключения рекламы при переустановке. Что происходит при недоступном ролике |
-| Устройства | [Инженер производительности](../../roles/games/jebiga_game_performance.toml) и [тестировщик](../../roles/games/jebiga_game_qa.toml) | Нагрев, память, системные прерывания, точность таймера и поддержка ввода на физических устройствах |
-| Выпуск | [Инженер выпуска](../../roles/games/jebiga_game_release.toml) и [рецензент](../../roles/games/jebiga_game_reviewer.toml) | Установка и обновление на Android и iOS проверяются раздельно |
+| Проверить идею настольной головоломки | Геймдизайнер и исследователь игрового опыта | Если победа зависит от точности жеста, потребуется прототип управления |
+| Проверить возврат мяча из трубы | Геймдизайнер, специалист по игровой математике и независимый проверяющий физики | Если правильный ответ физически невозможен, подключить системного дизайнера |
+| Установить причину пропажи мяча на одном телефоне | Тестировщик устройств и программист игровой механики | Если модель показывает попадание, а кадр пуст, проверить камеру, материал и отсечение геометрии |
+| Подготовить страницу готовой игры | Специалист по продвижению и арт-директор | Если цель состоит в измерении конверсии, потребуется аналитик и сопоставимый трафик |
 
-В [учебном примере](../../examples/mobile_games) показан один контакт с поверхностью. Выбор Godot и закон отражения действуют только в этом примере. Решение `game_build` связывает язык с файлами правил, модели и примеров. Изменение любого файла требует пересмотра обоих заданий.
+При отсутствии исполнителя менеджер передаёт дефицит компетенций кадровой службе. Та сопоставляет найм и обучение с разрешениями, бюджетом и сроком. Непроверенную часть работы оставляют открытой. Согласованные независимые задания могут продолжаться.
 
-Для датчика давления проверьте тип указателя, диапазон и воспроизводимость сигнала. Если поддержка неизвестна, сохраните это ограничение в отчёте. Переход между режимами и обработку потери сигнала определяет команда до выпуска.
+## Как передают результат
+
+```mermaid
+flowchart TD
+    idea["Замысел и ограничения"] --> rules["Правила и проверяемая гипотеза"]
+    rules --> maths["Модель и эталонные случаи"]
+    rules --> input["Управление и сигналы"]
+    maths --> checks["Независимая проверка"]
+    input --> checks
+    checks --> customer{"Редакция согласована?"}
+    customer -->|Замечания| rules
+    customer -->|Да| plan["План среза и выбор технологии"]
+    plan --> code["Код и ресурсы"]
+    code --> device["Проверки на устройствах и плейтесты"]
+    device -->|Расхождение с правилом| code
+    device -->|Нужно изменить правило| rules
+    device -->|Проверки пройдены| release["Отдельное решение о выпуске"]
+```
+
+Схема показывает пример новой игры с физикой. Для исправления одной ошибки можно начать с воспроизведения дефекта. Для каждого согласуемого этапа менеджер собирает документ с версией, схемой, наблюдениями и открытыми рисками. Отметьте, какие примеры рассчитаны, какие опыты выполнены и какие выводы остаются гипотезами.
+
+## Справочник специалистов
+
+Первая ссылка в строке открывает профиль агента. Ссылки справа ведут к процедурам, источникам и заданиям для проверки квалификации. Предлагаемые методы и примеры подготовлены для JEBIGA. Перечни условий и контрольные задания можно проверить в исходных пакетах.
+
+### Игровой дизайн и производство
+
+| Специалист | За что отвечает | Рабочие процедуры |
+| --- | --- | --- |
+| [Геймдизайнер](../../roles/architecture/jebiga_game_designer.toml) | Игровой цикл, правила и версия GDD с контрольными ситуациями. | [MDA. От правила к поведению игрока](mobile_games/game_loop.md) · [Состояния раунда и порядок событий](mobile_games/game_rules.md) · [Осмысленный выбор и доминирующие действия](mobile_games/game_choices.md) · [Быстрый прототип и цена проверки гипотезы](mobile_games/game_prototype.md) · [Игровая спецификация GDD и изменение правил](mobile_games/game_spec.md) · [Мотивация и ощущение мастерства](mobile_games/game_motivation.md) |
+| [Системный геймдизайнер](../../roles/games/jebiga_game_systems.toml) | Баланс, прогрессия и проверка достижимости. | [Кривая сложности и доступное время реакции](mobile_games/game_balance.md) · [Петли обратной связи и устойчивость экономики игры](mobile_games/game_feedback.md) · [Случайность и серии неблагоприятных исходов](mobile_games/game_random.md) · [Предельная ценность улучшений](mobile_games/game_cost_curve.md) · [Достижимость в процедурно изменяемой игре](mobile_games/game_reach.md) |
+| [Специалист по игровой математике](../../roles/games/jebiga_game_math.toml) | Законы движения, геометрия и численные эталоны. | [Отскок в системе движущейся поверхности](mobile_games/game_motion.md) · [Первый контакт и остаток шага](mobile_games/game_collision.md) · [Деформируемая поверхность и история попаданий](mobile_games/game_surface.md) |
+| [Проектировщик игрового взаимодействия](../../roles/games/jebiga_game_ux.toml) | Схема управления и проверяемое первое действие. | [Доступность игровых сигналов](mobile_games/game_access.md) · [Зоны досягаемости и перекрытие пальцем](mobile_games/game_gesture.md) · [Первая партия без подсказок ведущего](mobile_games/game_onboarding.md) |
+| [Игровой продюсер](../../roles/games/jebiga_game_producer.toml) | План вертикального среза и контроль стоимости переделок. | [Вертикальный срез и решение о производстве](mobile_games/game_slice.md) · [Поток производства и цена переделки](mobile_games/game_pipeline.md) |
+
+### Художественное направление
+
+| Специалист | За что отвечает | Рабочие процедуры |
+| --- | --- | --- |
+| [Арт-директор игры](../../roles/games/jebiga_game_art_director.toml) | Визуальная концепция и критерии приёмки стиля. | [Арт-дирекция и иерархия кадра](mobile_games/game_art_direction.md) · [Воспроизводимость художественного стиля](mobile_games/game_style_spec.md) |
+| [Концепт-художник игр](../../roles/games/jebiga_game_concept.toml) | Варианты формы и раскадровка игровых событий. | [Варианты силуэта и читаемость формы](mobile_games/game_silhouette.md) · [Раскадровка игрового события](mobile_games/game_storyboard.md) |
+| [3D-художник и аниматор игры](../../roles/games/jebiga_game_artist.toml) | Модели, материалы и ключи анимации. | [Материал и читаемость на мобильном экране](mobile_games/game_graphics.md) · [Подготовка модели к импорту и смене детализации](mobile_games/game_mesh.md) · [Анимация, контакт и пропуск кадров](mobile_games/game_animation.md) |
+| [Технический художник](../../roles/games/jebiga_game_technical_artist.toml) | Процедурная геометрия, материалы и соответствие игровой модели. | [Деформация сетки и совпадение с поверхностью контакта](mobile_games/game_deform.md) · [Варианты шейдера и запасной материал](mobile_games/game_material_pass.md) |
+| [Художник визуальных эффектов](../../roles/games/jebiga_game_vfx.toml) | Сигналы событий и предел стоимости эффектов. | [Визуальная реакция на событие](mobile_games/game_fx_signal.md) · [Стоимость частиц в серии событий](mobile_games/game_fx_budget.md) |
+| [Дизайнер игрового интерфейса](../../roles/games/jebiga_game_ui.toml) | Экранные состояния, зоны касания и локализуемые макеты. | [Компоновка экрана и доступность управления](mobile_games/game_layout.md) · [Контекст перевода и проверка локализации](mobile_games/game_locales.md) |
+| [Звукорежиссёр игр](../../roles/games/jebiga_game_audio.toml) | Карта звуковых событий, приоритетов и задержек. | [Задержка звука и синхронизация контакта](mobile_games/game_audio.md) · [Приоритет сигналов и маскирование](mobile_games/game_mix.md) |
+
+### Программирование и производительность
+
+| Специалист | За что отвечает | Рабочие процедуры |
+| --- | --- | --- |
+| [Технический директор игры](../../roles/games/jebiga_game_technical_director.toml) | Решение о движке, инструментах и границах игрового такта. | [Сравнение Unity, Godot и Unreal Engine на одной сцене](mobile_games/game_engine.md) · [Архитектура игрового такта и границы подсистем](mobile_games/game_runtime.md) |
+| [Программист игровой механики](../../roles/engineering/jebiga_game_developer.toml) | Перенос спецификации в игровой цикл и воспроизводимые команды. | [Реализация согласованных правил и контрольные случаи](mobile_games/game_build.md) · [Воспроизведение партии и поиск первого расхождения](mobile_games/game_replay.md) · [Доставка касаний и владение жестом](mobile_games/game_input.md) · [Камера, перекрытия и окно видимости](mobile_games/game_camera.md) |
+| [Программист игровой графики](../../roles/games/jebiga_game_graphics.toml) | Обновление геометрии, владение буферами и проверка графических проходов. | [Динамическая геометрия и владение буферами](mobile_games/game_gpu_buffers.md) · [Заполнение экрана и стоимость прозрачности](mobile_games/game_overdraw.md) |
+| [Программист игровой физики](../../roles/games/jebiga_game_physics.toml) | Исполнение расчётной модели на заданном шаге. | [Фиксированный шаг и отставание симуляции](mobile_games/game_physics_step.md) · [Поиск контактов в подвижной сцене](mobile_games/game_sweep.md) |
+| [Мобильный разработчик игры](../../roles/games/jebiga_game_mobile.toml) | Ввод устройства, системные переходы и границы движка. | [Поддержка силы нажатия и равноценное управление](mobile_games/game_pressure.md) · [Прерывание, фон и восстановление попытки](mobile_games/game_lifecycle.md) · [Передача ввода в движок](mobile_games/game_touch_bridge.md) |
+| [Инженер серверных игровых сервисов](../../roles/games/jebiga_game_services.toml) | Сохранения, результаты, конфликты и повторная доставка. | [Конфликт локального и удалённого сохранения](mobile_games/game_save.md) · [Рейтинг и повторная отправка результата](mobile_games/game_scores.md) · [Повторяемость серверной игровой операции](mobile_games/game_requests.md) |
+| [Инженер игровых интеграций](../../roles/games/jebiga_game_integrations.toml) | Сторонние расширения, тестовая реклама и обработка покупок. | [Жизненный цикл внешнего игрового расширения](mobile_games/game_plugins.md) · [Показ рекламы между попытками](mobile_games/game_ads.md) · [Разовая покупка и восстановление права](mobile_games/game_purchase.md) |
+| [Инженер производительности игры](../../roles/games/jebiga_game_performance.toml) | Бюджет кадра, память и устойчивость при длительной работе. | [Ритм вывода и бюджет кадра](mobile_games/game_frame.md) · [Длительная нагрузка и устойчивое качество](mobile_games/game_thermal.md) · [Доставка ресурсов и пиковая память](mobile_games/game_assets.md) |
+
+### Проверка качества и исследование
+
+| Специалист | За что отвечает | Рабочие процедуры |
+| --- | --- | --- |
+| [Тестировщик игровой механики](../../roles/games/jebiga_game_qa.toml) | Покрытие правил, переходов и исследовательские проверки. | [Таблицы решений и переходы игровой механики](mobile_games/game_transitions.md) · [Исследовательская сессия и минимизация игрового дефекта](mobile_games/game_explore.md) |
+| [Тестировщик игровой физики](../../roles/games/jebiga_game_physics_qa.toml) | Независимые эталоны и контроль численных погрешностей. | [Независимый эталон игровой физики](mobile_games/game_oracle.md) · [Метаморфные проверки траектории](mobile_games/game_invariants.md) |
+| [Инженер автоматизации игровых тестов](../../roles/games/jebiga_game_automation.toml) | Исполняемые сценарии, генерация команд и поиск нестабильных тестов. | [TDD для игровых переходов](mobile_games/game_red_green.md) · [Генерация последовательностей и сокращение сбоя](mobile_games/game_stateful.md) |
+| [Тестировщик мобильных устройств](../../roles/games/jebiga_game_device_qa.toml) | Матрица совместимости и подтверждение системных прерываний. | [Устройства и покрытие конфигураций](mobile_games/game_devices.md) · [Системные прерывания на реальном устройстве](mobile_games/game_interrupt.md) |
+| [Тестировщик производительности игр](../../roles/games/jebiga_game_performance_qa.toml) | Независимый профиль регрессий и длительных сессий. | [Независимое сравнение производительности сборок](mobile_games/game_perf_compare.md) · [Длительная партия и рост удерживаемых ресурсов](mobile_games/game_soak.md) |
+| [Исследователь игрового опыта](../../roles/games/jebiga_game_research.toml) | Протоколы плейтестов и проверка причин поведения. | [Слепой плейтест без помощи автора](mobile_games/game_blind.md) · [Синтез плейтестов и проверка объяснений](mobile_games/game_findings.md) |
+
+### Аналитика, монетизация и выпуск
+
+| Специалист | За что отвечает | Рабочие процедуры |
+| --- | --- | --- |
+| [Игровой аналитик](../../roles/games/jebiga_game_analyst.toml) | Контракт событий, воронки и удержание по когортам. | [Контракт игровых событий и контроль потерь](mobile_games/game_events.md) · [Воронки и удержание по когортам](mobile_games/game_funnel.md) |
+| [Специалист по монетизации игр](../../roles/games/jebiga_game_economy.toml) | Сравнение дохода, удержания и состава прав. | [Цена рекламной паузы и разовое отключение](mobile_games/game_monetization.md) · [Состав предложения и срок действия права](mobile_games/game_entitlement.md) |
+| [Специалист по продвижению игр в магазинах](../../roles/games/jebiga_game_aso.toml) | Страница продукта, локализация и план проверки конверсии. | [Страница игры в магазине и соответствие сборке](mobile_games/game_listing.md) · [Сравнение вариантов страницы магазина](mobile_games/game_store_test.md) |
+| [Менеджер выпуска игры](../../roles/games/jebiga_game_release.toml) | Готовность Android и iOS, этапы распространения и остановка. | [Android. Установка и обновление поставляемой сборки](mobile_games/android_delivery.md) · [iOS. Архив, возможности и тестовая поставка](mobile_games/ios_delivery.md) · [Поэтапный выпуск и остановка распространения](mobile_games/game_rollout.md) |
+
+## Как выбрать движок
+
+[Технический директор](../../roles/games/jebiga_game_technical_director.toml) сравнивает применимые варианты на одной сцене. Запишите версии редакторов, язык, разрешение, исходную запись команд и режим качества. Измеряйте время кадров, задержку ввода, нагрев и память на целевых устройствах. Если сборку нельзя получить, укажите причину и требуемую проверку.
+
+| Специалист | За что отвечает | Рабочие процедуры |
+| --- | --- | --- |
+| [Программист Unity и C#](../../roles/games/jebiga_unity.toml) | Реализация игровых правил в проекте Unity. | [Unity и C#. Доставка команды в фиксированный такт](mobile_games/game_unity.md) |
+| [Программист Godot и GDScript](../../roles/games/jebiga_godot.toml) | Реализация игровых правил в проекте Godot. | [Godot и GDScript. Сцена, сигналы и пауза](mobile_games/game_godot.md) |
+| [Программист Unreal Engine и C++](../../roles/games/jebiga_unreal.toml) | Реализация игровых правил в проекте Unreal Engine. | [Unreal Engine и C++. Группы обновления и контексты ввода](mobile_games/game_unreal.md) |
+
+Выбор движка для будущей игры остаётся открытым. В [учебном примере](../../examples/mobile_games/README.md) Godot выбран для проверки назначения. Изменение файла правил, модели или ожидаемых ответов требует пересмотра оснований обоих заданий.
+
+## Что проверяют независимо
+
+[Рецензент мобильных игр](../../roles/games/jebiga_game_reviewer.toml) сверяет выводы с первичными материалами. Проверяющий по конкретному заданию должен иметь нужную компетенцию и допуск. Автор не принимает собственную работу. Для расчёта требуется отдельное право `calculation_review`. Клиентский результат, симуляция, измерение на устройстве и наблюдение за реальным игроком подтверждают разные утверждения.
+
+| Решение | Контрпример | Действие команды |
+| --- | --- | --- |
+| Игрок всегда может отбить мяч | Две цели по отдельности достижимы из центра. Между ними не хватает времени на движение | Проверить достижимость всей последовательности и предложить изменение владельцу механики |
+| Телефон поддерживает управление силой | Для стилуса показания меняются, для пальца постоянны | Проверить устройство и инструмент ввода отдельно. Применить согласованный резервный режим |
+| Прозрачная ракетка перестаёт работать | При отпускании изменился только внешний вид | Сопоставить состояние модели с событием контакта и проверить ошибочную связь визуального эффекта с коллизией |
+| Повторный показ экрана означает повторную покупку | Система восстановила прежнюю сцену и доставила старый ответ | Сверить идентификатор операции, право и число фактических выдач |
+| Игрокам стало интереснее | Результат получен только программным повтором команд | Провести согласованный плейтест с участниками. Сохранить альтернативные объяснения |
 
 Для рекламы и покупок нужны тестовые настройки. Если продукт предназначен для детей, перед выпуском требуется отдельная проверка правил площадок и условий обработки данных. Подготовка сборки не разрешает публикацию.
 
-## Процедуры команды
+## На чём основаны процедуры
 
-В первом столбце открывается процедура с источниками. Две последние ссылки ведут на задания автора и проверяющего.
+В карточках указаны разделы, статьи и документация, которые можно прочитать самостоятельно. Условия подбора, учебные примеры и критерии зачёта разработаны для JEBIGA. Дата в карточке относится к проверке материала. Доступность документа не подтверждает работу конкретной сборки.
 
-| Процедура | Что должно быть на входе | Результат | Задания |
-| --- | --- | --- | --- |
-| [MDA. Проверка игрового замысла](../../components/mobile_games/methods/mobile_games/game_loop.methodology) | Замысел, действия и наблюдаемые исходы. | Проверяемый цикл игры | [Автор](../../components/mobile_games/methods/mobile_games/game_loop.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_loop.toml) |
-| [Спецификация состояний раунда](../../components/mobile_games/methods/mobile_games/game_rules.methodology) | Условия старта, выигрыша и проигрыша. | Таблица переходов и запрещённых действий | [Автор](../../components/mobile_games/methods/mobile_games/game_rules.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_rules.toml) |
-| [Математическая модель движения и контакта](../../components/mobile_games/methods/mobile_games/game_motion.methodology) | Правила контакта, координаты, единицы и свойства поверхности. | Формулы, ограничения и контрольные векторы | [Автор](../../components/mobile_games/methods/mobile_games/game_motion.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_motion.toml) |
-| [Непрерывная проверка столкновений](../../components/mobile_games/methods/mobile_games/game_collision.methodology) | Размер объекта, интервал моделирования и геометрия. | Набор траекторий с моментами контактов | [Автор](../../components/mobile_games/methods/mobile_games/game_collision.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_collision.toml) |
-| [Проверка нарастания сложности](../../components/mobile_games/methods/mobile_games/game_balance.methodology) | Кривая сложности, записи партий и параметры генератора. | Кривая сложности и исключительные ситуации | [Автор](../../components/mobile_games/methods/mobile_games/game_balance.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_balance.toml) |
-| [Выбор движка на прототипе](../../components/mobile_games/methods/mobile_games/game_engine.methodology) | Целевые платформы, устройства и критичная сцена. | Протокол выбора движка и языка | [Автор](../../components/mobile_games/methods/mobile_games/game_engine.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_engine.toml) |
-| [Перенос механики в игровой код](../../components/mobile_games/methods/mobile_games/game_build.methodology) | Правила, формулы и независимые контрольные примеры. | Сборка с протоколом соответствия спецификации | [Автор](../../components/mobile_games/methods/mobile_games/game_build.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_build.toml) |
-| [Сенсорное управление и потеря касания](../../components/mobile_games/methods/mobile_games/game_input.methodology) | Журнал касаний и правило захвата. | Таблица событий касания и реакции | [Автор](../../components/mobile_games/methods/mobile_games/game_input.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_input.toml) |
-| [Проверка дополнительного ввода по силе касания](../../components/mobile_games/methods/mobile_games/game_pressure.methodology) | Возможности устройства, шкала ввода и альтернативный режим. | Матрица режимов ввода по устройствам | [Автор](../../components/mobile_games/methods/mobile_games/game_pressure.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_pressure.toml) |
-| [Видимость цели и работа камеры](../../components/mobile_games/methods/mobile_games/game_camera.methodology) | Траектория, поле зрения и форма сцены. | Карта видимости и времени реакции | [Автор](../../components/mobile_games/methods/mobile_games/game_camera.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_camera.toml) |
-| [Мобильный интерфейс и безопасные области экрана](../../components/mobile_games/methods/mobile_games/game_layout.methodology) | Макеты, ориентации и размеры вырезов. | Карта размещения элементов управления | [Автор](../../components/mobile_games/methods/mobile_games/game_layout.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_layout.toml) |
-| [Доступность игровых сигналов](../../components/mobile_games/methods/mobile_games/game_access.methodology) | Список игровых сигналов и настройки. | Матрица сигналов и альтернатив | [Автор](../../components/mobile_games/methods/mobile_games/game_access.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_access.toml) |
-| [Художественное направление и читаемость сцены](../../components/mobile_games/methods/mobile_games/game_graphics.methodology) | Целевые кадры, объекты и освещение. | Лист контрольных кадров и ограничений эффектов | [Автор](../../components/mobile_games/methods/mobile_games/game_graphics.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_graphics.toml) |
-| [Синхронизация анимации и события игры](../../components/mobile_games/methods/mobile_games/game_animation.methodology) | Точки контакта, переходы анимации и повторы. | Синхронизация состояний и визуальных событий | [Автор](../../components/mobile_games/methods/mobile_games/game_animation.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_animation.toml) |
-| [Звук, вибрация и задержка обратной связи](../../components/mobile_games/methods/mobile_games/game_audio.methodology) | События игры, группы звуков и предпочтения игрока. | Протокол задержек и прерываний | [Автор](../../components/mobile_games/methods/mobile_games/game_audio.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_audio.toml) |
-| [Стабильность показа кадров](../../components/mobile_games/methods/mobile_games/game_frame.methodology) | Времена показа кадров и повтор сцены. | Разбор неравномерности кадров | [Автор](../../components/mobile_games/methods/mobile_games/game_frame.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_frame.toml) |
-| [Устойчивость при длительной игре](../../components/mobile_games/methods/mobile_games/game_thermal.methodology) | Повтор сцены, показатели нагрева и энергопотребления. | Профиль нагрузки и допустимые уровни качества | [Автор](../../components/mobile_games/methods/mobile_games/game_thermal.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_thermal.toml) |
-| [Бюджет памяти и доставка ресурсов](../../components/mobile_games/methods/mobile_games/game_assets.methodology) | Размеры ресурсов, трасса загрузки и смены сцен. | Карта пиков памяти и резервной загрузки | [Автор](../../components/mobile_games/methods/mobile_games/game_assets.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_assets.toml) |
-| [Пауза и восстановление процесса](../../components/mobile_games/methods/mobile_games/game_lifecycle.methodology) | Состояния игры и политика паузы. | Таблица прерываний и восстановлений | [Автор](../../components/mobile_games/methods/mobile_games/game_lifecycle.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_lifecycle.toml) |
-| [Сохранения и конфликт двух устройств](../../components/mobile_games/methods/mobile_games/game_save.methodology) | Формат сохранения, версии и правила слияния. | Схема сохранений и примеры конфликтов | [Автор](../../components/mobile_games/methods/mobile_games/game_save.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_save.toml) |
-| [Личная история и справедливость рейтинга](../../components/mobile_games/methods/mobile_games/game_scores.methodology) | Единица результата, правила режима и идентификатор попытки. | Матрица рейтингов и контрольных попыток | [Автор](../../components/mobile_games/methods/mobile_games/game_scores.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_scores.toml) |
-| [Реклама между раундами](../../components/mobile_games/methods/mobile_games/game_ads.methodology) | Переходы между раундами и право отключения рекламы. | Таблица исходов тестового показа | [Автор](../../components/mobile_games/methods/mobile_games/game_ads.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_ads.toml) |
-| [Покупки и восстановление прав](../../components/mobile_games/methods/mobile_games/game_purchase.methodology) | Тестовый товар и правило предоставления доступа. | Матрица тестовых покупок и прав | [Автор](../../components/mobile_games/methods/mobile_games/game_purchase.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_purchase.toml) |
-| [Локализация игрового интерфейса](../../components/mobile_games/methods/mobile_games/game_locales.methodology) | Строки, локали и контрольные экраны. | Контрольные экраны по языкам | [Автор](../../components/mobile_games/methods/mobile_games/game_locales.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_locales.toml) |
-| [Проверка событий игровой аналитики](../../components/mobile_games/methods/mobile_games/game_events.methodology) | Цель наблюдения и схема событий. | Словарь событий и контрольная воронка | [Автор](../../components/mobile_games/methods/mobile_games/game_events.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_events.toml) |
-| [Матрица устройств и регрессий](../../components/mobile_games/methods/mobile_games/game_devices.methodology) | Список устройств, режимы и история дефектов. | Матрица покрытия устройств | [Автор](../../components/mobile_games/methods/mobile_games/game_devices.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_game_devices.toml) |
-| [Подготовка сборки Android](../../components/mobile_games/methods/mobile_games/android_delivery.methodology) | Тестовая сборка Android и предыдущая версия. | Протокол готовности Android без публикации | [Автор](../../components/mobile_games/methods/mobile_games/android_delivery.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_android_delivery.toml) |
-| [Подготовка сборки iOS](../../components/mobile_games/methods/mobile_games/ios_delivery.methodology) | Тестовая сборка iOS и список возможностей. | Протокол готовности iOS без публикации | [Автор](../../components/mobile_games/methods/mobile_games/ios_delivery.toml) · [Проверка](../../components/mobile_games/methods/mobile_games/verify_ios_delivery.toml) |
+- [Статья MDA](https://users.cs.northwestern.edu/~hunicke/pubs/MDA.pdf) и два открытых курса Иэна Шрайбера дают основу для [прототипирования](https://gamedesignconcepts.wordpress.com/2009/07/02/level-2-game-design-iteration-and-rapid-prototyping/) и [баланса](https://gamebalanceconcepts.wordpress.com/2010/08/11/level-6-situational-balance/).
+- У книги «Procedural Content Generation in Games» доступны главы о [поиске вариантов](https://www.pcgbook.com/chapter02.pdf) и [проверке генератора](https://www.pcgbook.com/chapter12.pdf). В проверке достижимости команда отдельно выводит ограничения конкретной игры.
+- Роберт Нистром опубликовал главы «Game Programming Patterns» о [состояниях](https://gameprogrammingpatterns.com/state.html), [командах](https://gameprogrammingpatterns.com/command.html) и [цикле игры](https://gameprogrammingpatterns.com/game-loop.html).
+- В [программе ISTQB Game Testing](https://astqb.org/assets/documents/ISTQB-CT-Game-Testing-Syllabus-v.2.0.pdf) глава 2 посвящена проверке механик. Процедуры и примеры тестов для этой команды приведены выше.
 
-[Инженерная служба](../engineering-guide.md) · [Источники](../method-sources.md#игры-для-телефонов) · [Инструкция для команды](../../.agents/skills/jebiga/references/engineering.md)
+См. [реестр источников](../method-sources.md) и [порядок проверки изменений](../development.md#проверка-источников-методик).

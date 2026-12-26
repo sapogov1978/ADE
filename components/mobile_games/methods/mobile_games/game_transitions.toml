@@ -1,0 +1,9 @@
+task = "GAME_TRANSITIONS"
+decision = "Какие связи между состояниями не прошли испытание?"
+result = "Набор независимых сценариев с покрытием условий и переходов. Отделите дефект реализации от пробела спецификации."
+review_work = "VERIFY_GAME_TRANSITIONS"
+methods = ["game_transitions"]
+
+[required]
+apply_game_transitions = 2
+game_output_qa = 2

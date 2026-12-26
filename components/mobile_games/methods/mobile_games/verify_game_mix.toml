@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_MIX"
+decision = "Может ли участник действовать без стерео?"
+result = "Поменяйте порядок старта. Сравните слышимость предупреждения и восстановление уровня фона."
+methods = ["game_mix"]
+
+[required]
+apply_game_mix = 3
+engineering_verification = 3

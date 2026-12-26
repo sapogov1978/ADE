@@ -1,0 +1,9 @@
+task = "GAME_MESH"
+decision = "Как сохранить силуэт и точки крепления после экспорта?"
+result = "Исходная модель, настройки импорта, уровни детализации и проверка стыков. Повторите импорт без локальных настроек редактора."
+review_work = "VERIFY_GAME_MESH"
+methods = ["game_mesh"]
+
+[required]
+apply_game_mesh = 2
+game_output_artist = 2

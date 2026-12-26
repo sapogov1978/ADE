@@ -1,0 +1,10 @@
+task = "GAME_GPU_BUFFERS"
+decision = "Как обновлять видимую геометрию без пропусков и повреждений?"
+result = "Протокол обновления, точки синхронизации и проверка повторного использования. Проверьте пик, выгрузку сцены и восстановление устройства."
+review_work = "VERIFY_GAME_GPU_BUFFERS"
+methods = ["game_gpu_buffers"]
+
+[required]
+apply_game_gpu_buffers = 2
+mobile_change = 2
+game_output_graphics = 2

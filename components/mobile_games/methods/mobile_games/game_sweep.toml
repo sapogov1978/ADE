@@ -1,0 +1,10 @@
+task = "GAME_SWEEP"
+decision = "Как перенести эталон столкновения в ограниченный игровой такт?"
+result = "Проверка отбора кандидатов и журнала импульсов. Сравните с эталоном, включая исчерпание лимита итераций."
+review_work = "VERIFY_GAME_SWEEP"
+methods = ["game_sweep"]
+
+[required]
+apply_game_sweep = 2
+mobile_change = 2
+game_output_physics = 2

@@ -1,0 +1,9 @@
+task = "GAME_SPEC"
+decision = "Готова ли редакция механики к передаче?"
+result = "Версия GDD с картой правил, материалов и проверок. Представьте различия и схему раунда заказчику. Сохраните решение по этой версии."
+review_work = "VERIFY_GAME_SPEC"
+methods = ["game_spec"]
+
+[required]
+apply_game_spec = 2
+game_output_design = 2

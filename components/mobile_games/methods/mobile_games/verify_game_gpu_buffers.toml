@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_GPU_BUFFERS"
+decision = "Есть ли устаревшие вершины после возврата?"
+result = "Задержите потребителя и повторно загрузите сцену. Сравните версии буферов с журналом."
+methods = ["game_gpu_buffers"]
+
+[required]
+apply_game_gpu_buffers = 3
+mobile_change = 2
+engineering_verification = 3

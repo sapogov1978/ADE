@@ -1,0 +1,9 @@
+task = "GAME_RANDOM"
+decision = "Какая последовательность способна лишить игрока выбора?"
+result = "Распределение исходов и повторяемые крайние серии. Проверьте достижимость ответа на худшую допустимую серию."
+review_work = "VERIFY_GAME_RANDOM"
+methods = ["game_random"]
+
+[required]
+apply_game_random = 2
+game_output_systems = 2

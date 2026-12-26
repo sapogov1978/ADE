@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_PROTOTYPE"
+decision = "Что потребует работающей сборки?"
+result = "Подмените порядок двух вариантов. Проверьте, не объясняет ли различие обучение."
+methods = ["game_prototype"]
+
+[required]
+apply_game_prototype = 3
+engineering_verification = 3

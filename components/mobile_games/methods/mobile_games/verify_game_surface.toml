@@ -1,0 +1,9 @@
+task = "VERIFY_GAME_SURFACE"
+decision = "Можно ли повторить удар в ту же область?"
+result = "Проверьте замыкание шва, знак нормали и скорость численно при двух интервалах. Укажите ошибку. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_surface"]
+access = ["calculation_review"]
+
+[required]
+apply_game_surface = 3
+engineering_verification = 3

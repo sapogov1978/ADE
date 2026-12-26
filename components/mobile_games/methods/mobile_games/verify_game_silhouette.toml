@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_SILHOUETTE"
+decision = "Можно ли угадать класс по позиции в листе?"
+result = "Перемешайте силуэты и оцените распознавание при закрытой нижней трети."
+methods = ["game_silhouette"]
+
+[required]
+apply_game_silhouette = 3
+engineering_verification = 3

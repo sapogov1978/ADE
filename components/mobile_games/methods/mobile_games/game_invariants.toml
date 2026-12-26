@@ -1,0 +1,9 @@
+task = "GAME_INVARIANTS"
+decision = "Какие изменения входа должны сохранять физический результат?"
+result = "Пары преобразованных сцен и первый нарушенный инвариант. Внесите известную ошибку в тестовую копию и повторите."
+review_work = "VERIFY_GAME_INVARIANTS"
+methods = ["game_invariants"]
+
+[required]
+apply_game_invariants = 2
+game_output_physicsqa = 2

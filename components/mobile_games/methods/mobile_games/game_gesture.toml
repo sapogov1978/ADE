@@ -1,0 +1,9 @@
+task = "GAME_GESTURE"
+decision = "Где разместить рабочую точку относительно пальца?"
+result = "Схема захвата, смещения и повторного касания. Проведите пробу без подсказки. Отметьте ошибку захвата отдельно от опоздания."
+review_work = "VERIFY_GAME_GESTURE"
+methods = ["game_gesture"]
+
+[required]
+apply_game_gesture = 2
+game_output_ux = 2

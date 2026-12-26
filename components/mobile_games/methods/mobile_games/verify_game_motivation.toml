@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_MOTIVATION"
+decision = "Что говорят игроки, которые завершили сессию?"
+result = "Проверьте гипотезу на сессиях без награды и разберите хотя бы один противоречащий случай."
+methods = ["game_motivation"]
+
+[required]
+apply_game_motivation = 3
+engineering_verification = 3

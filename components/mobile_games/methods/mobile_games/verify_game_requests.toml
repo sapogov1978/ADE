@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_REQUESTS"
+decision = "Различён ли неизвестный исход и отказ?"
+result = "Запустите две доставки параллельно. Сверьте число эффектов после перезапуска исполнителя."
+methods = ["game_requests"]
+
+[required]
+apply_game_requests = 3
+engineering_verification = 3

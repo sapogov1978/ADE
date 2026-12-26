@@ -1,0 +1,22 @@
+{
+  "round_events": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Начало раунда, касание, отпускание, промах и повтор образуют события партии."
+  },
+  "result_rules": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Первый промах завершает раунд. Результат равен длительности."
+  },
+  "contact_rule": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "При ударе о гладкую стенку учитываем движение точки поверхности."
+  },
+  "coordinate_frame": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Оси заданы в метрах относительно неподвижной камеры. Время измеряем в секундах."
+  }
+}

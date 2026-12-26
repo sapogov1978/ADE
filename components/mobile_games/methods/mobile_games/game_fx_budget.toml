@@ -1,0 +1,9 @@
+task = "GAME_FX_BUDGET"
+decision = "Сколько эффектов одновременно остаются активными?"
+result = "Пределы частиц и экземпляров, порядок снижения качества. Повторите всплеск после возврата ресурсов в пул."
+review_work = "VERIFY_GAME_FX_BUDGET"
+methods = ["game_fx_budget"]
+
+[required]
+apply_game_fx_budget = 2
+game_output_vfx = 2

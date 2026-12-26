@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_INTERRUPT"
+decision = "Разделены ли разные причины потери данных?"
+result = "Проверьте запись системных переходов. Повторите на другой платформе только поддерживаемые воздействия."
+methods = ["game_interrupt"]
+
+[required]
+apply_game_interrupt = 3
+engineering_verification = 3

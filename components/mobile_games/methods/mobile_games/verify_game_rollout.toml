@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_ROLLOUT"
+decision = "Указана ли точная версия и канал?"
+result = "Разыграйте отказ измерений и сбой у уже обновившегося игрока. Проверьте, кто принимает решение по каждому каналу."
+methods = ["game_rollout"]
+
+[required]
+apply_game_rollout = 3
+engineering_verification = 3

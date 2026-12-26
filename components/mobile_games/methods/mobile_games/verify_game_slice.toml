@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_SLICE"
+decision = "Есть ли решение по конкретной версии?"
+result = "Сопоставьте подмены с главным риском. Запросите повтор на самой слабой заявленной конфигурации."
+methods = ["game_slice"]
+
+[required]
+apply_game_slice = 3
+engineering_verification = 3

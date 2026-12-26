@@ -1,0 +1,11 @@
+task = "GAME_UNITY"
+decision = "Доходит ли каждая команда до нужного обновления при разном темпе кадров?"
+result = "Сцена Unity, тесты редактора и запуска, журнал ввода и тактов. Повторите на целевой сборке с серией догоняющих тактов и кадром без такта."
+review_work = "VERIFY_GAME_UNITY"
+methods = ["game_unity"]
+
+[required]
+apply_game_unity = 2
+csharp_change = 2
+mobile_change = 2
+game_output_gameplay = 2

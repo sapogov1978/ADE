@@ -1,0 +1,9 @@
+task = "GAME_INTERRUPT"
+decision = "Сохраняет ли игрок управление и результат после вмешательства системы?"
+result = "Протокол прерываний с версиями ОС и моментами восстановления. Повторите с выгрузкой процесса и новой установкой отдельно."
+review_work = "VERIFY_GAME_INTERRUPT"
+methods = ["game_interrupt"]
+
+[required]
+apply_game_interrupt = 2
+game_output_devices = 2

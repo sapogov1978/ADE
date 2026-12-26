@@ -1,0 +1,9 @@
+task = "GAME_RUNTIME"
+decision = "Кто вправе менять состояние игры и когда?"
+result = "Схема владельцев, часов и порядка обмена. Сравните простую последовательную схему с выделением дорогой операции."
+review_work = "VERIFY_GAME_RUNTIME"
+methods = ["game_runtime"]
+
+[required]
+apply_game_runtime = 2
+game_output_lead = 2

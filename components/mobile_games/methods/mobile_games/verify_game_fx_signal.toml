@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_FX_SIGNAL"
+decision = "Что сообщает о результате без вспышки?"
+result = "Верните приложение после паузы между ударом и исчезновением эффекта. Сверьте идентификаторы."
+methods = ["game_fx_signal"]
+
+[required]
+apply_game_fx_signal = 3
+engineering_verification = 3

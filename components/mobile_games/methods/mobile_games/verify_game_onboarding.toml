@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_ONBOARDING"
+decision = "Отделена ли подсказка автора от интерфейса?"
+result = "Найдите в инструкции и речи ведущего скрытые подсказки. Отдельно разберите бездействие."
+methods = ["game_onboarding"]
+
+[required]
+apply_game_onboarding = 3
+engineering_verification = 3

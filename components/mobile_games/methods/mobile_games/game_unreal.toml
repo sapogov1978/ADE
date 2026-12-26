@@ -1,0 +1,11 @@
+task = "GAME_UNREAL"
+decision = "Как исключить чтение состояния до завершения нужного обновления?"
+result = "Граф зависимостей Tick, события Enhanced Input и проверка целевой сборки. Выполните повтор в собранном проекте на целевом устройстве."
+review_work = "VERIFY_GAME_UNREAL"
+methods = ["game_unreal"]
+
+[required]
+apply_game_unreal = 2
+cpp_change = 2
+mobile_change = 2
+game_output_gameplay = 2

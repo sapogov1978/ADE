@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_EXPLORE"
+decision = "Какой новый вопрос возник?"
+result = "Выполните чужой повтор с чистого состояния. Укажите первый шаг, который нельзя восстановить."
+methods = ["game_explore"]
+
+[required]
+apply_game_explore = 3
+engineering_verification = 3

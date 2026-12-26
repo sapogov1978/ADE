@@ -1,0 +1,9 @@
+task = "GAME_PROTOTYPE"
+decision = "Как проверить самое рискованное правило до производства ресурсов?"
+result = "Сценарий прототипа с условием отказа от варианта. Опишите вывод и границу переноса на готовую игру."
+review_work = "VERIFY_GAME_PROTOTYPE"
+methods = ["game_prototype"]
+
+[required]
+apply_game_prototype = 2
+game_output_design = 2

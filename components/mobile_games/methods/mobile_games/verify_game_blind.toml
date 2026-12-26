@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_BLIND"
+decision = "Не выдана ли единичная реакция за свойство аудитории?"
+result = "Прочитайте только протокол и найдите первый момент влияния ведущего. Проверьте границы разрешённой записи."
+methods = ["game_blind"]
+
+[required]
+apply_game_blind = 3
+engineering_verification = 3

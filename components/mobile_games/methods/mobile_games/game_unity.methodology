@@ -1,0 +1,85 @@
+name = "game_unity"
+title = "Unity и C#. Доставка команды в фиксированный такт"
+version = "2.0.0"
+domain = "engineering"
+family = "game_unity"
+source = "https://docs.unity.cn/Packages/com.unity.inputsystem@1.6/manual/Touch.html"
+checked = "2026-12-26"
+when = ["unity_project", "input_actions"]
+exclude = ["missing_unity_project"]
+steps = "Снимите настройки Input System, Fixed Timestep и допустимого отставания. Проверьте зависимости в чистой копии. Зарегистрируйте получение команды и её порядковый номер. Сопоставьте с обновлением модели."
+output = "Сцена Unity, тесты редактора и запуска, журнал ввода и тактов"
+revisit = "Повторите проверку, если обновились Input System, редактор или настройки времени."
+trial = "Объект включили дважды. Одна команда даёт два действия только после повторного открытия сцены."
+
+[required]
+apply_game_unity = 2
+csharp_change = 2
+mobile_change = 2
+
+[evidence]
+target = "Сцена Unity, тесты редактора и запуска, журнал ввода и тактов"
+runs = []
+
+[practice]
+skill = "apply_game_unity"
+source_focus = "Unity Input System. Состояние касаний и EnhancedTouch. Раздел EnhancedTouch объясняет получение касаний. Порядок событий и режимы испытаний проверьте по версии проекта. В ссылках приведены версии пакетов для примера."
+principle = "Снимите настройки Input System, Fixed Timestep и допустимого отставания. Проверьте зависимости в чистой копии. Повторите на целевой сборке с серией догоняющих тактов и кадром без такта."
+terms = "Один кадр может включать несколько фиксированных обновлений или ни одного. Тип обработки ввода зависит от настроек проекта."
+inputs = "Версии проекта и пакета, карта действий, параметры времени и принятые примеры"
+limits = "Нет проекта Unity или подтверждения выбранного стека."
+fallback = "Вернитесь к выбору движка. Сохраните переносимые тестовые случаи."
+technique = "Снимите настройки Input System, Fixed Timestep и допустимого отставания. Проверьте зависимости в чистой копии. Зарегистрируйте получение команды и её порядковый номер. Сопоставьте с обновлением модели. Проверьте подключение и отключение слушателей при повторном включении объекта. В Edit Mode проверьте правило отдельно. В Play Mode проверьте связь объектов и сцены. Повторите на целевой сборке с серией догоняющих тактов и кадром без такта."
+example = "Короткое касание поступило между тактами. Очередь сохранила событие до единственного потребления."
+counterexample = "Чтение текущего признака нажатия в каждом FixedUpdate создаёт несколько запусков."
+pass = "Различены ошибочная подписка и повторное чтение. Есть тест на повторный вход и кадр с двумя тактами."
+
+[[practice.steps]]
+id = "observe"
+action = "Снимите настройки Input System, Fixed Timestep и допустимого отставания. Проверьте зависимости в чистой копии."
+output = "Паспорт запуска"
+check = "Не читают ли два обработчика одно и то же действие?"
+
+[[practice.steps]]
+id = "model"
+action = "Зарегистрируйте получение команды и её порядковый номер. Сопоставьте с обновлением модели."
+output = "Трасса ввода и тактов"
+check = "Пропадает ли короткое нажатие между двумя обновлениями?"
+
+[[practice.steps]]
+id = "compare"
+action = "Проверьте подключение и отключение слушателей при повторном включении объекта."
+output = "Журнал подписок"
+check = "Удвоилось ли действие после возврата?"
+
+[[practice.steps]]
+id = "challenge"
+action = "В Edit Mode проверьте правило отдельно. В Play Mode проверьте связь объектов и сцены."
+output = "Раздельные протоколы"
+check = "Что остаётся зависимым от устройства?"
+
+[[practice.steps]]
+id = "verify"
+action = "Повторите на целевой сборке с серией догоняющих тактов и кадром без такта."
+output = "Запись сборки"
+check = "Совпадает ли история с одобренными случаями?"
+
+[[practice.references]]
+url = "https://docs.unity.cn/Manual/ExecutionOrder.html"
+focus = "Unity. Порядок событий MonoBehaviour при загрузке и выполнении"
+
+[[practice.references]]
+url = "https://docs.unity.cn/Manual/TimeFrameManagement.html"
+focus = "Unity. Шаг времени, интервал физики и ограничение отставания"
+
+[[practice.references]]
+url = "https://docs.unity.cn/Packages/com.unity.test-framework@1.1/manual/edit-mode-vs-play-mode-tests.html"
+focus = "Unity Test Framework. Код приложения и различия режимов тестирования"
+
+[[practice.references]]
+url = "https://developer.android.com/games/engines/unity/unity-on-android"
+focus = "Android. Инструменты разработки для Unity"
+
+[[practice.references]]
+url = "https://docs.unity.cn/Manual/iphone-BuildProcess.html"
+focus = "Unity. Экспорт проекта и сборка в Xcode"

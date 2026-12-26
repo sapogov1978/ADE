@@ -56,7 +56,7 @@ python3 "$jebiga" new --team visitors
 | `--part engineering` | [Общие правила инженерной службы](../docs/engineering-guide.md). Область и состав определяет задача. |
 | `--part construction` | [Строительство](../docs/engineering/construction.md). Пример выбора проверки моделей — `--pick construction.coordination_issue`. |
 | `--part software` | Общие правила разработки и средство записи протоколов. Специальности доступны через `architecture`, `programming`, `frontend`, `backend`, `database`, `devops` и `quality`. |
-| `--part mobile_games` | [Игры для телефонов](../docs/engineering/mobile_games.md). Пример выбора проверки управления — `--pick mobile_games.game_input`. |
+| `--part mobile_games` | [Разработка игр](../docs/engineering/mobile_games.md). Подбор по материалам проекта показан в [трёх учебных случаях](../examples/mobile_games/scenarios.md). Для проверки управления укажите `--pick mobile_games.game_input`. |
 | `--part audit` | [Независимая проверка](audit/component.toml). Нужны кадровая служба и отдельный допуск аудитора. |
 | `--part planning` | [Работа над главами](planning/component.toml) и итоговая проверка. Включает `audit`. |
 | `--part publishing` | [Подготовка документов](../docs/publishing-guide.md). Включает `recruiting`. Выбранную процедуру добавляет `--pick publishing.ИМЯ`. |
@@ -101,7 +101,7 @@ stage_funnel = [
 
 Команда `compose` сохраняет проверенные файлы в `.jebiga/teams/ИМЯ/`. Команда `new --team ИМЯ` создаёт снимок в каталоге задачи. Для другой цели используйте новое имя. Команда `use ИМЯ` задаёт постоянный выбор только по вашему поручению. Для отмены выполните `use --none`. Чтобы передать свою сборку без установки, добавьте к `compose` параметр `--archive /путь/к/команде.zip`.
 
-В режиме Git части сценария читаются из одной ревизии. Для работы без Git установите [Core и модуль управления](../docs/core.md#сборка-команды-в-проекте), подключите каталог ролей и распакуйте `jebiga-components-0.26.0.zip` в `.jebiga/`. Для другого источника укажите `--from /путь/к/components` при просмотре и сборке.
+В режиме Git части сценария читаются из одной ревизии. Для работы без Git установите [Core и модуль управления](../docs/core.md#сборка-команды-в-проекте), подключите каталог ролей и распакуйте `jebiga-components-0.27.0.zip` в `.jebiga/`. Для другого источника укажите `--from /путь/к/components` при просмотре и сборке.
 
 ## Как добавить свою часть сценария
 

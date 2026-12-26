@@ -1,0 +1,10 @@
+task = "VERIFY_GAME_PHYSICS_STEP"
+decision = "Не изменяет ли сглаживание модель?"
+result = "Независимо восстановите баланс времени. Повторите тот же интервал с другой разбивкой кадров. Выполните независимый расчёт из исходных величин. Сверьте единицы и погрешность."
+methods = ["game_physics_step"]
+access = ["calculation_review"]
+
+[required]
+apply_game_physics_step = 3
+mobile_change = 2
+engineering_verification = 3

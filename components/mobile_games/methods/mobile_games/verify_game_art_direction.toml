@@ -1,0 +1,8 @@
+task = "VERIFY_GAME_ART_DIRECTION"
+decision = "Какие кадры требуют пересмотра?"
+result = "Удалите цвет, уменьшите кадр и совместите две цели. Проверьте сохранность приоритета."
+methods = ["game_art_direction"]
+
+[required]
+apply_game_art_direction = 3
+engineering_verification = 3
