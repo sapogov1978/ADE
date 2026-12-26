@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import teams
 
-from . import editions, governance, practice, publications
+from . import editions, governance, practice, publications, verification
 
 FIELDS = {
     *governance.FLAGS,
@@ -35,6 +35,7 @@ def commands(parser):
     cmd = parser.add_parser("compose", help="Собрать команду для одной цели")
     cmd.add_argument("name", nargs="?")
     cmd.add_argument("--list", action="store_true", help="Показать каталог. С --part сравнить методики компонента")
+    cmd.add_argument("--facts", type=Path, help="Сверить условия методик с наблюдениями и цитатами из файлов")
     cmd.add_argument("--from", dest="folder", type=Path, help="Каталог компонентов")
     cmd.add_argument("--goal", help="Цель и порядок работы")
     cmd.add_argument("--entry", help="Ведущая роль")
@@ -124,7 +125,18 @@ def validate_optional_files(data):
             seen.add(path)
 
 
-def method_options(part, read, state):
+def read_observations(path):
+    """Сверить наблюдения с материалами рядом с файлом. Не включать их в архив команды."""
+    data = json.loads(teams.checked(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not data or not all(isinstance(v, dict) and "status" in v for v in data.values()):
+        raise ValueError("Для --facts укажите наблюдения с полями status, source и quote.")
+    tracks = {"selection": {"facts": data}}
+    verification.facts(path.parent, tracks)
+    verification.equations(tracks)
+    return tracks
+
+
+def method_options(part, read, state, tracks):
     """Показать условия выбора до сборки. Ответы контрольных заданий остаются в пакетах."""
     files = {
         path: read(part["name"] + "/" + path)
@@ -132,11 +144,19 @@ def method_options(part, read, state):
         for path in paths if path.endswith(".methodology")
     }
     editions.apply(state, files)
-    options = {}
+    methods = {}
     for path, raw in sorted(files.items()):
         item = governance.method(raw, Path(path).name)
         if "practice" not in item:
             raise ValueError("Для выбранной методики нужна процедура practice.")
+        methods[item["name"]] = item
+    result = {}
+    if tracks:
+        assessment = governance.assess(methods, tracks)["selection"]
+        methods = {key: methods[key] for key in assessment["options"]}
+        result["method_gaps"] = assessment["gaps"]
+    options = result["method_options"] = {}
+    for item in methods.values():
         options[item["name"]] = {
             key: item[key] for key in ("title", "version", "when", "exclude", "output", "required")
         } | {key: item["practice"][key] for key in ("inputs", "limits")}
@@ -145,10 +165,10 @@ def method_options(part, read, state):
             options[item["name"]]["source_focus"] = item["practice"]["source_focus"]
         if "evidence" in item:
             options[item["name"]]["evidence"] = item["evidence"]
-    return options
+    return result
 
 
-def listing(keys, read, *, selected=(), state=None):
+def listing(keys, read, *, selected=(), state=None, tracks=None):
     parts, formats = {}, {}
     if selected:
         keys = [name + "/component.toml" for name in selected]
@@ -166,7 +186,7 @@ def listing(keys, read, *, selected=(), state=None):
             if part.get("optional_methods"):
                 parts[part["name"]]["optional_methods"] = sorted(part["optional_methods"])
                 if selected:
-                    parts[part["name"]]["method_options"] = method_options(part, read, state)
+                    parts[part["name"]].update(method_options(part, read, state, tracks))
         elif file.parent.name == "publications" and file.suffix == ".publication":
             spec = publications.template(read(path), file.name)
             formats[spec["name"]] = spec["title"]
@@ -332,7 +352,10 @@ def build(args, read, extensions=None):
 def run(api, repo, args):
     rev = api.revision(repo)
     keys, read = source(api, repo, rev, args.folder)
+    tracks = read_observations(args.facts) if args.facts else None
     if args.list:
+        if tracks and not args.part:
+            raise ValueError("Для подбора по --facts укажите --part.")
         if any(
             (
                 args.name,
@@ -349,9 +372,21 @@ def run(api, repo, args):
         ):
             raise ValueError("С --list можно указать --part для сравнения методик и --from для выбора каталога.")
         selected = teams.strings(vars(args), "part", teams.NAME)
-        return listing(keys, read, selected=selected, state=api.STATE)
+        return listing(keys, read, selected=selected, state=api.STATE, tracks=tracks)
+    if tracks and (not args.pick or args.method):
+        raise ValueError("Проверка --facts при сборке требует --pick и не поддерживает --method.")
     team, parts = build(args, read, api.STATE / "extensions")
     editions.apply(api.STATE, team.files)
+    if tracks:
+        packages = practice.catalog(team.files)
+        picked = {option.split(".")[1] for option in args.pick}
+        methods = {key: packages[key] for key in sorted(picked)}
+        assessment = governance.assess(methods, tracks)["selection"]
+        for key in methods:
+            if key not in assessment["options"]:
+                gap = assessment["gaps"].get(key, {"missing": methods[key]["when"], "excluded": []})
+                reasons = ", ".join(gap["missing"] + gap["excluded"])
+                raise ValueError(f"Условия применения не выполнены — {key}. Проверьте {reasons}.")
     if args.archive:
         api.validate_team(team, *api.current_catalog(repo, rev))
         buffer = BytesIO()

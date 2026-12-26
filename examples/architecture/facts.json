@@ -1,0 +1,32 @@
+{
+  "alternative_styles": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Допустимы общий выпуск, модули в одном приложении и отдельные сервисы."
+  },
+  "delivery_constraints": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Обновление должно допускать возврат прежней версии кассы."
+  },
+  "external_dependency": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Касса принимает бронь через внешний платёжный шлюз."
+  },
+  "stable_use_case": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Сценарий подтверждения брони закреплён контрактом."
+  },
+  "repeated_rule": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Касса и сайт публикуют предел размера группы."
+  },
+  "change_examples": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "При смене правила продажи текст сайта однажды остался прежним."
+  }
+}

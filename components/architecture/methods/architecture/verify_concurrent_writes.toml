@@ -1,0 +1,8 @@
+task = "VERIFY_CONCURRENT_WRITES"
+decision = "Приводит ли снятие защиты к обнаруживаемому нарушению?"
+result = "Повторите расписание с разными строками и тем же ограничением. Прервите соединение после фиксации. Проверьте итог и однократность внешнего эффекта. Приложите собственные наблюдения по каждому шагу."
+methods = ["concurrent_writes"]
+
+[required]
+engineering_verification = 3
+apply_concurrent_writes = 3

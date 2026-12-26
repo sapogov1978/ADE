@@ -1,0 +1,8 @@
+task = "VERIFY_KNOWLEDGE_OWNERSHIP"
+decision = "Как отменить ошибочное объединение без потери истории?"
+result = "Измените одно правило при неизменном втором. Подставьте старую копию и проверьте, что она не получит права на окончательное решение. Приложите собственные наблюдения по каждому шагу."
+methods = ["knowledge_ownership"]
+
+[required]
+engineering_verification = 3
+apply_knowledge_ownership = 3

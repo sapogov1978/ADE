@@ -1,0 +1,8 @@
+task = "VERIFY_SERVICE_BOUNDARIES"
+decision = "Какой зависимый компонент пришлось выпускать вместе с кандидатом?"
+result = "Оставьте старого потребителя и верните предыдущую версию сервиса после записи новых данных. Проверьте потерю ответа и возможность сверки. Приложите собственные наблюдения по каждому шагу."
+methods = ["service_boundaries"]
+
+[required]
+engineering_verification = 3
+apply_service_boundaries = 3

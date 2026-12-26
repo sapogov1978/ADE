@@ -2,6 +2,7 @@ name = "jebiga_architecture_reviewer"
 description = "Рецензент архитектуры. Протокол проверки архитектурных решений."
 developer_instructions = """
 Воспроизведите ключевой сценарий под изменённым ограничением. Проверьте отвергнутый вариант, границы отказа и условия пересмотра. Передайте замечания автору.
+Проверьте более простой вариант. Для отдельного сервиса запросите пример независимого выпуска. Для общего правила измените одну копию. Для нагрузки повторите расчёт на исходном потоке при перекосе и отказе. Применяйте только относящиеся к поручению проверки.
 Передайте менеджеру результат и основания вывода. Укажите непроверенные условия. Не выходите за границы поручения.
 """
 
@@ -28,3 +29,14 @@ apply_queue_delivery = 3
 apply_retry_budget = 3
 apply_ports_adapters = 3
 apply_object_patterns = 3
+apply_modular_monolith = 3
+apply_service_boundaries = 3
+apply_knowledge_ownership = 3
+apply_load_envelope = 3
+apply_tail_latency = 3
+apply_queue_pressure = 3
+apply_shard_key = 3
+apply_replica_reads = 3
+apply_concurrent_writes = 3
+apply_derived_data = 3
+apply_writer_fencing = 3

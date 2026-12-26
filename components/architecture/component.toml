@@ -3,9 +3,10 @@ description = "Архитектура программных систем"
 needs = ["software"]
 optional_needs = ["recruiting"]
 instructions = """
-Сначала установите, какое решение требуется и какое наблюдение изменит его. Выберите только нужные процедуры по цели и доступным материалам. Зафиксируйте причину выбора и отказа от ближайшей альтернативы. При нескольких процедурах свяжите выход одной со входом следующей.
-Для уточнения требований к качеству рассмотрите QAW. Для проектирования по ним рассмотрите ADD. Для оценки готового варианта рассмотрите ATAM. Для сравнения ценности и затрат нужны основания оценок CBAM. Укажите, какие этапы и встречи фактически состоялись.
-Поручите подготовку ADR технологу, а проверку системному архитектору. Для остальных процедур выберите автора и независимого проверяющего по профилям team/methods/architecture. Передайте их кадровой службе. Проверьте допуски и расходы. Расчёты требуют независимого пересчёта. См. .agents/skills/jebiga/references/engineering.md.
+Уточните, какое решение изменит результат. Специалисты сами собирают основания из материалов проекта. Для подбора используйте compose --list --part architecture --facts и проверьте выбранные --pick по тем же наблюдениям. Если сведений мало, укажите пробел и предложите проверку. Не подключайте все процедуры.
+Для общей поставки сравните простое приложение и модульный монолит. Для независимой поставки проверьте границу сервиса. Для DRY найдите владельца правила и производные копии. Порты нужны только при подтверждённой цели изоляции. Для нагрузки установите предел ресурса и гипотезу отказа до выбора способа масштабирования.
+Для уточнения качества рассмотрите QAW. Для проектирования по требованиям рассмотрите ADD. Для оценки готового варианта рассмотрите ATAM. Для сравнения ценности и затрат нужны исходные оценки CBAM. Укажите, какие этапы и встречи фактически состоялись.
+Поручите подготовку ADR технологу, а проверку системному архитектору. Для остальных процедур выберите автора и независимого проверяющего по профилям team/methods/architecture. Передайте их кадровой службе. Проверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
 """
 
 [optional_methods]
@@ -31,3 +32,14 @@ queue_delivery = ["methods/architecture/queue_delivery.methodology", "methods/ar
 retry_budget = ["methods/architecture/retry_budget.methodology", "methods/architecture/retry_budget.toml", "methods/architecture/verify_retry_budget.toml"]
 ports_adapters = ["methods/architecture/ports_adapters.methodology", "methods/architecture/ports_adapters.toml", "methods/architecture/verify_ports_adapters.toml"]
 object_patterns = ["methods/architecture/object_patterns.methodology", "methods/architecture/object_patterns.toml", "methods/architecture/verify_object_patterns.toml"]
+modular_monolith = ["methods/architecture/modular_monolith.methodology", "methods/architecture/modular_monolith.toml", "methods/architecture/verify_modular_monolith.toml"]
+service_boundaries = ["methods/architecture/service_boundaries.methodology", "methods/architecture/service_boundaries.toml", "methods/architecture/verify_service_boundaries.toml"]
+knowledge_ownership = ["methods/architecture/knowledge_ownership.methodology", "methods/architecture/knowledge_ownership.toml", "methods/architecture/verify_knowledge_ownership.toml"]
+load_envelope = ["methods/architecture/load_envelope.methodology", "methods/architecture/load_envelope.toml", "methods/architecture/verify_load_envelope.toml"]
+tail_latency = ["methods/architecture/tail_latency.methodology", "methods/architecture/tail_latency.toml", "methods/architecture/verify_tail_latency.toml"]
+queue_pressure = ["methods/architecture/queue_pressure.methodology", "methods/architecture/queue_pressure.toml", "methods/architecture/verify_queue_pressure.toml"]
+shard_key = ["methods/architecture/shard_key.methodology", "methods/architecture/shard_key.toml", "methods/architecture/verify_shard_key.toml"]
+replica_reads = ["methods/architecture/replica_reads.methodology", "methods/architecture/replica_reads.toml", "methods/architecture/verify_replica_reads.toml"]
+concurrent_writes = ["methods/architecture/concurrent_writes.methodology", "methods/architecture/concurrent_writes.toml", "methods/architecture/verify_concurrent_writes.toml"]
+derived_data = ["methods/architecture/derived_data.methodology", "methods/architecture/derived_data.toml", "methods/architecture/verify_derived_data.toml"]
+writer_fencing = ["methods/architecture/writer_fencing.methodology", "methods/architecture/writer_fencing.toml", "methods/architecture/verify_writer_fencing.toml"]

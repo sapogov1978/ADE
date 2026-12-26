@@ -18,7 +18,7 @@ class ArchitectTests(unittest.TestCase):
         library = check_methods.packages()
         index = (ROOT / "docs/engineering/architecture.md").read_text(encoding="utf-8")
         guides = dict(check_methods.architecture_guides(library))
-        self.assertEqual(len(guides), 22)
+        self.assertEqual(len(guides), 33)
         self.assertEqual(set(guides), set((ROOT / "docs/engineering/architecture").glob("*.md")))
         actions, trials = set(), set()
         for file, body in guides.items():
@@ -155,3 +155,79 @@ class ArchitectTests(unittest.TestCase):
         for change in ({"consumer_ack": {**basis, "status": "unknown"}}, {"synchronous_only": basis}):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "queue_delivery"):
                 check_methods.governance.assess(methods, {"restart": {**track, "facts": observations | change}})
+
+    def test_evidence_filters_and_checks_method_selection(self):
+        c = test_releases.TestReleases()
+        self.addCleanup(c.doCleanups)
+        c.setUp()
+        c.run_cli(ROOT / "install.py", "--core", "--module", c.module, ".")
+        c.run_cli(c.cli, "install-roles", c.package)
+        case = ROOT / "examples/architecture"
+        facts = c.home / "facts.json"
+        brief = c.home / "brief.md"
+        brief.write_bytes((case / "brief.md").read_bytes())
+        observations = json.loads((case / "facts.json").read_text(encoding="utf-8"))
+        facts.write_text(json.dumps(observations), encoding="utf-8")
+        command = (c.cli, "compose", "--from", c.components, "--facts", facts)
+        build = (*command, "booking", "--goal", "Сравнить варианты", "--entry", "jebiga_project_manager",
+                 "--service", "jebiga_staffing", "--pick", "architecture.style_fit")
+        ports = ("--pick", "architecture.ports_adapters")
+
+        def shortlist():
+            result = c.run_cli(*command, "--list", "--part", "architecture")
+            return json.loads(result)["parts"]["architecture"]
+
+        choices = shortlist()
+        self.assertEqual(set(choices["method_options"]), {"style_fit", "knowledge_ownership"})
+        self.assertEqual(choices["method_gaps"]["ports_adapters"]["missing"], ["isolation_need"])
+        self.assertIn("isolation_need", c.run_cli(*build, *ports, fail=True))
+        quote = "Нужен запуск проверки брони без подключения к шлюзу."
+        record = dict(source=brief.name, quote=quote, status="confirmed")
+        observations["isolation_need"] = record
+        facts.write_text(json.dumps(observations))
+        self.assertIn("цитат", c.run_cli(*build, *ports, fail=True))
+        brief.write_text(brief.read_text() + "\n" + quote + "\n")
+        for status in ("unknown", "conflict", "absent"):
+            observations["isolation_need"] = {**record, "status": status}
+            facts.write_text(json.dumps(observations))
+            self.assertNotIn("ports_adapters", shortlist()["method_options"])
+        observations["isolation_need"] = record
+        facts.write_text(json.dumps(observations))
+        self.assertIn("ports_adapters", shortlist()["method_options"])
+        c.run_cli(*build, *ports)
+        c.run_cli(c.cli, "new", "--team", "booking")
+        paths = list((c.first / "team/methods/architecture").glob("*.methodology"))
+        self.assertEqual({file.stem for file in paths}, {"style_fit", "ports_adapters"})
+        for file in (c.first / "team").rglob("*"):
+            if file.is_file():
+                self.assertNotIn(quote.encode(), file.read_bytes())
+        c.run_cli(*command, "--list", fail=True)
+        c.run_cli(*command, "empty", "--part", "architecture", fail=True)
+
+    def test_alternatives_load_and_data_are_distinct_decisions(self):
+        library = check_methods.packages()
+        methods = {f.stem: library[f.stem] for f in
+                   (ROOT / "components/architecture/methods/architecture").glob("*.methodology")}
+        basis = dict(status="confirmed", source="case.md", quote="Наблюдение в учебном случае")
+
+        def eligible(*keys):
+            tracks = {"choice": {"facts": dict.fromkeys(keys, basis)}}
+            return set(check_methods.governance.assess(methods, tracks)["choice"]["options"])
+
+        self.assertEqual(eligible("single_release", "domain_responsibilities"), {"modular_monolith"})
+        self.assertFalse(eligible("service_candidate", "independent_change", "inseparable_commit"))
+        self.assertEqual(eligible("service_candidate", "independent_change"), {"service_boundaries"})
+        self.assertFalse(eligible("repeated_rule", "change_examples", "unrelated_intents"))
+        self.assertEqual(eligible("workload_profile", "service_objectives"), {"load_envelope"})
+        self.assertFalse(eligible("key_distribution", "access_paths", "no_key_observations"))
+        for name in ("load_envelope", "queue_pressure", "tail_latency", "shard_key"):
+            self.assertTrue(methods[name]["calculation_required"])
+
+    def test_peak_model_and_delayed_requests(self):
+        program = ROOT / "examples/architecture/load.py"
+        run = subprocess.run([sys.executable, "-I", str(program)], check=True, text=True, capture_output=True)
+        lines = run.stdout.splitlines()
+        self.assertEqual(len(lines), 7)
+        for line, expected in zip(lines, ("-40", "1000", "50", "нет", "(10, 10, 10, 1)", "(10, 10, 200, 2)",
+                                          "([700, 100, 100, 100], [250, 250, 250, 250], 4)"), strict=True):
+            self.assertTrue(line.endswith(" " + expected), line)

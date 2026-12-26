@@ -1,6 +1,6 @@
 {
   "name": "management",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "api": 1,
   "files": [
     "scripts/policy/__init__.py",
