@@ -50,10 +50,10 @@ def build_chat(output):
             install.install(project, core=True, module="management", chat=True)
         contents = {p.relative_to(project).as_posix(): p.read_bytes()
                     for p in project.rglob("*") if p.is_file()}
-        for kind, version in (("roles", "0.31.0"), ("expertise", "0.2.0")):
+        for kind, version in (("roles", "0.32.0"), ("expertise", "0.3.0")):
             _, data, _ = build_catalog(project, version, kind)
             contents[f".jebiga/{jebiga.PACKS[kind][1]}/{version}.json"] = data
-        _, components, _ = build_components(project, "0.27.0")
+        _, components, _ = build_components(project, "0.28.0")
         with ZipFile(BytesIO(components)) as bundle:
             for entry in bundle.namelist():
                 contents[".jebiga/" + teams.relative(entry)] = bundle.read(entry)
@@ -64,6 +64,9 @@ def build_chat(output):
     for name in ("selection/brief.md", "selection/tube.json", "selection/path.json", "selection/study.json",
                  "rules.md", "model.md", "stack.md", "cases.json", "decision.toml", "check.py", "trials.py"):
         example = "examples/mobile_games/" + name
+        contents[example] = teams.checked(ROOT / example).read_bytes()
+    for name in ("README.md", "lab.py", "layout.c", "brief.md", "input.json", "export.json", "cavity.json"):
+        example = "examples/handmade/" + name
         contents[example] = teams.checked(ROOT / example).read_bytes()
     contents["START.md"] = (ROOT / "docs/chat-start.md").read_bytes()
     contents["LICENSE"] = (ROOT / "LICENSE").read_bytes()

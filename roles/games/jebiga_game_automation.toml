@@ -20,3 +20,5 @@ csharp_change = 2
 gdscript_change = 2
 cpp_change = 2
 apply_test_first = 2
+apply_hm_walk = 2
+prepare_replay = 2

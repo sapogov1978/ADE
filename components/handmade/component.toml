@@ -1,0 +1,16 @@
+name = "handmade"
+description = "Инженерные методы Handmade"
+needs = ["software"]
+optional_needs = ["recruiting"]
+instructions = """
+Подберите процедуру по вопросу и подтверждённым наблюдениям. Для каждого решения укажите конкретную процедуру, например --pick handmade.hm_replay. Отдельно определите автора и проверяющего. Для обучения назначайте одноимённую экспертизу конкретному сотруднику в пределах полномочий. Для допуска нужны доказательства по актуальной процедуре.
+Профили описывают подготовку вывода и проверку в разрешённой среде. Права и допуск проверьте отдельно. Изменение продукта требует задания на соответствующий язык и область. До переноса механики в игровой код получите согласованные правила, модель и контрольные примеры. Отделите модельный опыт от проверки продукта. Не делайте вывод о производительности по чужим измерениям.
+"""
+
+[optional_methods]
+hm_compress = ["methods/handmade/hm_compress.methodology", "methods/handmade/hm_compress.toml", "methods/handmade/verify_hm_compress.toml"]
+hm_replay = ["methods/handmade/hm_replay.methodology", "methods/handmade/hm_replay.toml", "methods/handmade/verify_hm_replay.toml"]
+hm_walk = ["methods/handmade/hm_walk.methodology", "methods/handmade/hm_walk.toml", "methods/handmade/verify_hm_walk.toml"]
+hm_minkowski = ["methods/handmade/hm_minkowski.methodology", "methods/handmade/hm_minkowski.toml", "methods/handmade/verify_hm_minkowski.toml"]
+hm_layout = ["methods/handmade/hm_layout.methodology", "methods/handmade/hm_layout.toml", "methods/handmade/verify_hm_layout.toml"]
+hm_repeat = ["methods/handmade/hm_repeat.methodology", "methods/handmade/hm_repeat.toml", "methods/handmade/verify_hm_repeat.toml"]

@@ -1,0 +1,9 @@
+task = "HM_COMPRESS"
+decision = "У двух участков одно правило или только одинаковая запись?"
+result = "Карта общего действия и раздельных изменений. Обоснуйте выделение или сохранение двух операций. Укажите границы изменения и план возврата."
+review_work = "VERIFY_HM_COMPRESS"
+methods = ["hm_compress"]
+
+[required]
+apply_hm_compress = 2
+prepare_code_study = 2

@@ -21,3 +21,4 @@ apply_game_soak = 2
 csharp_change = 2
 gdscript_change = 2
 cpp_change = 2
+apply_hm_repeat = 3

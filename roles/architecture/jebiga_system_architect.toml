@@ -48,3 +48,5 @@ apply_replica_reads = 2
 apply_concurrent_writes = 2
 apply_derived_data = 2
 apply_writer_fencing = 2
+apply_hm_compress = 2
+prepare_code_study = 2

@@ -1,0 +1,9 @@
+task = "HM_MINKOWSKI"
+decision = "Пересекаются ли две выпуклые фигуры в заданный момент?"
+result = "Геометрическая модель и протокол проверки границы. Сверьте прямоугольники по интервалам обеих осей. Поменяйте тела местами и выполните общий перенос."
+review_work = "VERIFY_HM_MINKOWSKI"
+methods = ["hm_minkowski"]
+
+[required]
+apply_hm_minkowski = 2
+game_output_math = 2

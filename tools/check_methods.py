@@ -91,6 +91,8 @@ def render(library):
         lines += ["", "## " + title, ""]
         if domain == "engineering":
             lines += ["[Справочник инженерной службы](engineering-guide.md)", ""]
+        if folder == "handmade/methods/handmade":
+            lines += ["[Подбор процедуры и примеры](engineering/handmade.md)", ""]
         if domain == "marketing":
             lines += ["[Команда выбирает методики](marketing-guide.md#как-команда-выбирает-методику) по цели и данным задачи.", ""]
         if domain == "staffing":
@@ -124,6 +126,10 @@ def game_guides(library):
     yield from engineering_guides(library, "mobile_games", "Разработка игр")
 
 
+def handmade_guides(library):
+    yield from engineering_guides(library, "handmade", "Инженерные методы Handmade")
+
+
 def engineering_guides(library, section, heading):
     """Собрать страницы из процедур и обоих профилей той же редакции."""
     folder = ROOT / "components" / section / "methods" / section
@@ -143,7 +149,7 @@ def engineering_guides(library, section, heading):
             "## Границы применения", "", proc["terms"], "",
             "**Исходные данные**", "", proc["inputs"], "",
             "**Ограничения и другой способ работы**", "", proc["limits"], "", proc["fallback"], "",
-            "## Порядок работы в JEBIGA" if section == "mobile_games" else "## Порядок работы", "",
+            "## Порядок работы в JEBIGA" if section in ("mobile_games", "handmade") else "## Порядок работы", "",
             "| Шаг | Действие | Что сохранить | Как проверить |", "| ---: | --- | --- | --- |",
         ]
         for number, step in enumerate(proc["steps"], 1):
@@ -169,7 +175,7 @@ def engineering_guides(library, section, heading):
                       row["trial"], "", "**Критерий зачёта**", "", proc["pass"], "",
                       "## Дополнительные источники", ""])
         lines.extend(f'- [{ref["focus"]}]({ref["url"]})' for ref in links[1:])
-        if section == "mobile_games":
+        if section in ("mobile_games", "handmade"):
             conditions = ", ".join(f"`{key}`" for key in row["when"])
             exclusions = ", ".join(f"`{key}`" for key in row["exclude"])
             lines.extend(["", "## Подбор по материалам проекта", "",
@@ -185,6 +191,9 @@ def engineering_guides(library, section, heading):
                     lines.extend(["", "Свяжите с решением отдельные файлы правил, модели и контрольных случаев."])
         lines.extend(["", f'[Пакет]({prefix}/{file.name}) · [Задание автора]({prefix}/{name}.toml) · '
                           f'[Задание проверяющего]({prefix}/verify_{name}.toml)'])
+        if section == "handmade":
+            lines.extend(["", f'[Экспертиза для обучения](../../../expertise/{name}.toml) · '
+                          '[Учебный стенд](../../../examples/handmade/README.md)'])
         yield ROOT / "docs/engineering" / section / (name + ".md"), "\n".join(lines) + "\n"
 
 
@@ -194,7 +203,8 @@ def main():
     parser.add_argument("--online", action="store_true", help="Сверить страницы из проверенного репозитория")
     args = parser.parse_args()
     library = packages()
-    guides = {GUIDE: render(library), **dict(architecture_guides(library)), **dict(game_guides(library))}
+    guides = {GUIDE: render(library), **dict(architecture_guides(library)), **dict(game_guides(library)),
+              **dict(handmade_guides(library))}
     for path, guide in guides.items():
         if args.write:
             path.parent.mkdir(parents=True, exist_ok=True)

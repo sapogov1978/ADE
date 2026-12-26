@@ -1,0 +1,12 @@
+{
+  "similar_fragments": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Экспорт и просмотр используют разбор строки по запятой."
+  },
+  "behavior_examples": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "В строке «а,» экспорт сохраняет оба поля. Просмотр показывает одно."
+  }
+}

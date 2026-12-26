@@ -108,7 +108,7 @@ git config --local user.email "dev@example.org"
 
 Оглавление, аннотация и карточка издателя помогают найти публикацию и уточнить редакцию. Если доступна только карточка, найдите содержательный источник или оставьте вывод открытым. При проверке пакета откройте указанный раздел и сопоставьте его с решением автора. Монитор проверяет доступность и изменения материала. Проверяющий оценивает смысл.
 
-После изменения пакета выполните `python3 tools/check_methods.py --write`. Команда проверит структуру пакетов, компетенции и уровни. Она обновит [таблицу источников](method-sources.md), страницы [архитектора](engineering/architecture.md) и [разработки игр](engineering/mobile_games.md). Команда без параметров проверяет совпадение таблицы с пакетами без доступа к сети. Эта проверка входит в набор тестов.
+После изменения пакета выполните `python3 tools/check_methods.py --write`. Команда проверит структуру пакетов, компетенции и уровни. Она обновит [таблицу источников](method-sources.md), страницы [архитектора](engineering/architecture.md), [разработки игр](engineering/mobile_games.md) и [Handmade](engineering/handmade.md). Команда без параметров проверяет совпадение таблицы с пакетами без доступа к сети. Эта проверка входит в набор тестов.
 
 Для проверки поставки выполните `python3 tools/check_methods.py --online` из проверенной копии репозитория. Для проекта используйте [службу обновления методик](../.agents/skills/jebiga/references/knowledge.md). Команды используют один монитор. Он читает адреса HTTPS из пакетов, сверяет видимый текст HTML и контрольную сумму PDF. Допустимы переходы на том же сайте и переход с doi.org на открытый адрес издателя по HTTPS. Максимальный размер ответа составляет 16 МиБ.
 
@@ -127,7 +127,7 @@ git config --local user.email "dev@example.org"
 Для подготовки официального выпуска или сборки прежней версии укажите отдельный каталог через `--output`. Например, выполните `python3 tools/build_release.py --core --output ~/JEBIGA-releases`. В этом каталоге сохраняются разные версии. Сборка не публикует файлы на GitHub.
 
 ```sh
-python3 tools/build_release.py --core --module management --roles 0.22.0 --expertise 0.2.0 --components 0.17.0 --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
+python3 tools/build_release.py --core --module management --roles 0.32.0 --expertise 0.3.0 --components 0.28.0 --adapter codex --adapter ollama --adapter qwen --adapter grok --adapter deepseek --adapter claude --adapter gemini
 python3 tools/build_release.py --agent jebiga_project_manager --agent jebiga_business_analyst --agent jebiga_staffing
 ```
 
@@ -147,6 +147,6 @@ PYTHONPATH=.agents/skills/jebiga/scripts python3 -c 'from pathlib import Path; i
 
 Чтобы добавить специалиста, внесите его TOML в `roles/` и выпустите только каталог. Формат `jebiga-roles/1` содержит версию и полные профили ролей. Установка отклоняет несовместимый формат, повторный выпуск с изменённым содержимым, понижение версии и потерю роли.
 
-Для нового выпуска экспертиз достаточно команды `python3 tools/build_release.py --expertise 0.2.0`. Сборка сверяет совместимые роли с каталогом и создаёт пакет формата `jebiga-expertise/1`. Каталог накопительный. [Команды установки и назначения](core.md#экспертизы-агентов) доступны в руководстве Core.
+Для нового выпуска экспертиз достаточно команды `python3 tools/build_release.py --expertise 0.3.0`. Сборка сверяет совместимые роли с каталогом и создаёт пакет формата `jebiga-expertise/1`. Каталог накопительный. [Команды установки и назначения](core.md#экспертизы-агентов) доступны в руководстве Core.
 
 [Граф репозитория](../graphify-out/README.md) · [Каталог ролей](../roles/) · [Работа с JEBIGA](usage.md)

@@ -1,0 +1,8 @@
+task = "VERIFY_HM_WALK"
+decision = "Какой обработчик пропускает короткая проверка?"
+result = "Повторите проход с другой стороны. Найдите первое отличие в последовательности команд. Подтвердите отрицательный пример."
+methods = ["hm_walk"]
+
+[required]
+engineering_verification = 3
+apply_hm_walk = 3

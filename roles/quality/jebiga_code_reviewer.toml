@@ -37,3 +37,5 @@ apply_layout_reflow = 3
 apply_request_repeat = 3
 apply_page_cursor = 3
 apply_service_deadline = 3
+apply_hm_compress = 3
+apply_hm_layout = 3

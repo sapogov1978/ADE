@@ -1,0 +1,8 @@
+task = "VERIFY_HM_COMPRESS"
+decision = "Сохранится ли поведение независимого потребителя?"
+result = "Измените только одно требование. Сверьте порядок вызовов, исключения и состояние второй ветви."
+methods = ["hm_compress"]
+
+[required]
+engineering_verification = 3
+apply_hm_compress = 3

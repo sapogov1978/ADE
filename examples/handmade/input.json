@@ -1,0 +1,32 @@
+{
+  "state_snapshot": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Стенд сохраняет угол ракетки перед серией команд."
+  },
+  "ordered_inputs": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Команды имеют номер такта и порядковый номер внутри такта."
+  },
+  "isolated_replay": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Внешние операции на стенде отключены."
+  },
+  "movement_contract": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "При переходе через 0° ракетка движется по кратчайшей дуге."
+  },
+  "input_driver": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Стенд принимает команды через обработчик ввода."
+  },
+  "boundary_cases": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Сравниваем переходы 359° → 1° и 1° → 359°."
+  }
+}

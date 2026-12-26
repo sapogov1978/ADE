@@ -17,3 +17,5 @@ apply_rust_features = 2
 apply_request_repeat = 2
 apply_page_cursor = 2
 apply_service_deadline = 2
+prepare_code_study = 2
+prepare_timing = 2

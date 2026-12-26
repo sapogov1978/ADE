@@ -14,3 +14,5 @@ apply_game_assets = 2
 game_output_performance = 2
 apply_game_soak = 3
 engineering_verification = 3
+apply_hm_repeat = 2
+prepare_timing = 2

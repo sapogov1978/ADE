@@ -1,0 +1,8 @@
+task = "VERIFY_HM_REPLAY"
+decision = "Действительно ли ошибка связана с порядком команд?"
+result = "Восстановите снимок независимо. Поменяйте порядок двух команд и проверьте чувствительность сравнения."
+methods = ["hm_replay"]
+
+[required]
+engineering_verification = 3
+apply_hm_replay = 3

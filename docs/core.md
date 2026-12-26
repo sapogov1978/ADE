@@ -104,7 +104,7 @@ python3 .agents/skills/jebiga/scripts/jebiga.py list
 
 ## Экспертизы агентов
 
-Для установки независимого выпуска выполните `python3 .agents/skills/jebiga/scripts/jebiga.py install-expertise /path/to/jebiga-expertise-0.2.0.json`. Пакеты находятся в `.jebiga/expertise-catalogs/`. Назначения зависят от задачи и роли. Сценарий также может содержать собственные методики.
+Для установки независимого выпуска выполните `python3 .agents/skills/jebiga/scripts/jebiga.py install-expertise /path/to/jebiga-expertise-0.3.0.json`. Пакеты находятся в `.jebiga/expertise-catalogs/`. Назначения зависят от задачи и роли. Сценарий также может содержать собственные методики.
 
 ## Модуль управления
 

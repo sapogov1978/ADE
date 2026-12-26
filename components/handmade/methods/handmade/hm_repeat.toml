@@ -1,0 +1,9 @@
+task = "HM_REPEAT"
+decision = "Какова лучшая наблюдаемая стоимость одной операции?"
+result = "Протокол измерений и границы применимости. Ограничьте вывод измеренной сборкой и режимом. Укажите, какие данные нужны для решения о выпуске."
+review_work = "VERIFY_HM_REPEAT"
+methods = ["hm_repeat"]
+
+[required]
+apply_hm_repeat = 2
+prepare_timing = 2

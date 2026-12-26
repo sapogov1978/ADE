@@ -81,6 +81,10 @@ class ChatTests(unittest.TestCase):
         with ZipFile(package) as z:
             self.assertEqual(z.read("JEBIGA/LICENSE"), (ROOT / "LICENSE").read_bytes())
             self.assertIn("JEBIGA/START.md", z.namelist())
+            for example in (ROOT / "examples/handmade").iterdir():
+                if example.is_file() and example.suffix in {".md", ".json", ".c", ".py"}:
+                    key = "JEBIGA/" + example.relative_to(ROOT).as_posix()
+                    self.assertEqual(z.read(key), example.read_bytes())
             for name in ("selection/tube.json", "selection/brief.md", "rules.md", "trials.py"):
                 example = Path("examples/mobile_games") / name
                 self.assertEqual(z.read("JEBIGA/" + example.as_posix()), (ROOT / example).read_bytes())
@@ -100,6 +104,8 @@ class ChatTests(unittest.TestCase):
         cli("language", "ru")
         self.assertIn("jebiga_business_analyst", cli("list"))
         self.assertIn("interview", json.loads(cli("compose", "--list"))["parts"])
+        options = json.loads(cli("compose", "--list", "--part", "handmade", "--facts", "examples/handmade/input.json"))
+        self.assertEqual(set(options["parts"]["handmade"]["method_options"]), {"hm_replay", "hm_walk"})
         cli("compose", "visitors", "--goal", "Выяснить причину пропусков", "--entry", "jebiga_project_manager",
             "--member", "jebiga_business_analyst", "--service", "jebiga_staffing", "--part", "coordination",
             "--part", "interview")

@@ -21,3 +21,4 @@ game_output_devices = 2
 apply_game_interrupt = 2
 apply_android_delivery = 3
 apply_ios_delivery = 3
+apply_hm_replay = 3

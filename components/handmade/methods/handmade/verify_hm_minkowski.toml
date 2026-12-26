@@ -1,0 +1,9 @@
+task = "VERIFY_HM_MINKOWSKI"
+decision = "Отделено ли касание от проникновения и остановки поиска?"
+result = "Рассчитайте проекции по осям отдельно. Проверьте касание вершиной, общий перенос и случай зазора. Пересчитайте величины по первичным данным. Укажите единицы и допустимую погрешность."
+methods = ["hm_minkowski"]
+access = ["calculation_review"]
+
+[required]
+engineering_verification = 3
+apply_hm_minkowski = 3

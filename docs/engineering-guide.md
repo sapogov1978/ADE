@@ -9,6 +9,7 @@ flowchart TD
     build --> info["Задание, модели и объёмы"]
     build --> stages["План работ и передача"]
     software --> architecture["Архитектура"]
+    software --> handmade["Инженерные методы Handmade"]
     software --> programming["Программирование"]
     software --> infrastructure["Базы данных и DevOps"]
     software --> quality["Тестирование"]
@@ -25,6 +26,7 @@ flowchart TD
 | --- | ---: | --- |
 | [Строительство](engineering/construction.md) | 8 | Перечень конфликтов между разделами модели здания с привязкой к редакциям |
 | [Системный архитектор](engineering/architecture.md) | 33 | [Проверка повторной доставки после потери ответа](../examples/architecture) и [выбор объектного паттерна](engineering/architecture/object_patterns.md) |
+| [Инженерные методы Handmade](engineering/handmade.md) | 6 | Как воспроизвести сбой, проверить общую операцию и отделить стоимость вызова от расположения данных |
 | [Программирование по языкам](engineering/programming.md) | 12 | Тест, который воспроизводит ошибку и обнаруживает её повторное появление |
 | [Клиентская разработка](engineering/frontend.md) | 3 | Протокол повторной отправки формы после отказа |
 | [Серверная разработка](engineering/backend.md) | 4 | Доказательство, что повтор запроса не создаёт второй заказ |

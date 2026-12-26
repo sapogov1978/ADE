@@ -19,3 +19,7 @@ apply_game_replay = 2
 apply_game_pressure = 2
 apply_test_first = 2
 defect_repair = 2
+prepare_code_study = 2
+prepare_replay = 2
+apply_hm_layout = 2
+prepare_timing = 2

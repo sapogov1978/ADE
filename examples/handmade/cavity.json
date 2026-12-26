@@ -1,0 +1,17 @@
+{
+  "fixed_instant": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Проверяем один снимок модели."
+  },
+  "contact_policy": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Касание границы учитываем отдельно."
+  },
+  "concave_input": {
+    "status": "confirmed",
+    "source": "brief.md",
+    "quote": "Модель описывает полую трубу целиком. Внутри стенок есть свободная область."
+  }
+}
