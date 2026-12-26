@@ -9,8 +9,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-METHOD = ROOT / "components/engineering/methods/engineering/test_first.methodology"
-TOOL = ROOT / "components/engineering/tools/record_run.py"
+METHOD = ROOT / "components/programming/methods/programming/test_first.methodology"
+TOOL = ROOT / "components/software/tools/record_run.py"
 
 IMPLEMENTATIONS = {
     "before": "1 <= count < limit",

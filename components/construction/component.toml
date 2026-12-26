@@ -1,0 +1,17 @@
+name = "construction"
+description = "Строительство"
+needs = ["engineering"]
+optional_needs = ["recruiting"]
+instructions = """
+Разделите задание на объект, координацию моделей, проверку объёмов, планирование и передачу документации. Проверьте объект, участок, редакции, единицы и полномочия. Зафиксируйте неизвестные условия площадки. Не заменяйте обследование, расчёт несущих конструкций, разрешение на работы или подпись ответственного специалиста результатом агента. Передавайте вопросы безопасности профильному специалисту объекта. Выберите процедуры по цели, исходным данным и риску. Передайте кадровой службе профили автора и проверяющего из team/methods/construction. Сверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
+"""
+
+[optional_methods]
+site_brief = ["methods/construction/site_brief.methodology", "methods/construction/site_brief.toml", "methods/construction/verify_site_brief.toml"]
+space_schedule = ["methods/construction/space_schedule.methodology", "methods/construction/space_schedule.toml", "methods/construction/verify_space_schedule.toml"]
+model_requirements = ["methods/construction/model_requirements.methodology", "methods/construction/model_requirements.toml", "methods/construction/verify_model_requirements.toml"]
+coordination_issue = ["methods/construction/coordination_issue.methodology", "methods/construction/coordination_issue.toml", "methods/construction/verify_coordination_issue.toml"]
+quantity_takeoff = ["methods/construction/quantity_takeoff.methodology", "methods/construction/quantity_takeoff.toml", "methods/construction/verify_quantity_takeoff.toml"]
+work_sequence = ["methods/construction/work_sequence.methodology", "methods/construction/work_sequence.toml", "methods/construction/verify_work_sequence.toml"]
+change_impact = ["methods/construction/change_impact.methodology", "methods/construction/change_impact.toml", "methods/construction/verify_change_impact.toml"]
+asset_handover = ["methods/construction/asset_handover.methodology", "methods/construction/asset_handover.toml", "methods/construction/verify_asset_handover.toml"]

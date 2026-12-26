@@ -13,3 +13,4 @@ developer_instructions = """
 [capabilities]
 technical_choice = 2
 apply_architecture_choice = 2
+apply_game_engine = 2

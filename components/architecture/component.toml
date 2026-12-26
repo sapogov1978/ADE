@@ -1,0 +1,29 @@
+name = "architecture"
+description = "Архитектура программных систем"
+needs = ["software"]
+optional_needs = ["recruiting"]
+instructions = """
+Зафиксируйте движущие требования, альтернативы и наблюдаемые сценарии до выбора технологии. Разделите сравнение вариантов, разбор рисков и проверку архитектурных решений. Покажите, какое допущение изменит вывод. Согласуйте границы с владельцами смежных систем. Выберите процедуры по цели, исходным данным и риску. Передайте кадровой службе профили автора и проверяющего из team/methods/architecture. Сверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
+"""
+
+[optional_methods]
+architecture_choice = ["methods/architecture/architecture_choice.methodology", "methods/architecture/architecture_choice.toml", "methods/architecture/verify_architecture_choice.toml"]
+qaw_scenarios = ["methods/architecture/qaw_scenarios.methodology", "methods/architecture/qaw_scenarios.toml", "methods/architecture/verify_qaw_scenarios.toml"]
+atam_review = ["methods/architecture/atam_review.methodology", "methods/architecture/atam_review.toml", "methods/architecture/verify_atam_review.toml"]
+attribute_design = ["methods/architecture/attribute_design.methodology", "methods/architecture/attribute_design.toml", "methods/architecture/verify_attribute_design.toml"]
+cbam_value = ["methods/architecture/cbam_value.methodology", "methods/architecture/cbam_value.toml", "methods/architecture/verify_cbam_value.toml"]
+context_map = ["methods/architecture/context_map.methodology", "methods/architecture/context_map.toml", "methods/architecture/verify_context_map.toml"]
+container_map = ["methods/architecture/container_map.methodology", "methods/architecture/container_map.toml", "methods/architecture/verify_container_map.toml"]
+interaction_trace = ["methods/architecture/interaction_trace.methodology", "methods/architecture/interaction_trace.toml", "methods/architecture/verify_interaction_trace.toml"]
+deployment_map = ["methods/architecture/deployment_map.methodology", "methods/architecture/deployment_map.toml", "methods/architecture/verify_deployment_map.toml"]
+domain_edges = ["methods/architecture/domain_edges.methodology", "methods/architecture/domain_edges.toml", "methods/architecture/verify_domain_edges.toml"]
+aggregate_rules = ["methods/architecture/aggregate_rules.methodology", "methods/architecture/aggregate_rules.toml", "methods/architecture/verify_aggregate_rules.toml"]
+style_fit = ["methods/architecture/style_fit.methodology", "methods/architecture/style_fit.toml", "methods/architecture/verify_style_fit.toml"]
+incremental_cut = ["methods/architecture/incremental_cut.methodology", "methods/architecture/incremental_cut.toml", "methods/architecture/verify_incremental_cut.toml"]
+semantic_bridge = ["methods/architecture/semantic_bridge.methodology", "methods/architecture/semantic_bridge.toml", "methods/architecture/verify_semantic_bridge.toml"]
+saga_paths = ["methods/architecture/saga_paths.methodology", "methods/architecture/saga_paths.toml", "methods/architecture/verify_saga_paths.toml"]
+event_replay = ["methods/architecture/event_replay.methodology", "methods/architecture/event_replay.toml", "methods/architecture/verify_event_replay.toml"]
+fault_domains = ["methods/architecture/fault_domains.methodology", "methods/architecture/fault_domains.toml", "methods/architecture/verify_fault_domains.toml"]
+cache_policy = ["methods/architecture/cache_policy.methodology", "methods/architecture/cache_policy.toml", "methods/architecture/verify_cache_policy.toml"]
+queue_delivery = ["methods/architecture/queue_delivery.methodology", "methods/architecture/queue_delivery.toml", "methods/architecture/verify_queue_delivery.toml"]
+retry_budget = ["methods/architecture/retry_budget.methodology", "methods/architecture/retry_budget.toml", "methods/architecture/verify_retry_budget.toml"]

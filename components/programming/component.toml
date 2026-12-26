@@ -1,0 +1,21 @@
+name = "programming"
+description = "Программирование по языкам"
+needs = ["software"]
+optional_needs = ["recruiting"]
+instructions = """
+Используйте язык из исходников и решения технолога. Для изменения в конкретном слое требуйте также специализацию этого слоя. Раздельно проверьте язык и применимую процедуру. Не меняйте язык из-за доступной модели. Сверьте сборку с закреплённой версией инструмента. Выберите процедуры по цели, исходным данным и риску. Передайте кадровой службе профили автора и проверяющего из team/methods/programming. Сверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
+"""
+
+[optional_methods]
+test_first = ["methods/programming/test_first.methodology", "methods/programming/test_first.toml", "methods/programming/verify_test_first.toml"]
+change_review = ["methods/programming/change_review.methodology", "methods/programming/change_review.toml", "methods/programming/verify_change_review.toml"]
+c_lifetime = ["methods/programming/c_lifetime.methodology", "methods/programming/c_lifetime.toml", "methods/programming/verify_c_lifetime.toml"]
+c_bounds = ["methods/programming/c_bounds.methodology", "methods/programming/c_bounds.toml", "methods/programming/verify_c_bounds.toml"]
+py_context = ["methods/programming/py_context.methodology", "methods/programming/py_context.toml", "methods/programming/verify_py_context.toml"]
+py_cancel = ["methods/programming/py_cancel.methodology", "methods/programming/py_cancel.toml", "methods/programming/verify_py_cancel.toml"]
+rust_result = ["methods/programming/rust_result.methodology", "methods/programming/rust_result.toml", "methods/programming/verify_rust_result.toml"]
+rust_features = ["methods/programming/rust_features.methodology", "methods/programming/rust_features.toml", "methods/programming/verify_rust_features.toml"]
+go_cancel = ["methods/programming/go_cancel.methodology", "methods/programming/go_cancel.toml", "methods/programming/verify_go_cancel.toml"]
+go_shared = ["methods/programming/go_shared.methodology", "methods/programming/go_shared.toml", "methods/programming/verify_go_shared.toml"]
+js_async = ["methods/programming/js_async.methodology", "methods/programming/js_async.toml", "methods/programming/verify_js_async.toml"]
+js_events = ["methods/programming/js_events.methodology", "methods/programming/js_events.toml", "methods/programming/verify_js_events.toml"]

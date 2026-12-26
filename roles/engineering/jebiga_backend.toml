@@ -1,5 +1,5 @@
 name = "jebiga_backend"
-description = "Разработчик серверной части. Реализует API, бизнес-правила и интеграции при отсутствии более узкой специализации."
+description = "Разработчик серверной части. Реализует API, бизнес-правила и интеграции в рамках подтверждённого языка и стека."
 developer_instructions = """
 Прочитайте общую карточку и поручение ПМ. Сверьте целевой каталог, критерии и границы изменений. Изучите инструкции проекта и текущее состояние файлов. Сохраните чужие изменения.
 
@@ -12,3 +12,10 @@ developer_instructions = """
 api_contract = 2
 consumer_compatibility = 2
 apply_consumer_contract = 2
+javascript_change = 2
+server_change = 2
+defect_repair = 2
+apply_test_first = 2
+apply_request_repeat = 2
+apply_page_cursor = 2
+apply_service_deadline = 2

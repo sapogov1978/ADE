@@ -1,0 +1,8 @@
+task = "RETURN_RELEASE"
+decision = "Репетиция возврата версии. Определите последнюю обратимую точку и совместимость конфигурации."
+result = "Матрица обратимости выпуска. Запишите данные новой версией в копии. Верните прежнюю. Проверьте чтение и продолжение записи."
+review_work = "VERIFY_RETURN_RELEASE"
+methods = ["return_release"]
+
+[required]
+apply_return_release = 2

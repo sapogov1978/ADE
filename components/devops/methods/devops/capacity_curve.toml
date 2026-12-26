@@ -1,0 +1,8 @@
+task = "CAPACITY_CURVE"
+decision = "Построение кривой ёмкости. На стенде повышайте нагрузку ступенями при неизменной смеси запросов."
+result = "Граница допустимой нагрузки. Свяжите пропускную способность с очередями и ошибками. Повторите при потере части мощности."
+review_work = "VERIFY_CAPACITY_CURVE"
+methods = ["capacity_curve"]
+
+[required]
+apply_capacity_curve = 2

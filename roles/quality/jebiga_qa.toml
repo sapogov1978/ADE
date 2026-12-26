@@ -13,3 +13,6 @@ developer_instructions = """
 [capabilities]
 test_partition = 2
 apply_boundary_analysis = 2
+apply_decision_table = 2
+apply_state_paths = 2
+apply_pair_coverage = 2

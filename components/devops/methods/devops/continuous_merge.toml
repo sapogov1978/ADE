@@ -1,0 +1,8 @@
+task = "CONTINUOUS_MERGE"
+decision = "Непрерывная интеграция. Проследите путь изменения от публикации до проверки общей ветки. Отметьте время ожидания."
+result = "Карта обратной связи сборки. В чистой среде соедините два отдельно успешных изменения. Проверьте обнаружение их несовместимости."
+review_work = "VERIFY_CONTINUOUS_MERGE"
+methods = ["continuous_merge"]
+
+[required]
+apply_continuous_merge = 2

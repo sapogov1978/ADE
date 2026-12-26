@@ -1,0 +1,8 @@
+task = "GOLDEN_SIGNALS"
+decision = "Четыре сигнала наблюдаемости. Свяжите задержку, нагрузку, ошибки и насыщение с путём одной операции."
+result = "Карта сигналов и слепых зон. Сравните интервалы нормы и деградации. Для задержки разделите быстрые отказы и успешные ответы."
+review_work = "VERIFY_GOLDEN_SIGNALS"
+methods = ["golden_signals"]
+
+[required]
+apply_golden_signals = 2

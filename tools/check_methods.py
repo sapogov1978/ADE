@@ -21,15 +21,32 @@ SECTIONS = {
     "staffing": ("Кадровая служба", "recruiting/methods/staffing", ".methodology"),
     "finance": ("Финансы", "finance/methods/finance", ".methodology"),
     "marketing": ("Маркетинг и управление продажами", "marketing/methods/marketing", ".methodology"),
-    "engineering": ("Разработка программных продуктов", "engineering/methods/engineering", ".methodology"),
+    "engineering": ("Инженерная служба", "", ".methodology"),
     "publishing": ("Подготовка документов", "publishing/methods/publishing", ".methodology"),
     "facts": ("Проверка фактов", "fact_checking/methods/facts", ".methodology"),
 }
 
 
+def engineering_sections():
+    for file in sorted((ROOT / "components").glob("*/component.toml")):
+        part = tomllib.loads(file.read_text(encoding="utf-8"))
+        if "engineering" in part.get("needs", []) or "software" in part.get("needs", []):
+            if part.get("optional_methods"):
+                yield part["name"], part["description"]
+
+
+def sections():
+    for domain, (title, folder, ext) in SECTIONS.items():
+        if domain == "engineering":
+            for name, heading in engineering_sections():
+                yield domain, heading, f"{name}/methods/{name}", ext
+        else:
+            yield domain, title, folder, ext
+
+
 def packages():
     files = {}
-    for domain, (_, path, ext) in SECTIONS.items():
+    for domain, _, path, ext in sections():
         folder = ROOT / "components" / path
         for p in folder.glob("*" + ext):
             raw = p.read_text(encoding="utf-8")
@@ -56,10 +73,10 @@ def render(library):
              "Процедуры, ограничения и контрольные задания подготовлены для JEBIGA. Часть ссылок ведёт на карточку публикации или описание издателя. Для доступа к полному тексту может потребоваться подписка. Дата в таблице относится к редакции пакета.", "",
              "Если сайт издателя недоступен, найдите нужный вопрос в последнем столбце. Например, для PMBOK Guide там отдельно указаны материалы по седьмому и восьмому изданиям. Монитор проверяет каждый адрес отдельно. Доступность обзора не подтверждает актуальность оригинала.", "",
              "См. [как применять методику](../.agents/skills/jebiga/references/practices.md) и [как проверить изменения источников](development.md#проверка-источников-методик)."]
-    for domain, (title, folder, ext) in SECTIONS.items():
+    for domain, title, folder, ext in sections():
         lines += ["", "## " + title, ""]
         if domain == "engineering":
-            lines += ["[Как команда проверяет изменения программы](engineering-guide.md)", ""]
+            lines += ["[Справочник инженерной службы](engineering-guide.md)", ""]
         if domain == "marketing":
             lines += ["[Команда выбирает методики](marketing-guide.md#как-команда-выбирает-методику) по цели и данным задачи.", ""]
         if domain == "staffing":
@@ -72,6 +89,8 @@ def render(library):
             if row.get("domain", "management" if "family" in row else "interview") != domain:
                 continue
             link = f"{folder}/{name}{ext}"
+            if domain == "engineering" and not (ROOT / "components" / link).is_file():
+                continue
             materials = practice.sources(row) if domain == "staffing" else row["practice"]["references"]
             refs = "<br>".join(f'[{r["focus"]}]({r["url"]})' for r in materials)
             label = row.get("title", row.get("description"))

@@ -1,0 +1,8 @@
+task = "ISOLATION_SCHEDULE"
+decision = "Анализ уровней изоляции. Распишите чтения и записи двух сеансов. Вычислите допустимые последовательные результаты."
+result = "Расписания и выбор изоляции. На копии удержите оба чтения перед записью. Сопоставьте исходы при выбранной изоляции и повторе всей операции."
+review_work = "VERIFY_ISOLATION_SCHEDULE"
+methods = ["isolation_schedule"]
+
+[required]
+apply_isolation_schedule = 2

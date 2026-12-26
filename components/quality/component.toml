@@ -1,0 +1,13 @@
+name = "quality"
+description = "Тестирование программ"
+needs = ["software"]
+optional_needs = ["recruiting"]
+instructions = """
+Начинайте с наблюдаемого требования и независимого ожидаемого результата. Выберите модель входов, состояний или сочетаний. Сохраните воспроизводимый дефект и явно укажите непроверенные условия. Передайте противоречия владельцу правила. Выберите процедуры по цели, исходным данным и риску. Передайте кадровой службе профили автора и проверяющего из team/methods/quality. Сверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
+"""
+
+[optional_methods]
+boundary_analysis = ["methods/quality/boundary_analysis.methodology", "methods/quality/boundary_analysis.toml", "methods/quality/verify_boundary_analysis.toml"]
+decision_table = ["methods/quality/decision_table.methodology", "methods/quality/decision_table.toml", "methods/quality/verify_decision_table.toml"]
+state_paths = ["methods/quality/state_paths.methodology", "methods/quality/state_paths.toml", "methods/quality/verify_state_paths.toml"]
+pair_coverage = ["methods/quality/pair_coverage.methodology", "methods/quality/pair_coverage.toml", "methods/quality/verify_pair_coverage.toml"]

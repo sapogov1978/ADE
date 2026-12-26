@@ -1,0 +1,8 @@
+task = "VERIFY_INTERACTION_TRACE"
+decision = "Ответ получен до записи данных. Как проверить вывод и при каком результате его отклонить?"
+result = "Воспроизведите критичный случай по исходной версии. Отделите подтверждение приёма от подтверждения результата. Верните вывод со ссылками на собственные материалы."
+methods = ["interaction_trace"]
+
+[required]
+apply_interaction_trace = 3
+engineering_verification = 3

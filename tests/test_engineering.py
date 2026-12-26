@@ -23,7 +23,7 @@ class EngineeringTests(unittest.TestCase):
         self.addCleanup(c.doCleanups)
         c.setUp()
         self.task = c.first
-        self.methods = self.task / "team/methods/engineering"
+        self.methods = self.task / "team/methods/programming"
         self.catalog = self.methods.parent / "qualification/competencies.toml"
 
     def cli(self, *args, **kwargs):
@@ -36,7 +36,7 @@ class EngineeringTests(unittest.TestCase):
     def define(self, name, specialization=None, fail=False):
         args = ("--specialization", specialization) if specialization else ()
         for prefix in ("", "verify_"):
-            self.cli("qualify", self.task.name, "define", self.methods / (prefix + name + ".toml"),
+            self.cli("qualify", self.task.name, "define", next(self.methods.parent.glob("*/" + prefix + name + ".toml")),
                      "--catalog", self.catalog, *args, fail=fail)
 
     def match(self, work=WORK, *args):
@@ -48,7 +48,10 @@ class EngineeringTests(unittest.TestCase):
         self.cli("install-roles", c.package)
         opts = ("--from", c.components)
         listing = json.loads(self.cli("compose", "--list", "--part", "engineering", *opts))
-        options = listing["parts"]["engineering"]["method_options"]
+        self.assertNotIn("method_options", listing["parts"]["engineering"])
+        self.assertEqual(listing["parts"]["engineering"]["method_routes"]["test_first"], "programming")
+        listing = json.loads(self.cli("compose", "--list", "--part", "programming", *opts))
+        options = listing["parts"]["programming"]["method_options"]
         self.assertIn("specialization", options["test_first"]["evidence"])
         base = ("--goal", "Оценить изменение", "--entry", "jebiga_project_manager", *opts)
         self.cli("compose", "base", *base, "--part", "engineering")
@@ -267,3 +270,75 @@ print(json.dumps(reply))
                         dict(subject="before/booking.py"), dict(test="../check.py")):
             green.write_text(json.dumps(dict(data, **changes)))
             self.cli(*check, "--for-review", fail=True)
+
+    def test_construction_uses_its_own_profiles_without_software(self):
+        c = self.case
+        c.staffed_project("pavilion", "Проверить модель павильона", picks=("construction.coordination_issue",))
+        c.employee("architect", "jebiga_system_architect")
+        c.employee("expert", "jebiga_building_reviewer")
+        self.define("coordination_issue")
+        self.assertFalse((self.task / "team/tools/record_run.py").exists())
+        self.assertFalse(self.methods.exists())
+        self.assertEqual(self.match("COORDINATION_ISSUE")["action"], "blocked")
+        c.employee("coordinator", "jebiga_bim_coordinator")
+        self.assertEqual(self.match("COORDINATION_ISSUE")["selected"],
+                         {"COORDINATION_ISSUE": "coordinator", "VERIFY_COORDINATION_ISSUE": "expert"})
+
+    def test_language_and_layer_are_independent(self):
+        c = self.case
+        c.staffed_project("interface", "Исправить приложение павильона", picks=("programming.test_first",))
+        c.employee("js", "jebiga_javascript")
+        c.employee("server", "jebiga_backend")
+        c.employee("peer", "jebiga_code_reviewer")
+        src = self.task / "scope.md"
+        decision = self.task / "scope.toml"
+        src.write_text("JavaScript в браузере. Сервер также использует JavaScript.")
+        common = 'reason="Правка выбранного модуля"\nsource="scope.md"\nquote="JavaScript в браузере. Сервер также использует JavaScript."\n'
+        decision.write_text(common + 'skill="web_change"')
+        self.define("test_first", decision.name, fail=True)
+        decision.write_text(common + 'skill="javascript_change"\narea="web_change"')
+        self.define("test_first", decision.name)
+        self.assertEqual(self.match()["selected"], {})
+        c.employee("browser", "jebiga_frontend")
+        self.assertEqual(self.match()["selected"][WORK], "browser")
+        decision.write_text(common + 'skill="javascript_change"\narea="server_change"')
+        self.define("test_first", decision.name)
+        self.assertEqual(self.match()["selected"][WORK], "server")
+        decision.write_text(common + 'skill="javascript_change"\narea="rust_change"')
+        self.define("test_first", decision.name, fail=True)
+
+    def test_game_implementation_requires_design_and_the_right_engine(self):
+        c = self.case
+        c.staffed_project("tube", "Воспроизвести отскок", picks=("mobile_games.game_build",))
+        c.employee("unity", "jebiga_unity")
+        c.employee("tester", "jebiga_game_qa")
+        source = EXAMPLE.parent / "mobile_games"
+        for filename in ("decision.toml", "stack.md", "rules.md", "model.md"):
+            shutil.copyfile(source / filename, self.task / filename)
+        self.define("game_build", "decision.toml", fail=True)
+        shutil.copyfile(source / "rules.md", self.task / "cases.json")
+        self.define("game_build", "decision.toml", fail=True)
+        shutil.copyfile(source / "cases.json", self.task / "cases.json")
+        self.define("game_build", "decision.toml")
+        self.assertEqual(self.match("GAME_BUILD")["selected"], {})
+        c.employee("godot", "jebiga_godot")
+        self.assertEqual(self.match("GAME_BUILD")["selected"],
+                         {"GAME_BUILD": "godot", "VERIFY_GAME_BUILD": "tester"})
+        for filename in ("rules.md", "model.md", "cases.json"):
+            (self.task / filename).write_text("Редакция изменилась")
+            c.staff("match", "GAME_BUILD", "VERIFY_GAME_BUILD", "--issuer", HR, fail=True)
+            shutil.copyfile(source / filename, self.task / filename)
+
+    def test_each_language_has_a_distinct_candidate(self):
+        c = self.case
+        c.staffed_project("langs", "Исправить сравнение", picks=("programming.test_first",))
+        language_roles = ("c", "python", "rust", "go", "javascript")
+        for key in (*language_roles, "code_reviewer"):
+            c.employee("person_" + key, "jebiga_" + key)
+        for key in language_roles:
+            with self.subTest(language=key):
+                (self.task / "source.md").write_text("Модуль " + key)
+                (self.task / "lang.toml").write_text(
+                    f'skill="{key}_change"\nsource="source.md"\nreason="Сохранить язык"\nquote="Модуль {key}"')
+                self.define("test_first", "lang.toml")
+                self.assertEqual(self.match()["selected"][WORK], "person_" + key)

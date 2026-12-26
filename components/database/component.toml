@@ -1,0 +1,29 @@
+name = "database"
+description = "Базы данных"
+needs = ["software"]
+optional_needs = ["recruiting"]
+instructions = """
+Сначала установите СУБД, версию, нагрузку, владельца данных и допустимую потерю. Разделите модель данных, производительность и восстановление. Примеры PostgreSQL переносите на другую СУБД только после проверки её документации. Работайте с разрешённой копией. Не проводите изменения в рабочей базе. Выберите процедуры по цели, исходным данным и риску. Передайте кадровой службе профили автора и проверяющего из team/methods/database. Сверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
+"""
+
+[optional_methods]
+parallel_change = ["methods/database/parallel_change.methodology", "methods/database/parallel_change.toml", "methods/database/verify_parallel_change.toml"]
+normal_form = ["methods/database/normal_form.methodology", "methods/database/normal_form.toml", "methods/database/verify_normal_form.toml"]
+star_grain = ["methods/database/star_grain.methodology", "methods/database/star_grain.toml", "methods/database/verify_star_grain.toml"]
+integrity_rules = ["methods/database/integrity_rules.methodology", "methods/database/integrity_rules.toml", "methods/database/verify_integrity_rules.toml"]
+isolation_schedule = ["methods/database/isolation_schedule.methodology", "methods/database/isolation_schedule.toml", "methods/database/verify_isolation_schedule.toml"]
+lock_order = ["methods/database/lock_order.methodology", "methods/database/lock_order.toml", "methods/database/verify_lock_order.toml"]
+concurrent_insert = ["methods/database/concurrent_insert.methodology", "methods/database/concurrent_insert.toml", "methods/database/verify_concurrent_insert.toml"]
+query_fingerprint = ["methods/database/query_fingerprint.methodology", "methods/database/query_fingerprint.toml", "methods/database/verify_query_fingerprint.toml"]
+explain_plan = ["methods/database/explain_plan.methodology", "methods/database/explain_plan.toml", "methods/database/verify_explain_plan.toml"]
+selectivity_stats = ["methods/database/selectivity_stats.methodology", "methods/database/selectivity_stats.toml", "methods/database/verify_selectivity_stats.toml"]
+compound_index = ["methods/database/compound_index.methodology", "methods/database/compound_index.toml", "methods/database/verify_compound_index.toml"]
+partial_index = ["methods/database/partial_index.methodology", "methods/database/partial_index.toml", "methods/database/verify_partial_index.toml"]
+covering_index = ["methods/database/covering_index.methodology", "methods/database/covering_index.toml", "methods/database/verify_covering_index.toml"]
+partition_pruning = ["methods/database/partition_pruning.methodology", "methods/database/partition_pruning.toml", "methods/database/verify_partition_pruning.toml"]
+prepared_plan = ["methods/database/prepared_plan.methodology", "methods/database/prepared_plan.toml", "methods/database/verify_prepared_plan.toml"]
+vacuum_cycle = ["methods/database/vacuum_cycle.methodology", "methods/database/vacuum_cycle.toml", "methods/database/verify_vacuum_cycle.toml"]
+logical_transfer = ["methods/database/logical_transfer.methodology", "methods/database/logical_transfer.toml", "methods/database/verify_logical_transfer.toml"]
+restore_rehearsal = ["methods/database/restore_rehearsal.methodology", "methods/database/restore_rehearsal.toml", "methods/database/verify_restore_rehearsal.toml"]
+point_recovery = ["methods/database/point_recovery.methodology", "methods/database/point_recovery.toml", "methods/database/verify_point_recovery.toml"]
+standby_lag = ["methods/database/standby_lag.methodology", "methods/database/standby_lag.toml", "methods/database/verify_standby_lag.toml"]

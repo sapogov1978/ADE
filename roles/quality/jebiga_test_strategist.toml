@@ -8,3 +8,6 @@ developer_instructions = """
 [capabilities]
 engineering_verification = 3
 apply_boundary_analysis = 3
+apply_decision_table = 3
+apply_state_paths = 3
+apply_pair_coverage = 3

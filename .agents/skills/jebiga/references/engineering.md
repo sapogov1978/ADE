@@ -4,16 +4,26 @@
 
 ## Сборка команды
 
-Нужны модуль `management` 0.33.0, каталог ролей 0.27.0 и компоненты 0.23.0. В примере используйте новый проект с этими пакетами. Для консультации достаточно `--part engineering`. Такой выбор не добавляет методики и кадровую службу.
+Нужны модуль `management` 0.34.0, каталог ролей 0.28.0 и компоненты 0.24.0. В примере используйте новый проект с этими пакетами. Для консультации достаточно `--part engineering`. Такой выбор не добавляет методики и кадровую службу.
 
 ```sh
 j=.agents/skills/jebiga/scripts/jebiga.py
-python3 "$j" compose --list --part engineering
-python3 "$j" compose booking --goal "Исправить отказ при записи группы" --entry jebiga_project_manager --service jebiga_staffing --pick engineering.test_first
+python3 "$j" compose --list --part programming
+python3 "$j" compose booking --goal "Исправить отказ при записи группы" --entry jebiga_project_manager --service jebiga_staffing --pick programming.test_first
 python3 "$j" new --team booking
 ```
 
-В `method_options` сопоставьте условия, ограничения и требуемые материалы с задачей. При необходимости повторите параметр `--pick` для каждой дополнительной методики. Выберите `architecture_choice`, если технологию ещё предстоит обосновать. Для проверки совместимости API используйте `consumer_contract`. При разборе диапазонов используйте `boundary_analysis`. Для проверки кода используйте `change_review`. Для перехода между схемами данных используйте `parallel_change`. Для плана ограниченного выпуска используйте `canary_plan`.
+В `method_options` сверьте исходные материалы, условия и ограничения. Для нескольких процедур повторите `--pick`. В комплект войдут выбранные процедуры и их зависимости. Профили расположены в `team/methods/КОМПОНЕНТ/`. При проверке старого вызова посмотрите таблицу `method_routes`. Она показывает новое расположение процедуры.
+
+| Задача | Пример выбора |
+| --- | --- |
+| Сверка моделей павильона | `--pick construction.coordination_issue` |
+| Проверка работы приложения при отказе | `--pick architecture.fault_domains` |
+| Исправление кода и разбор изменений | `--pick programming.test_first --pick programming.change_review` |
+| Проверка клиента и сервера | `--pick frontend.form_recovery --pick backend.request_repeat` |
+| Возврат версии после изменения схемы | `--pick database.parallel_change --pick devops.return_release` |
+| Анализ переходов и состояний | `--pick quality.state_paths` |
+| Подготовка правил и модели игры | `--pick mobile_games.game_rules --pick mobile_games.game_motion` |
 
 ## Основание для подбора
 
@@ -32,12 +42,12 @@ quote = "Действующий модуль написан на Python."
 TOML
 for profile in test_first verify_test_first
 do
-  python3 "$j" qualify "$t" define "$m/engineering/$profile.toml" --catalog "$m/qualification/competencies.toml" --specialization decision.toml
+  python3 "$j" qualify "$t" define "$m/programming/$profile.toml" --catalog "$m/qualification/competencies.toml" --specialization decision.toml
 done
 python3 "$j" method "$t" show test_first
 ```
 
-Для `test_first` и `change_review` передайте один файл решения в оба задания. Поле `skill` указывает компетенцию из категории «Технология реализации». Например, доступны `python_change`, `rust_change` и `web_change`. Модуль добавляет требование уровня 2 или сохраняет более высокий уровень. Для обязательной библиотеки добавьте отдельную компетенцию в профиль. После изменения основания пересмотрите оба задания.
+Для `test_first` и `change_review` передайте один файл решения в оба задания. Поле `skill` указывает компетенцию из категории «Технология реализации». Доступны `c_change`, `python_change`, `rust_change`, `go_change`, `javascript_change`, `gdscript_change` и `csharp_change`. Для правки определённого слоя добавьте поле `area`. Значения `web_change`, `server_change` и `mobile_change` относятся к области реализации. Укажите в обосновании язык и область. В методиках отдельных направлений требование к области уже включено в профиль. Модуль добавляет требование уровня 2 или сохраняет более высокий уровень. Для обязательной библиотеки добавьте отдельную компетенцию в профиль. После изменения основания пересмотрите оба задания.
 
 ## Подбор
 
@@ -92,3 +102,25 @@ python3 "$j" method "$t" check test_first TEST_FIRST --context TEST_FIRST
 ```
 
 При изменении файлов повторите затронутые проверки. Команда сверяет материалы и допуски. Она не выполняет команды из протоколов и не развёртывает продукт.
+
+## Передача игровой механики
+
+Для программирования выбирайте `--pick mobile_games.game_build`. Укажите в плане зависимости от согласованных правил, математической модели и проверки примеров. Проверьте язык по решению технолога. Геймдизайнер и специалист по игровой математике отвечают за содержание. При конфликте верните материалы им.
+
+Для `GAME_BUILD` и `VERIFY_GAME_BUILD` используйте профили `game_build.toml` и `verify_game_build.toml` из `team/methods/mobile_games/`. Передайте один файл через `--specialization decision.toml`. Для примера на Godot он имеет следующий вид.
+
+```toml
+skill = "gdscript_change"
+reason = "Язык учебного проекта Godot."
+source = "stack.md"
+quote = "В учебном проекте для проверки подбора принят Godot с GDScript."
+
+[inputs]
+rules = "rules.md"
+model = "model.md"
+cases = "cases.json"
+```
+
+Все пути отсчитываются от каталога задачи. Проверьте содержание, редакции, независимый пересчёт и согласование до передачи. Программа проверяет наличие отдельных материалов и их контрольные суммы. Она не оценивает физический смысл формул.
+
+Для процедур с `runs.acceptance` сохраните протокол успешного теста на версии `target`. Для процедур с пустым `runs` приложите требуемые наблюдения по шагам. Если `calculation_required` включён, у проверяющего должен быть доступ `calculation_review`. Отчёт по устройству должен содержать платформу, версию системы, сборку и описание испытания. Если физического устройства нет, оставьте проверку открытой.

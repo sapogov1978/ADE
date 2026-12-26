@@ -1,0 +1,8 @@
+task = "VERIFY_SELECTIVITY_STATS"
+decision = "Две связанные колонки оценены как независимые. Как проверить вывод и при каком результате его отклонить?"
+result = "Воспроизведите критичный случай по исходной версии. Сравните ошибку до и после учёта зависимости. Верните вывод со ссылками на собственные материалы."
+methods = ["selectivity_stats"]
+
+[required]
+apply_selectivity_stats = 3
+engineering_verification = 3

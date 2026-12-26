@@ -1,0 +1,8 @@
+task = "RESTORE_REHEARSAL"
+decision = "Контрольное восстановление копии. Подготовьте пустую изолированную среду. Сверьте версии, роли и расширения."
+result = "Протокол проверенного восстановления. Восстановите копию. Пройдите чтение, запись и выборочную сверку связей. Сохраните время и ошибки."
+review_work = "VERIFY_RESTORE_REHEARSAL"
+methods = ["restore_rehearsal"]
+
+[required]
+apply_restore_rehearsal = 2

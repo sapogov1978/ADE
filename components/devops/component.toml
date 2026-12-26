@@ -1,0 +1,29 @@
+name = "devops"
+description = "DevOps и надёжность"
+needs = ["software"]
+optional_needs = ["recruiting"]
+instructions = """
+Свяжите изменение с пользовательской операцией. Разделите наблюдение, репетицию на стенде и производственное действие. Определите предел нагрузки, условие остановки и владельца возврата. Отдельно согласуйте активные испытания. Не включайте внешние действия по результату проверки. Выберите процедуры по цели, исходным данным и риску. Передайте кадровой службе профили автора и проверяющего из team/methods/devops. Сверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
+"""
+
+[optional_methods]
+canary_plan = ["methods/devops/canary_plan.methodology", "methods/devops/canary_plan.toml", "methods/devops/verify_canary_plan.toml"]
+service_indicator = ["methods/devops/service_indicator.methodology", "methods/devops/service_indicator.toml", "methods/devops/verify_service_indicator.toml"]
+objective_window = ["methods/devops/objective_window.methodology", "methods/devops/objective_window.toml", "methods/devops/verify_objective_window.toml"]
+error_policy = ["methods/devops/error_policy.methodology", "methods/devops/error_policy.toml", "methods/devops/verify_error_policy.toml"]
+burn_alert = ["methods/devops/burn_alert.methodology", "methods/devops/burn_alert.toml", "methods/devops/verify_burn_alert.toml"]
+golden_signals = ["methods/devops/golden_signals.methodology", "methods/devops/golden_signals.toml", "methods/devops/verify_golden_signals.toml"]
+toil_inventory = ["methods/devops/toil_inventory.methodology", "methods/devops/toil_inventory.toml", "methods/devops/verify_toil_inventory.toml"]
+continuous_merge = ["methods/devops/continuous_merge.methodology", "methods/devops/continuous_merge.toml", "methods/devops/verify_continuous_merge.toml"]
+trunk_flow = ["methods/devops/trunk_flow.methodology", "methods/devops/trunk_flow.toml", "methods/devops/verify_trunk_flow.toml"]
+flaky_suite = ["methods/devops/flaky_suite.methodology", "methods/devops/flaky_suite.toml", "methods/devops/verify_flaky_suite.toml"]
+build_trace = ["methods/devops/build_trace.methodology", "methods/devops/build_trace.toml", "methods/devops/verify_build_trace.toml"]
+deploy_rehearsal = ["methods/devops/deploy_rehearsal.methodology", "methods/devops/deploy_rehearsal.toml", "methods/devops/verify_deploy_rehearsal.toml"]
+return_release = ["methods/devops/return_release.methodology", "methods/devops/return_release.toml", "methods/devops/verify_return_release.toml"]
+capacity_curve = ["methods/devops/capacity_curve.methodology", "methods/devops/capacity_curve.toml", "methods/devops/verify_capacity_curve.toml"]
+load_shed = ["methods/devops/load_shed.methodology", "methods/devops/load_shed.toml", "methods/devops/verify_load_shed.toml"]
+cascade_model = ["methods/devops/cascade_model.methodology", "methods/devops/cascade_model.toml", "methods/devops/verify_cascade_model.toml"]
+incident_drill = ["methods/devops/incident_drill.methodology", "methods/devops/incident_drill.toml", "methods/devops/verify_incident_drill.toml"]
+blameless_review = ["methods/devops/blameless_review.methodology", "methods/devops/blameless_review.toml", "methods/devops/verify_blameless_review.toml"]
+job_recovery = ["methods/devops/job_recovery.methodology", "methods/devops/job_recovery.toml", "methods/devops/verify_job_recovery.toml"]
+launch_review = ["methods/devops/launch_review.methodology", "methods/devops/launch_review.toml", "methods/devops/verify_launch_review.toml"]

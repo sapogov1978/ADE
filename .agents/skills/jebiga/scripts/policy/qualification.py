@@ -97,17 +97,39 @@ def bind_specialization(task, profile, catalog, methods, filename):
     if len(categories) != 1 or not filename:
         raise ValueError("Укажите одно решение через --specialization для методик одной специализации.")
     decision = tomllib.loads(read_file(task, filename))
-    if decision.keys() != {"skill", "reason", "source", "quote"}:
-        raise ValueError("Укажите skill, reason, source и quote в решении о специализации.")
-    skill = text(decision["skill"], "skill", NAME)
-    if not isinstance(catalog.get(skill), dict) or catalog[skill].get("category") not in categories:
-        raise ValueError("Специализация не соответствует категории методики.")
+    specs = [item["evidence"] for item in methods if "specialization" in item.get("evidence", {})]
+    areas = {spec["area"] for spec in specs if "area" in spec}
+    inputs = {k for spec in specs for k in spec.get("inputs", [])}
+    keys = {"skill", "reason", "source", "quote"}
+    if inputs:
+        keys.add("inputs")
+    if "area" in decision and len(areas) == 1:
+        keys.add("area")
+    if decision.keys() != keys:
+        raise ValueError("Проверьте поля решения о специализации — " + ", ".join(sorted(keys)))
     source = text(decision["source"], "source")
     if source == filename or text(decision["quote"], "quote") not in read_file(task, source):
         raise ValueError("Подтвердите специализацию отдельным источником и точной цитатой.")
-    profile["required"][skill] = max(2, profile["required"].get(skill, 0))
-    profile["reasons"][skill] = text(decision["reason"], "reason")
-    profile["specialization"] = {path: proof(task, path) for path in (filename, source)}
+    binding = {path: proof(task, path) for path in (filename, source)}
+    if inputs:
+        materials = decision["inputs"]
+        if not isinstance(materials, dict) or materials.keys() != inputs:
+            raise ValueError("Укажите исходные материалы — " + ", ".join(sorted(inputs)))
+        for key, path in materials.items():
+            path = text(path, key)
+            checksum = proof(task, path)
+            if checksum in binding.values():
+                raise ValueError("Приложите отдельный материал — " + key)
+            binding[path] = checksum
+    for key, allowed in (("skill", categories), ("area", areas)):
+        if key in decision:
+            skill = text(decision[key], key, NAME)
+            entry = catalog.get(skill)
+            if not isinstance(entry, dict) or entry.get("category") not in allowed:
+                raise ValueError("Специализация не соответствует категории методики.")
+            profile["required"][skill] = max(2, profile["required"].get(skill, 0))
+            profile["reasons"][skill] = text(decision["reason"], "reason")
+    profile["specialization"] = binding
 
 
 def read_definition(path, catalog_path, methods=(), *, task=None, extra_methods=(), specialization=None):

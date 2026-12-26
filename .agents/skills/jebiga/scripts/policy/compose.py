@@ -21,6 +21,7 @@ FIELDS = {
     "methods",
     "optional_methods",
     "optional_needs",
+    "method_routes",
     "tools",
     "qualification_required",
     "service_required",
@@ -95,6 +96,11 @@ def describe(read, name):
         if key in data and data[key] is not True:
             raise ValueError("Требование компонента должно иметь значение true — " + key)
     validate_optional_files(data)
+    routes = data.get("method_routes", {})
+    if not isinstance(routes, dict) or any(
+            not teams.NAME.fullmatch(k) or not isinstance(dest, str) or not teams.NAME.fullmatch(dest)
+            or dest == name or k in data.get("optional_methods", {}) for k, dest in routes.items()):
+        raise ValueError("Проверьте адреса перенесённых методик.")
     return data
 
 
@@ -151,7 +157,7 @@ def listing(keys, read, *, selected=(), state=None):
             part = describe(read, file.parent.name)
             parts[part["name"]] = {
                 k: part[k]
-                for k in ("description", "requires", "needs", "optional_needs", "service_required", "expertise", "audit")
+                for k in ("description", "requires", "needs", "optional_needs", "method_routes", "service_required", "expertise", "audit")
                 if k in part
             }
             if part.get("optional_methods"):
@@ -200,7 +206,10 @@ def build(args, read, extensions=None):
         part, _, key = option.partition(".")
         if not teams.NAME.fullmatch(part) or not teams.NAME.fullmatch(key):
             raise ValueError("Укажите --pick КОМПОНЕНТ.МЕТОДИКА.")
-        selections.setdefault(part, []).append(key)
+        part = describe(read, part).get("method_routes", {}).get(key, part)
+        picks = selections.setdefault(part, [])
+        if key not in picks:
+            picks.append(key)
 
     def assign(role, topic):
         if not teams.ROLE.fullmatch(role) or not teams.NAME.fullmatch(topic):

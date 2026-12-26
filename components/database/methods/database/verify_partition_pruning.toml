@@ -1,0 +1,8 @@
+task = "VERIFY_PARTITION_PRUNING"
+decision = "Полночь попала в предыдущий период. Как проверить вывод и при каком результате его отклонить?"
+result = "Воспроизведите критичный случай по исходной версии. Сверьте точку перехода в одной шкале времени. Верните вывод со ссылками на собственные материалы."
+methods = ["partition_pruning"]
+
+[required]
+apply_partition_pruning = 3
+engineering_verification = 3

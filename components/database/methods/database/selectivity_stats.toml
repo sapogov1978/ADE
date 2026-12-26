@@ -1,0 +1,8 @@
+task = "SELECTIVITY_STATS"
+decision = "Проверка оценок селективности. Сравните прогноз и факт по каждому фильтру отдельно, затем вместе."
+result = "Основание для изменения статистики. На копии обновите статистику. Проверьте корреляцию и повторите для редких комбинаций."
+review_work = "VERIFY_SELECTIVITY_STATS"
+methods = ["selectivity_stats"]
+
+[required]
+apply_selectivity_stats = 2

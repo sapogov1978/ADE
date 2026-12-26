@@ -1,0 +1,9 @@
+skill = "gdscript_change"
+reason = "Реализация по интерфейсу учебного проекта."
+source = "stack.md"
+quote = "В учебном проекте для проверки подбора принят Godot с GDScript."
+
+[inputs]
+rules = "rules.md"
+model = "model.md"
+cases = "cases.json"

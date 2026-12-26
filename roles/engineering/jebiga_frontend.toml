@@ -12,3 +12,7 @@ developer_instructions = """
 web_change = 2
 defect_repair = 2
 apply_test_first = 2
+javascript_change = 2
+apply_keyboard_path = 2
+apply_form_recovery = 2
+apply_layout_reflow = 2

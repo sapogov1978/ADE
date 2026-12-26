@@ -1,0 +1,37 @@
+name = "mobile_games"
+description = "Игры для телефонов"
+needs = ["software"]
+optional_needs = ["recruiting"]
+instructions = """
+Отделите замысел от правил, математической модели и реализации. Геймдизайнер отвечает за правила. Специалист по игровой математике готовит формулы и контрольные примеры. Перед программированием согласуйте их с заказчиком и получите независимую проверку. Для game_build приложите три материала через inputs. Проверьте движок, язык, ориентации и целевые устройства. Раздельно планируйте управление, графику, звук, тестирование, сетевые сервисы, монетизацию и выпуск. Используйте учебные покупки и тестовую рекламу. Не приравнивайте симулятор к физическому телефону. Не отправляйте сборки внешним получателям без разрешения. Выберите процедуры по цели, исходным данным и риску. Передайте кадровой службе профили автора и проверяющего из team/methods/mobile_games. Сверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
+"""
+
+[optional_methods]
+game_loop = ["methods/mobile_games/game_loop.methodology", "methods/mobile_games/game_loop.toml", "methods/mobile_games/verify_game_loop.toml"]
+game_rules = ["methods/mobile_games/game_rules.methodology", "methods/mobile_games/game_rules.toml", "methods/mobile_games/verify_game_rules.toml"]
+game_motion = ["methods/mobile_games/game_motion.methodology", "methods/mobile_games/game_motion.toml", "methods/mobile_games/verify_game_motion.toml"]
+game_collision = ["methods/mobile_games/game_collision.methodology", "methods/mobile_games/game_collision.toml", "methods/mobile_games/verify_game_collision.toml"]
+game_balance = ["methods/mobile_games/game_balance.methodology", "methods/mobile_games/game_balance.toml", "methods/mobile_games/verify_game_balance.toml"]
+game_engine = ["methods/mobile_games/game_engine.methodology", "methods/mobile_games/game_engine.toml", "methods/mobile_games/verify_game_engine.toml"]
+game_build = ["methods/mobile_games/game_build.methodology", "methods/mobile_games/game_build.toml", "methods/mobile_games/verify_game_build.toml"]
+game_input = ["methods/mobile_games/game_input.methodology", "methods/mobile_games/game_input.toml", "methods/mobile_games/verify_game_input.toml"]
+game_pressure = ["methods/mobile_games/game_pressure.methodology", "methods/mobile_games/game_pressure.toml", "methods/mobile_games/verify_game_pressure.toml"]
+game_camera = ["methods/mobile_games/game_camera.methodology", "methods/mobile_games/game_camera.toml", "methods/mobile_games/verify_game_camera.toml"]
+game_layout = ["methods/mobile_games/game_layout.methodology", "methods/mobile_games/game_layout.toml", "methods/mobile_games/verify_game_layout.toml"]
+game_access = ["methods/mobile_games/game_access.methodology", "methods/mobile_games/game_access.toml", "methods/mobile_games/verify_game_access.toml"]
+game_graphics = ["methods/mobile_games/game_graphics.methodology", "methods/mobile_games/game_graphics.toml", "methods/mobile_games/verify_game_graphics.toml"]
+game_animation = ["methods/mobile_games/game_animation.methodology", "methods/mobile_games/game_animation.toml", "methods/mobile_games/verify_game_animation.toml"]
+game_audio = ["methods/mobile_games/game_audio.methodology", "methods/mobile_games/game_audio.toml", "methods/mobile_games/verify_game_audio.toml"]
+game_frame = ["methods/mobile_games/game_frame.methodology", "methods/mobile_games/game_frame.toml", "methods/mobile_games/verify_game_frame.toml"]
+game_thermal = ["methods/mobile_games/game_thermal.methodology", "methods/mobile_games/game_thermal.toml", "methods/mobile_games/verify_game_thermal.toml"]
+game_assets = ["methods/mobile_games/game_assets.methodology", "methods/mobile_games/game_assets.toml", "methods/mobile_games/verify_game_assets.toml"]
+game_lifecycle = ["methods/mobile_games/game_lifecycle.methodology", "methods/mobile_games/game_lifecycle.toml", "methods/mobile_games/verify_game_lifecycle.toml"]
+game_save = ["methods/mobile_games/game_save.methodology", "methods/mobile_games/game_save.toml", "methods/mobile_games/verify_game_save.toml"]
+game_scores = ["methods/mobile_games/game_scores.methodology", "methods/mobile_games/game_scores.toml", "methods/mobile_games/verify_game_scores.toml"]
+game_ads = ["methods/mobile_games/game_ads.methodology", "methods/mobile_games/game_ads.toml", "methods/mobile_games/verify_game_ads.toml"]
+game_purchase = ["methods/mobile_games/game_purchase.methodology", "methods/mobile_games/game_purchase.toml", "methods/mobile_games/verify_game_purchase.toml"]
+game_locales = ["methods/mobile_games/game_locales.methodology", "methods/mobile_games/game_locales.toml", "methods/mobile_games/verify_game_locales.toml"]
+game_events = ["methods/mobile_games/game_events.methodology", "methods/mobile_games/game_events.toml", "methods/mobile_games/verify_game_events.toml"]
+game_devices = ["methods/mobile_games/game_devices.methodology", "methods/mobile_games/game_devices.toml", "methods/mobile_games/verify_game_devices.toml"]
+android_delivery = ["methods/mobile_games/android_delivery.methodology", "methods/mobile_games/android_delivery.toml", "methods/mobile_games/verify_android_delivery.toml"]
+ios_delivery = ["methods/mobile_games/ios_delivery.methodology", "methods/mobile_games/ios_delivery.toml", "methods/mobile_games/verify_ios_delivery.toml"]

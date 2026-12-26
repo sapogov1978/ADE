@@ -1,0 +1,8 @@
+task = "DEPLOY_REHEARSAL"
+decision = "Репетиция автоматического развёртывания. Проверьте предпосылки и запишите состояние копии до изменения."
+result = "Порядок безопасного повтора. Примените одну версию дважды на копии. Имитируйте прерывание между шагами и проверьте продолжение."
+review_work = "VERIFY_DEPLOY_REHEARSAL"
+methods = ["deploy_rehearsal"]
+
+[required]
+apply_deploy_rehearsal = 2

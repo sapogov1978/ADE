@@ -1,0 +1,8 @@
+task = "OBJECTIVE_WINDOW"
+decision = "SLO. Проверка цели качества. Разделите классы обслуживания. Для каждого определите окно и долю допустимых ошибок."
+result = "Цель и условия пересмотра. Проиграйте цель на истории с сезонным пиком. Сопоставьте долю успешных событий и долю успешных окон."
+review_work = "VERIFY_OBJECTIVE_WINDOW"
+methods = ["objective_window"]
+
+[required]
+apply_objective_window = 2

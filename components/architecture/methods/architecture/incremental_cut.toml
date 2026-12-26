@@ -1,0 +1,8 @@
+task = "INCREMENTAL_CUT"
+decision = "Постепенная замена системы. Выберите обратимый поток. Зафиксируйте владельца записи до и после переноса."
+result = "План замены по потокам. Сравните ответы на сохранённых запросах. Пройдите возврат маршрута после записи в новую систему."
+review_work = "VERIFY_INCREMENTAL_CUT"
+methods = ["incremental_cut"]
+
+[required]
+apply_incremental_cut = 2

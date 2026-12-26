@@ -1,0 +1,13 @@
+name = "backend"
+description = "Серверная разработка"
+needs = ["software"]
+optional_needs = ["recruiting"]
+instructions = """
+Согласуйте контракт потребителя, состояние до операции, допустимый повтор и видимый эффект. Проверяйте ответ и сохранённые данные. Передайте изменения интерфейса владельцу клиента. Отделите исследование контракта от написания кода. Выберите процедуры по цели, исходным данным и риску. Передайте кадровой службе профили автора и проверяющего из team/methods/backend. Сверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
+"""
+
+[optional_methods]
+consumer_contract = ["methods/backend/consumer_contract.methodology", "methods/backend/consumer_contract.toml", "methods/backend/verify_consumer_contract.toml"]
+request_repeat = ["methods/backend/request_repeat.methodology", "methods/backend/request_repeat.toml", "methods/backend/verify_request_repeat.toml"]
+page_cursor = ["methods/backend/page_cursor.methodology", "methods/backend/page_cursor.toml", "methods/backend/verify_page_cursor.toml"]
+service_deadline = ["methods/backend/service_deadline.methodology", "methods/backend/service_deadline.toml", "methods/backend/verify_service_deadline.toml"]

@@ -1,0 +1,12 @@
+name = "frontend"
+description = "Клиентская разработка"
+needs = ["software"]
+optional_needs = ["recruiting"]
+instructions = """
+Проверьте действия пользователя на целевых устройствах и с клавиатуры. Разделите внешний вид, состояние и обработку события. Сопоставьте состояния с контрактом сервера. Не считайте правильную разметку доказательством работоспособности. Выберите процедуры по цели, исходным данным и риску. Передайте кадровой службе профили автора и проверяющего из team/methods/frontend. Сверьте допуски и расходы. Для расчётов нужен независимый пересчёт. См. .agents/skills/jebiga/references/engineering.md.
+"""
+
+[optional_methods]
+keyboard_path = ["methods/frontend/keyboard_path.methodology", "methods/frontend/keyboard_path.toml", "methods/frontend/verify_keyboard_path.toml"]
+form_recovery = ["methods/frontend/form_recovery.methodology", "methods/frontend/form_recovery.toml", "methods/frontend/verify_form_recovery.toml"]
+layout_reflow = ["methods/frontend/layout_reflow.methodology", "methods/frontend/layout_reflow.toml", "methods/frontend/verify_layout_reflow.toml"]

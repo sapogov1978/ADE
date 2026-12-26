@@ -1,0 +1,8 @@
+task = "CONCURRENT_INSERT"
+decision = "Конкурентная вставка по ключу. Установите область уникальности и различие между повтором и другой операцией."
+result = "Таблица исходов конфликтной записи. На копии одновременно вставьте две записи с одним ключом. Сравните эффекты при совпадающем и различном содержимом."
+review_work = "VERIFY_CONCURRENT_INSERT"
+methods = ["concurrent_insert"]
+
+[required]
+apply_concurrent_insert = 2

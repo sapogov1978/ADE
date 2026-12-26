@@ -15,7 +15,12 @@ def fields(row, keys):
 def validate(spec):
     if isinstance(spec, dict) and "specialization" in spec:
         text(spec["specialization"], "specialization")
-        fields(spec, ("target", "runs", "specialization"))
+        options = [k for k in ("area", "inputs") if k in spec]
+        fields(spec, ("target", "runs", "specialization", *options))
+        if "area" in spec:
+            text(spec["area"], "area")
+        if "inputs" in spec and not teams.strings(spec, "inputs", teams.NAME):
+            raise ValueError("Укажите обязательные исходные материалы.")
     else:
         fields(spec, ("target", "runs"))
     text(spec["target"], "target")
